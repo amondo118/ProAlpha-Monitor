@@ -63,18 +63,6 @@ document.addEventListener("click", (e) => {
   if (el) { tip.hidden = true; location.hash = el.dataset.href; }
 });
 
-/* Period picker (top bar): the default period everywhere; remembered per browser. */
-function renderPeriodSelect() {
-  const sel = $("#period");
-  const opt = (k) => `<option value="${esc(k)}"${k === P.key ? " selected" : ""}>${esc(periodOptionLabel(k))}</option>`;
-  sel.innerHTML = PERIOD_KEYS.map(opt).join("") +
-    (sharedPeriods().length ? `<optgroup label="${esc(t("per.shared"))}">${sharedPeriods().map((c) => opt(`s:${c.id}`)).join("")}</optgroup>` : "") +
-    (CUSTOM_PERIODS.length ? `<optgroup label="${esc(t("per.custom"))}">${CUSTOM_PERIODS.map((c) => opt(`c:${c.id}`)).join("")}</optgroup>` : "") +
-    `<option value="__manage">${esc(t("per.manage"))}</option>`;
-  renderAmtSwitch();
-  sel.closest("label").title = `${t("per.title")}: ${F.date(P.from)} – ${F.date(P.to)}` +
-    (P.prevFrom ? `\n${t("per.compare")}: ${F.date(P.prevFrom)} – ${F.date(P.prevTo)}` : "");
-}
 /* Net / gross switch (top bar), remembered per browser like the period. */
 function renderAmtSwitch() {
   const box = $("#amt");
@@ -101,10 +89,6 @@ function applyPeriod(key) {
   renderPeriodSelect();
   route();
 }
-$("#period").addEventListener("change", (e) => {
-  if (e.target.value === "__manage") { e.target.value = P.key; location.hash = "#settings"; return; }
-  applyPeriod(e.target.value);
-});
 
 /* Theme: "auto" follows the OS setting (the default); light/dark override it.
    The colours are CSS variables, so no re-render is needed. */

@@ -173,28 +173,29 @@ Chart bars are clickable: a sales bar (dashboard, Sales tab, customer and Ügyin
 
 The period picker in the top bar sets the period for every "this period" figure on
 the site: sales, active and new customers, offers, the Ügyintéző and customer pages,
-and the Sales tab (which can still take its own custom dates). Options: this year,
-last 12 months, this/last quarter, this/last half year, last year, last 2 or 3 years,
-all time, shared periods and custom periods. The choice is remembered per browser.
+and the Sales tab (which can still take its own custom dates).
 
-- **Fiscal year** and **shared periods** (everyone sees them) are set in
-  `config/idoszakok.toml`: `uzleti_ev_kezdete` (first month of the fiscal year;
-  this/last year, quarters, half years and the 2–3 year periods follow it) and any
-  number of `[[idoszak]]` blocks with `nev`, `kezdete`, `vege`. The importer checks the
-  file and picks up changes within a minute.
-- **Custom periods** for one browser only are added in ⚙ Settings.
-- A period reaching past today ends today.
+**Periods are always whole calendar units, never counted back from today:** "this
+quarter" on 30 Nov is 1 Oct – 31 Dec. The control is `◀ [period ▾] ▶`:
 
-Periods: last 1 / 2 months, this / last quarter, this / last half year, this year,
-last 12 months, last year, all time, plus shared and custom ones.
-
-Every figure is compared with the period right before it, of the same kind: last
-month with the month before, this quarter so far with the same days of the previous
-quarter, this year so far with last year up to the same day. Custom dates that are
-whole months go back by that many months, other ranges to the equally long range
-right before. The two never overlap; "all time" has no comparison. In charts the
-n-th bar of the previous period stands next to the n-th bar of the current one.
-The "last month" tile compares with the month before.
+- **◀ ▶** move the selection by its own length (a quarter → the next quarter;
+  Jan–Mar → Apr–Jun). ▶ stops at the unit that contains today.
+- **The middle** opens a panel: quick choices (this / last month, quarter, half year,
+  year, all time), saved periods (shared from `config/idoszakok.toml`, own ones from
+  this browser), and the **scale** – year, half year, quarter, month, week (Monday–Sunday,
+  ISO numbers), day – with a grid of its units (a calendar for weeks and days). One
+  click picks one unit, a second click another unit makes a range (Jan–Mar, 20–30 Nov).
+  "Mentés névvel…" saves the selection as an own period. The choice is remembered per
+  browser; old saved choices (this year, this quarter …) map to the matching units.
+- **Fiscal year:** `uzleti_ev_kezdete` in `config/idoszakok.toml` sets the first month;
+  years, half years and quarters follow it.
+- **Comparison:** the same number of units right before (Q4 ← Q3, Jan–Mar ← Oct–Dec,
+  20–30 Nov ← 9–19 Nov). While the period is still running, only as many days of the
+  comparison are used as have passed (Q4 up to 30 Nov ← Q3 up to 31 Aug). A saved
+  period with its own dates is compared with the equally long period right before it;
+  "all time" has no comparison. In charts the n-th bar of the previous period stands
+  next to the n-th bar of the current one; the remaining (future) part of a running
+  period shows as empty bars.
 
 ## How the numbers are verified
 

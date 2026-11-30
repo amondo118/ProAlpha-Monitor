@@ -1,12 +1,19 @@
 "use strict";
 
 /* ---------- the viewed period (top bar) ----------
-   Every "this period" figure on the site uses P: sales, active customers, new
-   customers, offers… and compares with P.prevFrom–P.prevTo: the period right
-   before it, of the same kind (last month <- the month before, this quarter so
-   far <- the same days of the previous quarter, this year so far <- last year
-   to the same day). The two never overlap. */
-const PERIOD_KEYS = ["1m", "2m", "q", "pq", "h", "ph", "ytd", "12m", "ly", "all"];
+   A period is always made of whole calendar units – year, half year, quarter,
+   month, week (Monday–Sunday) or day – never counted back from today: "this
+   quarter" is 1 Oct – 31 Dec even on 30 Nov. One unit or a range of units
+   (Jan–Mar, 20–30 Nov). Year, half year and quarter follow the fiscal year start
+   (config/idoszakok.toml). Every "this period" figure uses P and compares with
+   the same number of units right before it; while the period is still running,
+   only as many days of the comparison are used as have passed (Q4 up to 30 Nov
+   <- Q3 up to 30 Aug).
+
+   Keys (URL / this browser): u:<scale>:<first unit start>[:<last unit start>],
+   s:<id> shared period (config), c:<id> saved in this browser, all. */
+const SCALES = ["year", "half", "quarter", "month", "week", "day"];
+const SCALE_MONTHS = { year: 12, half: 6, quarter: 3, month: 1 };
 
 /* Calendar month arithmetic; a month-end stays a month-end (30 Jun - 6 months = 31 Dec). */
 function addMonthsIso(iso, n) {
@@ -33,56 +40,110 @@ const inPrev = (d) => !!d && !!P.prevFrom && d >= P.prevFrom && d <= P.prevTo;
 const fiscalStart = () => Math.min(12, Math.max(1, S.meta?.periods?.fiscal_start || 1)) - 1;   // 0 = January
 const sharedPeriods = () => S.meta?.periods?.shared || [];
 
-/* A period key -> {from, to, short}. Year-based periods follow the fiscal year
-   (config/idoszakok.toml); with a January start they are calendar periods. */
-function periodRange(key) {
-  const F0 = fiscalStart(), m = NOW.getMonth();
-  const D = (Y, M, d) => isoDate(new Date(Y, M, d));
-  const fy = m >= F0 ? YEAR : YEAR - 1;                  // the fiscal year we're in (by its first calendar year)
-  const fyName = (y) => (F0 === 0 ? String(y) : t("per.fy", { y: `${y}/${String(y + 1).slice(2)}` }));
-  const into = (m - F0 + 12) % 12;                         // months since the fiscal year began
-  const fq = Math.floor(into / 3), fh = Math.floor(into / 6);
+/* The unit of `scale` that contains `iso` -> its first day */
+function unitStart(iso, scale) {
+  if (scale === "day") return iso;
+  if (scale === "week") { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoDate(d); }
+  const n = SCALE_MONTHS[scale], f0 = scale === "month" ? 0 : fiscalStart();
+  const mi = +iso.slice(0, 4) * 12 + (+iso.slice(5, 7) - 1);
+  const k = Math.floor((mi - f0) / n) * n + f0;
+  return isoDate(new Date(Math.floor(k / 12), k % 12, 1));
+}
+/* The unit `n` units after (n < 0: before) the one starting at `start` */
+const unitShift = (start, scale, n) => (scale === "day" ? addDays(start, n) : scale === "week" ? addDays(start, 7 * n)
+  : addMonthsIso(start, SCALE_MONTHS[scale] * n));
+const unitEnd = (start, scale) => addDays(unitShift(start, scale, 1), -1);
+/* How many units from the one starting at a to the one starting at b (inclusive) */
+function unitCount(a, b, scale) {
+  if (scale === "day") return daysBetween(a, b) + 1;
+  if (scale === "week") return Math.round(daysBetween(a, b) / 7) + 1;
+  return ((+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7))) / SCALE_MONTHS[scale] + 1;
+}
+const unitKey = (scale, from, to = from) => (from === to ? `u:${scale}:${from}` : `u:${scale}:${from}:${to}`);
+const parseUnitKey = (key) => {
+  const [u, scale, from, to] = key.split(":");
+  return u === "u" && SCALES.includes(scale) && /^\d{4}-\d\d-\d\d$/.test(from || "") ? { scale, from, to: to || from } : null;
+};
+/* Readable names: "2026. IV. negyedév", "2026. október", "2026. jan. – márc.", "2026. nov. 20–30." */
+function unitLabel(start, scale) {
+  const y = +start.slice(0, 4), m = +start.slice(5, 7) - 1, f0 = fiscalStart();
   const roman = (n) => (LANG === "hu" ? ["I", "II", "III", "IV"][n - 1] : n);
-  const part = (kind, y, n) => (F0 === 0 ? t(`period.${kind}`, { y, n: roman(n) }) : t(`per.f${kind}`, { y: fyName(y), n: roman(n) }));
-  if (key === "1m" || key === "2m") {
-    const n = +key[0];
-    return { from: addDays(addMonthsIso(TODAY, -n), 1), to: TODAY, short: t(`per.short.${key}`), months: n };
+  const fy = m >= f0 ? y : y - 1, fyName = f0 === 0 ? String(fy) : t("per.fy", { y: `${fy}/${String(fy + 1).slice(2)}` });
+  if (scale === "day") return F.date(start);
+  if (scale === "week") return periodLabel(periodKey(start, "week"), "week");
+  if (scale === "month") return F.monthYear(start.slice(0, 7));
+  if (scale === "year") return fyName;
+  const n = Math.floor(((m - f0 + 12) % 12) / SCALE_MONTHS[scale]) + 1;
+  return f0 === 0 ? t(`period.${scale}`, { y, n: roman(n) }) : t(`per.f${scale}`, { y: fyName, n: roman(n) });
+}
+function rangeLabel(scale, from, to) {
+  if (from === to) return unitLabel(from, scale);
+  if (scale === "day" || scale === "week") {
+    const fmt = new Intl.DateTimeFormat(F.loc, { year: "numeric", month: "short", day: "numeric" });
+    return fmt.formatRange(new Date(from + "T00:00:00"), new Date(unitEnd(to, scale) + "T00:00:00"));
   }
-  if (key === "12m") return { from: D(YEAR, m - 11, 1), to: TODAY, short: t("per.short.12m"), months: 12 };
-  if (key === "q") return { from: D(fy, F0 + fq * 3, 1), to: TODAY, short: part("quarter", fy, fq + 1), months: 3 };
-  if (key === "pq") {
-    const y = fq === 0 ? fy - 1 : fy, n = fq === 0 ? 4 : fq;
-    return { from: D(y, F0 + (n - 1) * 3, 1), to: D(y, F0 + n * 3, 0), short: part("quarter", y, n), months: 3 };
+  if (scale === "month" && from.slice(0, 4) === to.slice(0, 4)) {
+    const mon = (iso) => new Intl.DateTimeFormat(F.loc, { month: "short" }).format(new Date(iso + "T00:00:00"));
+    return LANG === "hu" ? `${from.slice(0, 4)}. ${mon(from)} – ${mon(to)}` : `${mon(from)} – ${mon(to)} ${from.slice(0, 4)}`;
   }
-  if (key === "h") return { from: D(fy, F0 + fh * 6, 1), to: TODAY, short: part("half", fy, fh + 1), months: 6 };
-  if (key === "ph") {
-    const y = fh === 0 ? fy - 1 : fy, n = fh === 0 ? 2 : 1;
-    return { from: D(y, F0 + (n - 1) * 6, 1), to: D(y, F0 + n * 6, 0), short: part("half", y, n), months: 6 };
+  return `${unitLabel(from, scale)} – ${unitLabel(to, scale)}`;
+}
+/* The quick choices: this / previous month, quarter, year … as unit keys */
+function quickKey(which) {
+  if (which === "all") return "all";
+  const [rel, scale] = which.split(":");
+  const cur = unitStart(TODAY, scale);
+  return unitKey(scale, rel === "prev" ? unitShift(cur, scale, -1) : cur);
+}
+const QUICK = ["cur:month", "prev:month", "cur:quarter", "prev:quarter", "cur:half", "cur:year", "prev:year", "all"];
+/* Keys saved by earlier versions (rolling periods) -> the nearest whole units */
+const LEGACY = { ytd: "cur:year", q: "cur:quarter", pq: "prev:quarter", h: "cur:half", ph: "prev:half", ly: "prev:year", "1m": "cur:month" };
+const DEFAULT_PERIOD = "cur:year";
+
+/* A period key -> {from, to, short, scale?, units?, name?} */
+function periodRange(key) {
+  if (LEGACY[key]) key = quickKey(LEGACY[key]);
+  else if (key === "2m" || key === "12m") { const cur = unitStart(TODAY, "month"); key = unitKey("month", unitShift(cur, "month", key === "2m" ? -1 : -11), cur); }
+  const u = parseUnitKey(key);
+  if (u) {
+    const from = unitStart(u.from, u.scale), last = unitStart(u.to, u.scale);
+    const [a, b] = from <= last ? [from, last] : [last, from];
+    return { key: unitKey(u.scale, a, b), from: a, to: unitEnd(b, u.scale), short: rangeLabel(u.scale, a, b), scale: u.scale, fromU: a, toU: b,
+      units: unitCount(a, b, u.scale) };
   }
-  if (key === "ly") return { from: D(fy - 1, F0, 1), to: D(fy, F0, 0), short: fyName(fy - 1), months: 12 };
-  if (key === "all") return { from: S.firstDate || D(fy, F0, 1), to: TODAY, short: t("per.short.all") };
-  if (key === "ytd") return { from: D(fy, F0, 1), to: TODAY, short: F0 === 0 ? t("per.short.ytd") : fyName(fy), months: 12 };
+  if (key === "all") return { key, from: S.firstDate || TODAY, to: TODAY, short: t("per.short.all") };
   const c = key.startsWith("s:") ? sharedPeriods().find((x) => `s:${x.id}` === key)
-    : CUSTOM_PERIODS.find((x) => `c:${x.id}` === key);
-  return c ? { from: c.from, to: c.to, short: c.name, name: c.name } : null;
+    : key.startsWith("c:") ? CUSTOM_PERIODS.find((x) => `c:${x.id}` === key) : null;
+  return c ? { key, from: c.from, to: c.to, short: c.name, name: c.name } : null;
 }
 function buildPeriod(key) {
   let r = periodRange(key);
-  if (!r) { key = "ytd"; r = periodRange(key); }
-  // a period reaching into the future ends today (there is no data after today,
-  // and the comparison would otherwise span the whole future length)
-  if (r.to > TODAY && r.from <= TODAY) r = { ...r, to: TODAY };
-  const prev = key === "all" ? { prevFrom: null, prevTo: null } : prevRange(r.from, r.to, r.months);
-  return { key, from: r.from, to: r.to, ...prev, short: r.short, name: r.name };
+  if (!r) r = periodRange(quickKey(DEFAULT_PERIOD));
+  // the part that has data: a running period ends today for the comparison
+  const dataTo = r.to > TODAY && r.from <= TODAY ? TODAY : r.to;
+  let prev;
+  if (r.key === "all") prev = { prevFrom: null, prevTo: null };
+  else if (r.scale && SCALE_MONTHS[r.scale]) {
+    const months = SCALE_MONTHS[r.scale] * r.units;
+    prev = { prevFrom: addMonthsIso(r.from, -months), prevTo: addMonthsIso(dataTo, -months) };
+  } else if (r.scale) {
+    const days = daysBetween(r.from, r.to) + 1;
+    prev = { prevFrom: addDays(r.from, -days), prevTo: addDays(dataTo, -days) };
+  } else {
+    // a saved period with its own dates: the equally long period right before
+    const to = r.to > TODAY && r.from <= TODAY ? TODAY : r.to;
+    prev = prevRange(r.from, to);
+    r = { ...r, to };
+  }
+  return { key: r.key, from: r.from, to: r.to, dataTo, ...prev, short: r.short, name: r.name, scale: r.scale, fromU: r.fromU, toU: r.toU, units: r.units };
 }
+/* Label with dates, e.g. for the settings page */
 function periodOptionLabel(key) {
   const r = periodRange(key);
   if (!r) return key;
-  if (r.name) return `${r.name} (${F.date(r.from)} – ${F.date(r.to)})`;
-  if (fiscalStart() && (key === "ytd" || key === "ly")) return t(`per.f${key}`, { s: r.short });
-  return t("per." + key, { s: r.short });
+  return `${r.short} (${F.date(r.from)} – ${F.date(r.to)})`;
 }
-const periodKeySaved = () => { try { return localStorage.getItem("period") || "ytd"; } catch { return "ytd"; } };
+const periodKeySaved = () => { try { return localStorage.getItem("period") || quickKey(DEFAULT_PERIOD); } catch { return quickKey(DEFAULT_PERIOD); } };
 
 
 /* ---------- periods ---------- */
