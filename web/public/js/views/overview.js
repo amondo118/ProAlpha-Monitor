@@ -70,7 +70,7 @@ function renderOverview(main) {
   const per = new Map(keys.map((k) => [k, { v: 0, prev: 0, mix: new Map(), mixPrev: new Map() }]));
   const { prevKeys, toCur } = prevBuckets(keys, P.prevFrom, P.prevTo, g);
   let ytd = 0, prevYtdSales = 0, lm = 0, lmPrev = 0;
-  const curMix = new Map(), lmMix = new Map(), byIndustryMix = new Map(), byRegionMix = new Map();
+  const curMix = new Map(), prevMix = new Map(), lmMix = new Map(), byIndustryMix = new Map(), byRegionMix = new Map();
   const mixOf = (map, key) => map.get(key) || map.set(key, new Map()).get(key);
   const active = new Set(), activePrev = new Set();
   const byIndustry = new Map(), byRegion = new Map(), byCurrency = new Map(), hufByCurrency = new Map(), curCount = new Map();
@@ -91,7 +91,7 @@ function renderOverview(main) {
       addTo(byRegion, i.c.regionLabel || "", v);
       mixAdd(mixOf(byIndustryMix, i.c.industryLabel || ""), i);
       mixAdd(mixOf(byRegionMix, i.c.regionLabel || ""), i);
-    } else if (inPrev(i.date)) prevYtdSales += v;
+    } else if (inPrev(i.date)) { prevYtdSales += v; mixAdd(prevMix, i); }
     if (km === lmKey) { lm += v; mixAdd(lmMix, i); }
     if (km === lmPrevKey) lmPrev += v;
     if (inCur(i.date) && per.has(k)) { per.get(k).v += v; mixAdd(per.get(k).mix, i); }
@@ -109,18 +109,25 @@ function renderOverview(main) {
   const managerSales = [...S.managers.values()].filter((m) => m.key !== NONE).map((m) => [m, m.hufCur]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
     .map(([m, v]) => ({ label: pmLink(m.key), value: v / 100, tip: itemTip(pmName(m.key), v, m.mixCur) }));
   const lmLabel = F.monthYear(lmKey);
-  const offersYtd = S.offers.filter((o) => inCur(o.date)).length;
-  const offersPrev = S.offers.filter((o) => inPrev(o.date)).length;
   const offerTop = [...S.managers.values()].filter((m) => m.offersYtd).sort((a, b) => b.offersYtd - a.offersYtd)
     .map((m) => ({ label: pmLink(m.key), value: m.offersYtd, tip: `${pmName(m.key)}\n${t("off.count", { n: F.num(m.offersYtd) })}\n${t("off.customersN", { n: F.num(m.offerCustomers.size) })}` }));
 
+  // sales in one currency, in that currency (EUR: its HUF value under it and on hover)
+  const curTile = (cur) => {
+    const now = curMix.get(cur) || { v: 0, h: 0 }, before = prevMix.get(cur) || { v: 0, h: 0 };
+    const p = F.compactParts(now.v / 100, cur);
+    const value = `${esc(p.num)}<span class="unit">${esc(p.unit)}</span>`;
+    const huf = cur === "HUF" ? "" : `≈ ${compactMoney(now.h / 100, "HUF")}`;
+    return tile(`#sales?cur=${cur}`, t("kpi.salesCur", { p: P.short, cur }), tipWrap(value, cur === "HUF" ? "" : `≈ ${F.money(now.h / 100, "HUF")}`),
+      [deltaHtml(now.v, before.v), huf ? `<span class="muted">${esc(huf)}</span>` : ""].filter(Boolean).join("<br>"));
+  };
   main.innerHTML = `
     <section class="kpis">
-      ${tile("#sales", t("kpi.salesYtd", { p: P.short }), tipWrap(big(ytd / 100), mixTip(curMix)), deltaHtml(ytd, prevYtdSales), true)}
+      ${tile("#sales", t("kpi.salesTotal", { p: P.short }), tipWrap(big(ytd / 100), mixTip(curMix)), deltaHtml(ytd, prevYtdSales), true)}
+      ${curTile("HUF")}
+      ${curTile("EUR")}
       ${tile(`#sales?from=${lmStart}&to=${addDays(periodStart(periodKey(TODAY, "month"), "month"), -1)}&g=day`, t("ov.lastMonth", { month: lmLabel }), tipWrap(big(lm / 100), mixTip(lmMix)), deltaHtml(lm, lmPrev, "ov.vsPrevMonth"))}
       ${tile("#sales?by=customer", t("ov.active", { p: P.short }), esc(F.num(active.size)), esc(t("ov.activeSub", { n: F.num(activePrev.size) })))}
-      ${S.hasOffers ? tile("#managers?sort=-offers", t("off.kpi", { p: P.short }), esc(F.num(offersYtd)), esc(t("off.kpiSub", { n: F.num(offersPrev) }))) : ""}
-      ${customerTiles}
     </section>
     <section class="card chart">
       <div class="card-head"><h2>${esc(t("ov.monthly", { p: P.short, g: t("gran." + g).toLowerCase() }))}</h2><a class="sub" href="#sales">${esc(t("ov.details"))}</a></div>

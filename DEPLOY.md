@@ -256,7 +256,7 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   add hozzá kézzel.
 - **Táblák:** a Vevők, az Ügyintézők és az ügyintéző vevői táblája egyszer visszaáll az
   alap oszlopsorrendre (új oszlopok).
-- **Ellenőrzés:** a ⚠ oldal alján a „Verzió: oldal v2.0 · importer v2.0” sor. Ha a kettő
+- **Ellenőrzés:** a ⚠ oldal alján a „Verzió: oldal v2.x · importer v2.x” sor (a két szám egyezzen). Ha a kettő
   eltér, valamelyik konténer nem épült újra.
 
 ## 7. Konfiguráció módosítása (`config/*.toml`)
