@@ -308,31 +308,30 @@ class DocumentTypeTest(Base):
         self.assertEqual(sources["invoices"]["no_rate"], {"EUR": 1})
         # the warning names the invoice, and carries it so the page can link to it
         w = next(x for x in warnings if "no exchange rate" in x)
-        self.assertEqual(w, "1 EUR invoices have no exchange rate (Valutaárf. and ÉrtÁrf Áfa empty): left out of the HUF totals: 11000130")
+        self.assertEqual(w, "1 EUR invoices have no exchange rate (Valutaárf. empty): left out of the HUF totals: 11000130")
         self.assertEqual(w.refs, [{"t": "inv", "id": "11000130", "c": "1", "d": "2026-08-14", "cur": "EUR",
-                                   "why": "no_rate", "rate": None, "rate_vat": None}])
+                                   "why": "no_rate", "rate": None}])
         self.assertNotIn("rate", inv["11000126"])
         # forint control total: 480 480 + 4 683 760,69 + 1 139 555,10 − 36 336 (the rate-less one counts 0)
         self.assertEqual(importer.control_totals(data)["net_huf_cents"], 48048000 + 468376069 + 113955510 - 3633600)
 
-    def test_rate_1_or_missing_falls_back_to_the_vat_rate(self):
-        cols = (self.dir / "oszlopok.toml").read_text(encoding="utf-8").replace('kind = "SzlT"', 'kind = "SzlT"\nrate = "Valutaárf."\nrate_vat = "ÉrtÁrf Áfa"')
+    def test_only_valutaarf_is_used_and_a_bad_one_is_named(self):
+        cols = (self.dir / "oszlopok.toml").read_text(encoding="utf-8").replace('kind = "SzlT"', 'kind = "SzlT"\nrate = "Valutaárf."')
         (self.dir / "oszlopok.toml").write_text(cols, encoding="utf-8")
         self.cfg = datasets.load_config(self.dir)
         c = self.customers([["1", "Alfa GmbH", "ALFA", "", "1"]])
         d = self.write("szamlak.csv", ["V_BelegKopf_Obj", "BizSz", "Vevő", "Bizonylatdátum", "Végösszeg", "Br. végösszeg", "Pn", "SzlT", "BF", "Ügyintéző", "Valutaárf.", "ÉrtÁrf Áfa"], [
-            ["d1", "1", "1", "2026.08.13", "100,00", "100,00", "1", "Számla", "R", "", "1", "364,64"],   # Valutaárf. 1 -> ÉrtÁrf Áfa
-            ["d2", "2", "1", "2026.08.13", "100,00", "100,00", "1", "Számla", "R", "", "", "364,64"],    # empty -> ÉrtÁrf Áfa
-            ["d3", "3", "1", "2026.08.13", "100,00", "100,00", "1", "Számla", "R", "", "1", ""],         # only 1: reported as such
-            ["d4", "4", "1", "2026.08.13", "", "", "1", "Számla", "R", "", "", ""],                      # no amount: nothing to convert
+            ["d1", "1", "1", "2026.08.13", "100,00", "100,00", "1", "Számla", "R", "", "364,64", "999,99"],  # ÉrtÁrf Áfa is ignored
+            ["d3", "3", "1", "2026.08.13", "100,00", "100,00", "1", "Számla", "R", "", "1", "364,64"],       # 1 for EUR: reported
+            ["d4", "4", "1", "2026.08.13", "", "", "1", "Számla", "R", "", "", ""],                          # no amount: nothing to convert
         ], delimiter=",", encoding="utf-8")
         data, sources, warnings = self.build(c, d)
         inv = {i["id"]: i for i in data["invoices"]}
-        self.assertEqual((inv["1"]["net_local"], inv["2"]["net_local"]), (36464, 36464))
+        self.assertEqual(inv["1"]["net_local"], 36464)
         self.assertIsNone(inv["3"].get("net_local"))
         w = [x for x in warnings if "left out of the HUF totals" in x]
-        self.assertEqual(w, ["1 EUR invoices have exchange rate 1 (Valutaárf. = 1 for a foreign currency, no ÉrtÁrf Áfa): left out of the HUF totals: 3"])
-        self.assertNotIn("rate_used", inv["1"])
+        self.assertEqual(w, ["1 EUR invoices have exchange rate 1 (Valutaárf. = 1 for a foreign currency): left out of the HUF totals: 3"])
+        self.assertEqual(w[0].refs[0]["rate"], 1)
 
     def test_clerk_user_names_are_paired_with_manager_names(self):
         c = self.customers([["1", "Alfa Kft.", "ALFA", "Csikós Tamás", "0"]])

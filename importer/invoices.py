@@ -10,10 +10,9 @@ def to_huf(r, no_rate):
     else amount x the invoice's exchange rate, exact to the fillér. HUF invoices
     need nothing (their amount is the forint value).
 
-    The rate is Valutaárf.; when that is empty, 0 or 1 (1 can't be right for a
-    foreign currency), the VAT rate (ÉrtÁrf Áfa) is used if it is valid.
-    Returns None when converted (or nothing to convert), else the reason:
-    "no_rate" (both empty), "rate_1" (only 1 given), "bad_rate" (0 or negative)."""
+    The rate is Valutaárf. only. Returns None when converted (or nothing to
+    convert), else the reason: "no_rate" (empty), "rate_1" (1, which can't be right
+    for a foreign currency), "bad_rate" (0 or negative)."""
     from decimal import Decimal, ROUND_HALF_UP
     cur = (r.get("currency") or r.get("currency_code") or "").upper()
     if cur == "HUF":
@@ -21,14 +20,10 @@ def to_huf(r, no_rate):
         return None
     if r.get("net_local") is not None or (r.get("net") is None and r.get("gross") is None):
         return None  # the export's own HUF value, or no amount at all: nothing to convert
-    valid = lambda x: x is not None and x > 0 and x != 1
-    rate = next((x for x in (r.get("rate"), r.get("rate_vat")) if valid(x)), None)
-    if rate is None:
-        given = [x for x in (r.get("rate"), r.get("rate_vat")) if x is not None]
-        reason = "no_rate" if not given else "rate_1" if all(x == 1 for x in given) else "bad_rate"
+    rate = r.get("rate")
+    if rate is None or rate <= 0 or rate == 1:
         no_rate[cur or "?"] = no_rate.get(cur or "?", 0) + 1
-        return reason
-    r["rate_used"] = rate
+        return "no_rate" if rate is None else "rate_1" if rate == 1 else "bad_rate"
     for src, dst in (("net", "net_local"), ("gross", "gross_local")):
         if r.get(dst) is None and r.get(src) is not None:
             v = (Decimal(str(r[src])) * Decimal(str(rate))).quantize(Decimal("0.01"), ROUND_HALF_UP)
@@ -97,7 +92,7 @@ def build_invoices(path, cfg, by_id, blocked):
         if reason:
             no_rate_refs.append({"t": "inv", "id": r["id"], "c": r["customer_id"], "d": r.get("date"),
                                  "cur": (r.get("currency") or r.get("currency_code") or "?").upper(), "why": reason,
-                                 "rate": r.get("rate"), "rate_vat": r.get("rate_vat")})
+                                 "rate": r.get("rate")})
         kind = r.get("kind") or ""
         kinds[kind] = kinds.get(kind, 0) + 1
         if datasets.fold(kind) in negative:
@@ -108,7 +103,7 @@ def build_invoices(path, cfg, by_id, blocked):
         if (r.get("cancelled") or "").strip().lower() in ("igen", "i", "yes", "x"):
             cancelled += 1
         # Keep the page's data small: drop what was only needed here
-        for f in ("doc_id", "kind", "cancelled", "rate", "rate_vat", "rate_used"):
+        for f in ("doc_id", "kind", "cancelled", "rate"):
             r.pop(f, None)
         if r.get("currency"):
             r.pop("currency_code", None)
@@ -119,9 +114,9 @@ def build_invoices(path, cfg, by_id, blocked):
         if o.get("currency"):
             o.pop("currency_code", None)
     # one warning per currency and reason, saying exactly what the export had
-    why_text = {"no_rate": "no exchange rate (Valutaárf. and ÉrtÁrf Áfa empty)",
-                "rate_1": "exchange rate 1 (Valutaárf. = 1 for a foreign currency, no ÉrtÁrf Áfa)",
-                "bad_rate": "an unusable exchange rate (0 or negative)"}
+    why_text = {"no_rate": "no exchange rate (Valutaárf. empty)",
+                "rate_1": "exchange rate 1 (Valutaárf. = 1 for a foreign currency)",
+                "bad_rate": "an unusable exchange rate (Valutaárf. 0 or negative)"}
     for (cur, why) in sorted({(x["cur"], x["why"]) for x in no_rate_refs}):
         refs = [x for x in no_rate_refs if x["cur"] == cur and x["why"] == why]
         warnings.append(datasets.Warn(f"{len(refs)} {cur} invoices have {why_text[why]}: left out of the HUF totals: "

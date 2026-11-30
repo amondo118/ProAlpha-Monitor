@@ -98,7 +98,6 @@ cancelled       = "Sto"                # sztornózva (Igen/Nem)
 origin          = "BF"                 # bizonylatfajta: R = számla, A = ajánlat, L = szállítólevél, …
 clerk           = "Ügyintéző"          # a bizonylatot kiállító felhasználó (párosítás: kodlistak.toml [ugyintezok])
 rate            = "Valutaárf."         # árfolyam: 1 deviza hány forint (HUF számlán 1); ebből lesz a forintra átváltott összeg
-rate_vat        = "ÉrtÁrf Áfa"         # áfa-árfolyam: ha a Valutaárf. üres vagy 1, ezzel vált át
 # Ha az export egyszer saját forint-összeget ad (pl. "Végösszeg IP" kitöltve), az árfolyam helyett az is használható:
 # net_local     = "Végösszeg IP"
 # Fizetési adat (kiegyenlítés dátuma) nincs a számlafej-exportban, ezért a
