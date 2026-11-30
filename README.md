@@ -112,11 +112,12 @@ web/public/js/    plain scripts in load order (no build step), see index.html
 | View | Content |
 |---|---|
 | Top bar | Search by customer number or name (suggestions; Enter opens the customer); **period picker**; **Nettó / Bruttó** switch (every amount on every page follows it; the ⚠ control totals stay net); data date, MINTA tag |
-| Áttekintés | With invoices: sales in the period and last month (vs the previous period / month), active customers, new customers, customers without Ügyintéző; sales by period vs the previous period; top customers; sales by Ügyintéző, industry and region; sales per currency (own currency + HUF equivalent). Every dashboard amount is in HUF with all currencies converted at each invoice's own exchange rate (`Valutaárf.`, computed exactly in the importer; checked to the fillér on the ⚠ tab); biggest changes per customer (growth / decline vs the previous period); lapsed customers (bought in the previous period, no invoice in this one). Without invoices: the customer statistics |
-| Vevők | All customers (default columns: name, industry, Ügyintéző, tax no., currency, payment terms, sales this year, country, region, city) with filters and CSV export |
-| Ügyintéző page | Like the customer page: sales in the period and last month vs the previous period / month, active and new customers, sales chart (year/half/quarter/month), their customers with sales and change, sales per currency and industry, latest new customers |
+| Áttekintés | Sales in the period and last month (vs the previous period / month), active customers, offers, new customers; sales chart vs the previous period (bars clickable); **table by period and currency** (HUF, EUR, EUR in HUF, other currencies in HUF, total, previous period, change; rows clickable); top customers; sales by Ügyintéző, offers by Ügyintéző, by industry and region; sales per currency (own currency + HUF); biggest changes per customer; lapsed customers. Every total is in HUF with **all currencies converted** at each invoice's own exchange rate (`Valutaárf.`, exact, checked to the fillér on the ⚠ tab); hovering shows the split by currency. Without invoices: the customer statistics |
+| Vevők | All customers with filters and CSV export; sales as **Forgalom (HUF)**, **Forgalom (EUR)** (hover: its HUF value) and **Összesen (Ft)** (every currency in HUF, hover: split) |
+| Ügyintézők | Compact summary, three charts (sales, offers, active customers) and the table: customers, active, HUF, EUR, total in HUF, previous period, share, offers, **devizás vevők** (customers invoiced in a non-HUF currency in the period), latest new customer |
+| Ügyintéző page | Sales (all currencies in HUF) and last month vs the previous period / month, active and new customers, sales chart (year/half/quarter/month), **offers by partner** (count, latest, value) or one by one (with the PA offer number), their customers with HUF / EUR / total, **previous period, growth (Ft) and change**, sales per currency and industry |
 | Customer page | Header with address and contact, KPI tiles, sales by year, open invoices with due-date status, terms, identifiers, same corporate group, data sources |
-| Értékesítés (Sales) | Button groups for range, time breakdown and net/gross; one large button per currency showing its total (currencies are never added). Sales by day / week / month / quarter / half year / year over a range (last 12 months, this year, last year, last 3 years, all, or custom dates), compared with the same period of the previous year. Net or gross, one currency at a time (other currencies are listed separately, never added). Breakdown by customer, Ügyintéző, region, industry, country or invoice issuer; filters for all of these. CSV export of the periods |
+| Értékesítés (Sales) | The period from the top bar (or custom dates); time breakdown day / week / month / quarter / half year / year, compared with the period right before; one currency at a time (large buttons, hover: HUF value). Chart and period table (clickable), breakdown by customer, Ügyintéző, region, industry, country or invoice issuer, and the period's **invoice list** (sortable, CSV); filters for all of these |
 | ⚙ Settings | Shared periods and fiscal year start (read from `config/idoszakok.toml`); per browser: custom periods (name + dates, shown in the period picker), the “new customer” window (days), theme, language, reset column layouts / welcome / everything |
 | ? tab (next to ⚠) | Help: a short guide to the whole site (search, tabs, sales controls, sorting/moving/resizing columns, filters and links, export, data and figures, settings). On the first visit a welcome message in the corner points to it (closes with ✕ or by itself) |
 | ⚠ tab (right end of the tab bar) | Import status: warnings from the last import (searchable), stale-data alert, data sources with row counts, skipped blocked customers. The icon is grey when all is well, amber with a count when there are warnings, red when the export is overdue |
@@ -201,7 +202,7 @@ The "last month" tile compares with the month before.
    ```bash
    docker compose run --rm importer python -m unittest -v
    ```
-2. **Control totals.** The importer writes the invoice count and the net sum per currency
+2. **Control totals.** The importer writes the invoice count, the net sum per currency and the net total converted to HUF
    (exact, in cents) to `meta.json`. The page recomputes them on its own: from the
    invoices, via the customers, via the Ügyintézők and period by period (every invoice in
    exactly one week/month/quarter/half/year), and checks that every invoice row is
@@ -216,7 +217,9 @@ The "last month" tile compares with the month before.
 ## Data quality and precision
 
 - IDs stay text (leading zeros survive). Amounts are parsed exactly (Decimal) and
-  summed in the browser as integer cents, only within the same currency.
+  summed in the browser as integer cents. Foreign amounts are converted to HUF in the
+  importer (amount × `Valutaárf.`, rounded to the fillér); a foreign invoice without a
+  rate is left out of the HUF totals and reported.
 - Rows without a key, duplicates, unreadable dates/amounts and unknown codes are
   reported with file name and line number (⚠ status tab + importer log).
 - Each export is a full snapshot; with several files of one kind the newest wins.
@@ -226,8 +229,8 @@ The "last month" tile compares with the month before.
 
 ## Known limitations
 
-- `name` uses Kiválasztás. The export now also has Név / Név 2; if Név is the exact
-  company name, change it in `oszlopok.toml`.
+- Open items / overdue invoices (Kintlévőségek) need an open-items export from proALPHA:
+  the document export has due dates (`FizHIKezd` + `FizE`) but no payment status.
 - The 4 FelvDátum columns: the first one is used. Check with real data which is the
   customer's creation date.
 - No login. Authentication can be added in front of nginx without changing the app.

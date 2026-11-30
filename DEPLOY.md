@@ -242,6 +242,23 @@ Régi, már nem használt image-ek törlése időnként (helyet szabadít fel):
 sudo docker image prune -f
 ```
 
+### Frissítés v1-ről v2-re
+
+A v2 a szokásos frissítéssel telepíthető (`git pull`, majd az indító parancs `--build`
+kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell:
+
+- **Port:** éles indításnál az alapértelmezett port **100** lett. Ha a `.env`-ben van
+  `WEB_PORT=…`, az marad érvényben.
+- **Új config fájl:** `config/funkciok.toml` (részek ki-be kapcsolása). A `git pull` hozza;
+  ha a szerveren a `config/` mappában helyi módosítás van, lásd a 7. pontot.
+- **Átváltás forintra:** az `oszlopok.toml` `[szamlak.oszlopok]` részében kell lennie egy
+  `rate = "Valutaárf."` sornak. A repóban benne van; ha a szerveren saját változat van,
+  add hozzá kézzel.
+- **Táblák:** a Vevők, az Ügyintézők és az ügyintéző vevői táblája egyszer visszaáll az
+  alap oszlopsorrendre (új oszlopok).
+- **Ellenőrzés:** a ⚠ oldal alján a „Verzió: oldal v2.0 · importer v2.0” sor. Ha a kettő
+  eltér, valamelyik konténer nem épült újra.
+
 ## 7. Konfiguráció módosítása (`config/*.toml`)
 
 Az oszlopnevek, kódlisták, közös időszakok a `config/` mappában vannak, és **újraindítás

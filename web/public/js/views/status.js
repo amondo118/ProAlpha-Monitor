@@ -38,6 +38,8 @@ function renderStatus(main) {
           ${st.count > shown.length ? `<div class="card-foot">${esc(t("status.more", { n: F.num(st.count - shown.length) }))}</div>` : ""}`
           : `<div class="empty-state">${esc(t("status.noWarnings"))}</div>`}
         <div class="card-foot">${esc(t("status.log"))} <code class="mono">docker compose logs importer</code></div>
+        <div class="card-foot muted">${esc(t("status.version", { web: CONFIG.version, imp: m.version || "?" }))}${m.version && m.version !== CONFIG.version
+          ? ` · <span class="delta-down">${esc(t("status.versionMismatch"))}</span>` : ""}</div>
       </section>
       <div class="stack">
         <section class="card">

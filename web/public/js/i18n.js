@@ -24,6 +24,8 @@ const I18N = {
     "banner.stale": "Az adatok {n} órásak. Lehet, hogy a napi SAP export nem érkezett meg.",
     "banner.loadError": "Az adatok nem tölthetők be: {msg}. Fut az importáló?",
     "nodata": "Nincs adat",
+    "status.version": "Verzió: oldal v{web} · importer v{imp}",
+    "status.versionMismatch": "eltérő verzió: építsd újra mindkettőt (docker compose … up -d --build)",
     "err.part": "Ez a rész most nem jeleníthető meg. Az oldal többi része működik; a hiba a ⚠ oldalon látszik.",
     "err.unavailable": "ki van kapcsolva vagy nem töltődött be",
     "status.problems": "Hibás részek",
@@ -351,6 +353,8 @@ const I18N = {
     "banner.stale": "Data is {n} hours old. The daily SAP export may not have arrived.",
     "banner.loadError": "Could not load data: {msg}. Is the importer running?",
     "nodata": "No data",
+    "status.version": "Version: page v{web} · importer v{imp}",
+    "status.versionMismatch": "versions differ: rebuild both (docker compose … up -d --build)",
     "err.part": "This part can't be shown right now. The rest of the site works; the error is on the ⚠ page.",
     "err.unavailable": "switched off or not loaded",
     "status.problems": "Failing parts",
@@ -672,6 +676,12 @@ const HELP = {
       "<b>Diagram oszlopára kattintva</b> megnyílik az időszak bontása és számlái.",
       "<b>⚠</b>: import állapota. <b>?</b>: súgó. <b>⚙</b>: beállítások.",
     ] },
+    { title: "Áttekintés és ügyintézők", items: [
+      "Minden összesítés <b>forintban, minden pénznemmel</b> (a számla saját árfolyamán). Az egeret rávíve: bontás pénznemenként; egy EUR-összegen: a forintértéke.",
+      "Áttekintés alján: forgalom <b>időszakonként és pénznemenként</b>, táblázatban; egy sorra kattintva a számlák.",
+      "Ügyintéző oldala: <b>ajánlatok partnerenként</b> (vagy tételesen); a vevői táblában <b>előző időszak és növekmény</b>.",
+      "Ügyintézők tábla, <b>Devizás vevők</b>: akiknek az időszakban volt nem forintos számlájuk.",
+    ] },
     { title: "Értékesítés", items: [
       "Válasszon <b>bontást</b> (naptól évig); a lap alján az időszak <b>számlái</b>.",
       "<b>Pénznemek</b> külön számolnak, sosem adódnak össze – váltás a nagy gombokkal.",
@@ -701,6 +711,12 @@ const HELP = {
       "<b>Net / Gross</b> (next to the period): every amount follows it.",
       "<b>Click a chart bar</b> to open that period's breakdown and invoices.",
       "<b>⚠</b>: import status. <b>?</b>: help. <b>⚙</b>: settings.",
+    ] },
+    { title: "Overview and account managers", items: [
+      "Every total is <b>in HUF, all currencies included</b> (at each invoice's own rate). Hover: the split by currency; on a EUR amount: its HUF value.",
+      "Bottom of the overview: sales <b>by period and currency</b> as a table; click a row for its invoices.",
+      "Account manager page: <b>offers by partner</b> (or one by one); the customer table has the <b>previous period and growth</b>.",
+      "Account managers table, <b>Foreign-currency customers</b>: invoiced in a non-HUF currency in the period.",
     ] },
     { title: "Sales", items: [
       "Pick a <b>breakdown</b> (day to year); the period's <b>invoices</b> are listed at the bottom.",

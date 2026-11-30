@@ -36,7 +36,8 @@ INTERVAL = int(os.environ.get("IMPORT_INTERVAL", "60"))
 # still writing is never read half-finished.
 STABLE_SECONDS = int(os.environ.get("STABLE_SECONDS", "60"))
 FAKE = os.environ.get("FAKE_DATA", "0") == "1"
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
+VERSION = "2.0"  # keep equal to the VERSION file
 
 
 def log(msg):
@@ -177,6 +178,7 @@ def run_import(files):
         fake = True
     meta = {
         "schema_version": SCHEMA_VERSION,
+        "version": VERSION,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "exported_at": sources["customers"]["exported_at"],
         "fake": fake,
@@ -237,7 +239,7 @@ def drop_fake_data():
 
 
 def main():
-    log(f"Importer started: exports={EXPORTS} config={CONFIG} out={OUT} interval={INTERVAL}s fake={FAKE}")
+    log(f"ProAlpha Monitor importer v{VERSION} started: exports={EXPORTS} config={CONFIG} out={OUT} interval={INTERVAL}s fake={FAKE}")
     last = None
     while True:
         try:
