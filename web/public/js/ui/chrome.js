@@ -71,7 +71,9 @@ function computeChecks() {
     add(t("chk.huf"), huf === ref.net_huf_cents, F.money(huf / 100, "HUF"));
   }
   // 2) the same sums via the customers and via the Ügyintézők
-  const allNet = new Map(); for (const i of S.invoices) addTo(allNet, i.cur, cents(i.net));
+  // per-customer / per-Ügyintéző totals follow the net/gross switch: compare them with the
+  // invoices summed the same way (net or gross), not always net
+  const allNet = new Map(); for (const i of S.invoices) addTo(allNet, i.cur, val(i));
   const viaCustomers = new Map(); for (const c of S.customers) for (const [k, v] of c.st.total) addTo(viaCustomers, k, v);
   const viaManagers = new Map(); for (const mg of S.managers.values()) for (const [k, v] of mg.total) addTo(viaManagers, k, v);
   add(t("chk.customersSum"), same(allNet, viaCustomers), t("chk.same"));

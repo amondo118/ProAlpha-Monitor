@@ -91,6 +91,7 @@ $("#amt").addEventListener("click", (e) => {
   renderAmtSwitch();
   if (!S.meta) return;
   index(S.data);
+  S.checks = null;   // recomputed with the new setting
   route();
 });
 function applyPeriod(key) {
