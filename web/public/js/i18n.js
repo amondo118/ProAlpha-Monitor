@@ -705,7 +705,7 @@ const HELP = {
     { title: "Adatok", items: [
       "Naponta frissül; az <b>Adatok:</b> felirat az export idejét mutatja.",
       "Összegek nettóban vagy bruttóban (felső kapcsoló); jóváírások levonva, zárolt vevők nélkül.",
-      "Forgalom: számlák (R, VFP). Ajánlatok csak darabszámként, ügyintézőnként; szállítólevél nem számít.",
+      "Forgalom: számlák (R). Ajánlatok csak darabszámként, ügyintézőnként; szállítólevél nem számít.",
       "<b>⚠</b> sárga: figyelmeztetés, piros: elavult adat vagy hibás ellenőrzés.",
     ] },
   ],
@@ -741,7 +741,7 @@ const HELP = {
     { title: "Data", items: [
       "Updated daily; <b>Data as of</b> shows the export time.",
       "Amounts net or gross (top bar switch); credit notes subtracted, blocked customers left out.",
-      "Sales: invoices (R, VFP). Offers only as a count per account manager; delivery notes don't count.",
+      "Sales: invoices (R). Offers only as a count per account manager; delivery notes don't count.",
       "<b>⚠</b> amber: warnings, red: out-of-date data or a failed check.",
     ] },
   ],

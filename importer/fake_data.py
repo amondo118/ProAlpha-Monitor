@@ -178,7 +178,7 @@ def write_invoices(path, customers, columns, seed=12):
 
     Mixed document types in the BF column, as in the real export:
       R   invoices (most of them); ~3% credit notes (SzlT = "Jóváírás")
-      VFP a few, counted as sales
+      VFP a few (skipped with the default config: only R counts as sales)
       L   delivery notes: a copy of ~40% of the invoices (same amount) - must be skipped
       A   offers: several per customer and year, by the customer's Ügyintéző
       U   a few, skipped

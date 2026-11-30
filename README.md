@@ -138,7 +138,7 @@ tells them apart (the SzlT column says "Számla" on every row):
 | BF | Document | Used as |
 |---|---|---|
 | R | invoice | **sales** |
-| VFP | (as agreed) | **sales** |
+| VFP | | skipped (no longer counted as sales; add it back to `szamla_bf` if needed) |
 | A | offer | **offers**: counted per Ügyintéző (how many, to whom); never sales |
 | L | delivery note | skipped – its invoice (R, same amount) is already counted |
 | U, others | | skipped |
