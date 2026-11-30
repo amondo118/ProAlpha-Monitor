@@ -397,3 +397,6 @@ a.ref:hover { border-color: var(--accent); text-decoration: none; }
 .ref.none { color: var(--text-3); border-style: dashed; }
 .notice.issue { background: var(--tag-bg); color: var(--tag-text); margin-bottom: 14px; }
 .notice.issue ul { margin: 6px 0; padding-left: 18px; }
+.cur-host .cur-switch { margin-bottom: 0; }
+.cur-switch .cur-sum { border-style: dashed; }
+.cur-switch .cur-sum[aria-pressed="true"] { border-style: solid; }

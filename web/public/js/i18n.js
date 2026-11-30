@@ -24,6 +24,8 @@ const I18N = {
     "banner.stale": "Az adatok {n} órásak. Lehet, hogy a napi SAP export nem érkezett meg.",
     "banner.loadError": "Az adatok nem tölthetők be: {msg}. Fut az importáló?",
     "nodata": "Nincs adat",
+    "sales.sumLabel": "SUM, Ft", "sales.ownCur": "saját pénznemben",
+    "sales.sumHint": "SUM: minden pénznem forintra váltva (Valutaárf.); az egeret rávíve pénznemenként.",
     "ref.notInExport": "nincs a vevőexportban",
     "ref.customerIssues": "Figyelmeztetés ehhez a vevőhöz az utolsó importból:",
     "ref.allWarnings": "Összes figyelmeztetés a ⚠ oldalon →",
@@ -356,6 +358,8 @@ const I18N = {
     "banner.stale": "Data is {n} hours old. The daily SAP export may not have arrived.",
     "banner.loadError": "Could not load data: {msg}. Is the importer running?",
     "nodata": "No data",
+    "sales.sumLabel": "SUM, HUF", "sales.ownCur": "own currency",
+    "sales.sumHint": "SUM: every currency converted to HUF (Valutaárf.); hover for each currency.",
     "ref.notInExport": "not in the customer export",
     "ref.customerIssues": "Warnings about this customer from the last import:",
     "ref.allWarnings": "All warnings on the ⚠ page →",
@@ -690,7 +694,7 @@ const HELP = {
     ] },
     { title: "Értékesítés", items: [
       "Válasszon <b>bontást</b> (naptól évig); a lap alján az időszak <b>számlái</b>.",
-      "<b>Pénznemek</b> külön számolnak, sosem adódnak össze – váltás a nagy gombokkal.",
+      "<b>Pénznem</b>: a szűrők fölötti nagy gombokkal; a <b>SUM</b> minden pénznemet forintra váltva összesít (az egeret rávíve: pénznemenként).",
       "Az időszak a fejlécből jön; dátumokkal egyedi is megadható.",
     ] },
     { title: "Táblázatok", items: [
@@ -726,7 +730,7 @@ const HELP = {
     ] },
     { title: "Sales", items: [
       "Pick a <b>breakdown</b> (day to year); the period's <b>invoices</b> are listed at the bottom.",
-      "<b>Currencies</b> are counted separately, never added – switch with the large buttons.",
+      "<b>Currency</b>: the large buttons above the filters; <b>SUM</b> adds every currency converted to HUF (hover: each currency).",
       "The period comes from the top bar; dates can set a custom one.",
     ] },
     { title: "Tables", items: [
