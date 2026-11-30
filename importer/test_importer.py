@@ -450,3 +450,26 @@ class ColumnCheckTest(Base):
         self.assertIn("Végösszeg: 8 unreadable values", many)
         self.assertEqual(len(many.refs), 8)
         self.assertTrue(any("Nettó telj.összeg is empty in every row" in w for w in warnings))
+
+
+class PrimaryColumnTest(Base):
+    """As configured now: Nettó / Bruttó telj.összeg are the amounts, Végösszeg / Br. végösszeg the checks."""
+
+    def test_telj_columns_are_primary(self):
+        cols = COLUMNS.replace('net = "Végösszeg"', 'net = "Nettó telj.összeg"').replace('gross = "Br. végösszeg"', 'gross = "Bruttó telj.összeg"').replace(
+            'kind = "SzlT"', 'kind = "SzlT"\nnet_check = "Végösszeg"\ngross_check = "Br. végösszeg"')
+        (self.dir / "oszlopok.toml").write_text(cols, encoding="utf-8")
+        self.cfg = datasets.load_config(self.dir)
+        c = self.customers([["1", "Alfa Kft.", "ALFA", "", "0"]])
+        d = self.write("szamlak.csv", ["V_BelegKopf_Obj", "BizSz", "Vevő", "Bizonylatdátum", "Végösszeg", "Br. végösszeg", "Pn", "SzlT",
+                                       "Nettó telj.összeg", "Bruttó telj.összeg"], [
+            ["d1", "1", "1", "2026.06.08", "100,00", "127,00", "0", "Számla", "100,00", "127,00"],
+            ["d2", "2", "1", "2026.06.08", "100,00", "127,00", "0", "Számla", "", ""],           # telj empty -> Végösszeg
+            ["d3", "3", "1", "2026.06.08", "90,00", "127,00", "0", "Számla", "100,00", "127,00"],  # telj wins, reported
+        ], delimiter=",", encoding="utf-8")
+        data, _, warnings = self.build(c, d)
+        inv = {i["id"]: i for i in data["invoices"]}
+        self.assertEqual((inv["1"]["net"], inv["2"]["net"], inv["3"]["net"]), (100, 100, 100))
+        self.assertEqual(inv["2"]["gross"], 127)
+        self.assertIn("1 invoices: Nettó telj.összeg is empty, Végösszeg used instead: 2", warnings)
+        self.assertIn("1 invoices: Nettó telj.összeg differs from Végösszeg (Nettó telj.összeg used): 3", warnings)

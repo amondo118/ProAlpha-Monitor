@@ -156,7 +156,8 @@ Other columns used (see `[szamlak.oszlopok]`):
 | BizSz | `id` | document number |
 | Vevő | `customer_id` | links the document to the customer (leading zeros don't matter) |
 | Bizonylatdátum | `date` | decides the period. For the date of supply use `"Adódátum#3"` |
-| Végösszeg / Br. végösszeg | `net` / `gross` | |
+| Nettó telj.összeg / Bruttó telj.összeg | `net` / `gross` | the amounts used for sales |
+| Végösszeg / Br. végösszeg | `net_check` / `gross_check` | checks: must equal the amounts above; stand in when those are empty |
 | Pn | `currency` | same code list as the customer export |
 | SzlT | `kind` | types listed in `negativ_tipusok` (default "Jóváírás") count negative |
 | Ügyintéző | `clerk` | the user who issued the document (e.g. `csikos.tamas`). Offers go to this Ügyintéző; pair user names with the customer export's names in `[ugyintezok]` of `config/kodlistak.toml` if they differ |
@@ -227,9 +228,9 @@ The "last month" tile compares with the month before.
   invoices of its customer), and a customer's page lists the warnings about it.
 - Column checks: a configured column missing from the file or empty in every row (most
   likely a wrong title in `oszlopok.toml`), many unreadable values in one column (one
-  summary instead of one warning per row), and per invoice: empty `Végösszeg` (then
-  `Nettó telj.összeg` stands in), `Végösszeg` ≠ `Nettó telj.összeg`, `Br. végösszeg` ≠
-  `Bruttó telj.összeg`, no date, no currency. Each names the invoices.
+  summary instead of one warning per row), and per invoice: empty `Nettó telj.összeg` (then
+  `Végösszeg` stands in), `Nettó telj.összeg` ≠ `Végösszeg`, `Bruttó telj.összeg` ≠
+  `Br. végösszeg`, no date, no currency. Each names the invoices.
 - Each export is a full snapshot; with several files of one kind the newest wins.
 - Files changed in the last 60 s are not read yet (`STABLE_SECONDS`), so a file SAP is
   still writing is never imported half-finished.

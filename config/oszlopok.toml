@@ -90,15 +90,15 @@ id              = "BizSz"              # számlaszám
 customer_id     = "Vevő"
 date            = "Bizonylatdátum"     # ez alapján kerül egy időszakba; teljesítés szerint: "Adódátum#3"
 tax_date        = "Adódátum#3"         # 3 Adódátum oszlop van; csak a harmadik van kitöltve
-net             = "Végösszeg"          # nettó végösszeg
-gross           = "Br. végösszeg"      # bruttó végösszeg
+net             = "Nettó telj.összeg"  # nettó összeg (ebből számol a forgalom)
+gross           = "Bruttó telj.összeg" # bruttó összeg
 currency        = "Pn"                 # kód → pénznem: kodlistak.toml [penznemek]
 kind            = "SzlT"               # számlatípus (Számla, Jóváírás, …)
 cancelled       = "Sto"                # sztornózva (Igen/Nem)
 origin          = "BF"                 # bizonylatfajta: R = számla, A = ajánlat, L = szállítólevél, …
 clerk           = "Ügyintéző"          # a bizonylatot kiállító felhasználó (párosítás: kodlistak.toml [ugyintezok])
-net_check       = "Nettó telj.összeg"  # ellenőrzés: egyeznie kell a Végösszeggel; ha az üres, ez helyettesíti
-gross_check     = "Bruttó telj.összeg" # ugyanez a Br. végösszeghez
+net_check       = "Végösszeg"          # ellenőrzés: egyeznie kell a nettó összeggel; ha az üres, ez helyettesíti
+gross_check     = "Br. végösszeg"      # ugyanez a bruttóhoz
 rate            = "Valutaárf."         # árfolyam: 1 deviza hány forint (HUF számlán 1); ebből lesz a forintra átváltott összeg
 # Ha az export egyszer saját forint-összeget ad (pl. "Végösszeg IP" kitöltve), az árfolyam helyett az is használható:
 # net_local     = "Végösszeg IP"

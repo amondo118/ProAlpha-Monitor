@@ -32,33 +32,37 @@ def to_huf(r, no_rate):
 
 
 # Per-invoice checks of the columns that feed the figures (one warning per kind, naming the invoices)
+# Per-invoice checks of the columns that feed the figures (one warning per kind, naming
+# the invoices). {net} etc. are the column titles from oszlopok.toml.
 PROBLEMS = {
-    "net_missing": "Végösszeg is empty, Nettó telj.összeg used instead",
-    "net_none": "no amount (Végösszeg and Nettó telj.összeg empty): counted as 0",
-    "net_differs": "Végösszeg differs from Nettó telj.összeg (Végösszeg used)",
-    "gross_missing": "Br. végösszeg is empty, Bruttó telj.összeg used instead",
-    "gross_differs": "Br. végösszeg differs from Bruttó telj.összeg (Br. végösszeg used)",
+    "net_missing": "{net} is empty, {net_check} used instead",
+    "net_none": "no amount ({net} and {net_check} empty): counted as 0",
+    "net_differs": "{net} differs from {net_check} ({net} used)",
+    "gross_missing": "{gross} is empty, {gross_check} used instead",
+    "gross_differs": "{gross} differs from {gross_check} ({gross} used)",
     "no_date": "no document date: left out of every period",
-    "no_currency": "no currency (Pn empty): the customer's currency is assumed",
+    "no_currency": "no currency: the customer's currency is assumed",
 }
 
 
-def check_invoice(r, problems):
-    """Missing or doubtful values in one invoice (before credit notes are made negative)."""
+def check_invoice(r, problems, titles):
+    """Missing or doubtful values in one invoice (before credit notes are made negative).
+    The amount columns (net, gross) are the primary ones; net_check / gross_check, when
+    configured, are compared with them and stand in when they are empty."""
     from decimal import Decimal
     def note(kind, text=""):
         problems.setdefault(kind, []).append({"t": "inv", "id": r["id"], "c": r.get("customer_id"), "d": r.get("date"),
                                               "cur": r.get("currency"), **({"note": text} if text else {})})
     same = lambda a, b: Decimal(str(a)) == Decimal(str(b))
-    for main, check, label, other in (("net", "net_check", "net", "Nettó telj.összeg"), ("gross", "gross_check", "gross", "Bruttó telj.összeg")):
+    for main, check in (("net", "net_check"), ("gross", "gross_check")):
         if r.get(main) is None:
             if r.get(check) is not None:
                 r[main] = r[check]
-                note(f"{label}_missing", f"{other}: {r[check]}")
-            elif label == "net":
+                note(f"{main}_missing", f"{titles[check]}: {r[check]}")
+            elif main == "net":
                 note("net_none")
         elif r.get(check) is not None and not same(r[main], r[check]):
-            note(f"{label}_differs", f"{'Végösszeg' if label == 'net' else 'Br. végösszeg'}: {r[main]} · {other}: {r[check]}")
+            note(f"{main}_differs", f"{titles[main]}: {r[main]} · {titles[check]}: {r[check]}")
     if not r.get("date"):
         note("no_date")
     if not r.get("currency") and not r.get("currency_code"):
@@ -85,6 +89,9 @@ def build_invoices(path, cfg, by_id, blocked):
     kinds, types, cancelled, raw_rows, skipped = {}, {}, 0, len(rows), 0
     skipped_types, no_rate, no_rate_refs = 0, {}, []
     problems = {}  # kind -> [refs]: invoices with a missing or doubtful value
+    columns = section.get("oszlopok", {})
+    titles = {f: datasets.split_header(columns[f])[0] if f in columns else f
+              for f in ("net", "gross", "net_check", "gross_check")}
     for r in rows:
         line = r.pop("_line")
         if not r.get("id") or not r.get("customer_id"):
@@ -123,7 +130,7 @@ def build_invoices(path, cfg, by_id, blocked):
             offers.append({f: r.get(f) for f in ("id", "customer_id", "date", "net", "gross", "currency", "currency_code", "clerk",
                                                  "net_local", "gross_local")})
             continue
-        check_invoice(r, problems)
+        check_invoice(r, problems, titles)
         reason = to_huf(r, no_rate)
         if reason:
             no_rate_refs.append({"t": "inv", "id": r["id"], "c": r["customer_id"], "d": r.get("date"),
@@ -160,7 +167,7 @@ def build_invoices(path, cfg, by_id, blocked):
     for kind, text in PROBLEMS.items():
         refs = problems.get(kind, [])
         if refs:
-            warnings.append(datasets.Warn(f"{len(refs)} invoices: {text}: {datasets.id_list(x['id'] for x in refs)}", refs))
+            warnings.append(datasets.Warn(f"{len(refs)} invoices: {text.format(**titles)}: {datasets.id_list(x['id'] for x in refs)}", refs))
     for cid, n in sorted(orphans.items()):
         warnings.append(datasets.Warn(f"Documents for unknown customer {cid}: {n} (not in the customer export)", [{"t": "cust", "id": cid}]))
     data["invoices"] = invoices
