@@ -101,6 +101,9 @@ function index(data) {
     if (c.isNew) m.new30++;
     if (inCur(c.created)) m.newYtd++;
     if (c.country && c.country !== CONFIG.homeCountry) m.foreign++;
+    // "devizás vevő": invoiced in a currency other than HUF in the viewed period
+    const fxCurs = [...c.st.mixCur].filter(([cur, x]) => cur !== "HUF" && x.v).map(([cur]) => cur);
+    if (fxCurs.length) { m.fxCustomers++; for (const cur of fxCurs) addTo(m.fxByCur, cur, 1); }
     if (c.created && (!m.last || c.created > m.last)) m.last = c.created;
     for (const [cur, v] of c.st.ytd) addTo(m.ytd, cur, v);
     mixMerge(m.mixCur, c.st.mixCur);
@@ -143,7 +146,7 @@ function index(data) {
 }
 
 function newManager(key) {
-  return { key, customers: [], count: 0, new30: 0, newYtd: 0, foreign: 0, last: null,
+  return { key, customers: [], count: 0, new30: 0, newYtd: 0, foreign: 0, fxCustomers: 0, fxByCur: new Map(), last: null,
     ytd: new Map(), prev: new Map(), total: new Map(), open: new Map(), mixCur: new Map(), mixPrev: new Map(), hufCur: 0, hufPrev: 0, active: 0, activePrev: 0, invoices: [],
     offers: [], offersYtd: 0, offersPrev: 0, offerCustomers: new Set() };
 }

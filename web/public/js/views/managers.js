@@ -27,12 +27,15 @@ function managerColumns() {
     cols.push({ key: "share", label: t("col.share"), num: true, value: (m) => m.count / totalCustomers, html: (m) => esc(F.pct(m.count / totalCustomers)) });
   }
   cols.push(
-    { key: "foreign", label: t("col.foreign"), num: true, value: (m) => m.foreign },
+    ...(S.hasInvoices ? [{ key: "fx", label: t("col.fxCustomers"), num: true, value: (m) => m.fxCustomers,
+      // hover: how many per currency
+      html: (m) => (m.fxCustomers ? tipWrap(esc(F.num(m.fxCustomers)), [...m.fxByCur].sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c}: ${t("ov.lostN", { n: F.num(n) })}`).join("\n"))
+        : `<span class="muted">0</span>`) }] : [{ key: "foreign", label: t("col.foreign"), num: true, value: (m) => m.foreign }]),
     { key: "last", label: t("col.lastCreated"), value: (m) => m.last, html: (m) => esc(F.date(m.last)) },
   );
   return cols;
 }
-const MANAGER_TABLE = "managers-v4";   // new column set: old saved layouts don't apply
+const MANAGER_TABLE = "managers-v5";   // new column set: old saved layouts don't apply
 
 function renderManagers(main) {
   const p = current.params;
