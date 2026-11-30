@@ -189,9 +189,9 @@ quarter" on 30 Nov is 1 Oct – 31 Dec. The control is `◀ [period ▾] ▶`:
   browser; old saved choices (this year, this quarter …) map to the matching units.
 - **Fiscal year:** `uzleti_ev_kezdete` in `config/idoszakok.toml` sets the first month;
   years, half years and quarters follow it.
-- **Comparison:** the same number of units right before (Q4 ← Q3, Jan–Mar ← Oct–Dec,
-  20–30 Nov ← 9–19 Nov). While the period is still running, only as many days of the
-  comparison are used as have passed (Q4 up to 30 Nov ← Q3 up to 31 Aug). A saved
+- **Comparison:** the same number of whole units right before (Q4 ← Q3, Jan–Mar ←
+  Oct–Dec, 20–30 Nov ← 9–19 Nov), also while the period is still running (Q4 so far ←
+  the whole of Q3, so a running period shows lower until it ends). A saved
   period with its own dates is compared with the equally long period right before it;
   "all time" has no comparison. In charts the n-th bar of the previous period stands
   next to the n-th bar of the current one; the remaining (future) part of a running

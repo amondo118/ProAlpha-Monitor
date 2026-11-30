@@ -6,9 +6,8 @@
    quarter" is 1 Oct – 31 Dec even on 30 Nov. One unit or a range of units
    (Jan–Mar, 20–30 Nov). Year, half year and quarter follow the fiscal year start
    (config/idoszakok.toml). Every "this period" figure uses P and compares with
-   the same number of units right before it; while the period is still running,
-   only as many days of the comparison are used as have passed (Q4 up to 30 Nov
-   <- Q3 up to 30 Aug).
+   the same number of whole units right before it – also while the period is
+   still running (Q4 so far <- the whole of Q3).
 
    Keys (URL / this browser): u:<scale>:<first unit start>[:<last unit start>],
    s:<id> shared period (config), c:<id> saved in this browser, all. */
@@ -119,16 +118,16 @@ function periodRange(key) {
 function buildPeriod(key) {
   let r = periodRange(key);
   if (!r) r = periodRange(quickKey(DEFAULT_PERIOD));
-  // the part that has data: a running period ends today for the comparison
+  // the part that has data so far (shown in the panel)
   const dataTo = r.to > TODAY && r.from <= TODAY ? TODAY : r.to;
   let prev;
   if (r.key === "all") prev = { prevFrom: null, prevTo: null };
   else if (r.scale && SCALE_MONTHS[r.scale]) {
     const months = SCALE_MONTHS[r.scale] * r.units;
-    prev = { prevFrom: addMonthsIso(r.from, -months), prevTo: addMonthsIso(dataTo, -months) };
+    prev = { prevFrom: addMonthsIso(r.from, -months), prevTo: addMonthsIso(r.to, -months) };   // the whole previous units
   } else if (r.scale) {
     const days = daysBetween(r.from, r.to) + 1;
-    prev = { prevFrom: addDays(r.from, -days), prevTo: addDays(dataTo, -days) };
+    prev = { prevFrom: addDays(r.from, -days), prevTo: addDays(r.to, -days) };
   } else {
     // a saved period with its own dates: the equally long period right before
     const to = r.to > TODAY && r.from <= TODAY ? TODAY : r.to;
