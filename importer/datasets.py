@@ -42,6 +42,7 @@ FIELDS = {
         "clerk": "text",         # who issued it (user name)
         "cleared": "date",       # payment date; without it there is no open-invoice view
         "rate": "amount",       # exchange rate: HUF for 1 unit of the invoice currency (1 for HUF)
+        "rate_vat": "amount",   # VAT exchange rate (ÉrtÁrf Áfa): used when the rate above is missing or 1
         "net_local": "amount",  # optional: net in HUF from the export; else net x rate
         "gross_local": "amount",
     },

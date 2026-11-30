@@ -251,7 +251,7 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `WEB_PORT=…`, az marad érvényben.
 - **Új config fájl:** `config/funkciok.toml` (részek ki-be kapcsolása). A `git pull` hozza;
   ha a szerveren a `config/` mappában helyi módosítás van, lásd a 7. pontot.
-- **Átváltás forintra:** az `oszlopok.toml` `[szamlak.oszlopok]` részében kell lennie egy
+- **Átváltás forintra:** az `oszlopok.toml` `[szamlak.oszlopok]` részében kell lennie egy `rate_vat = "ÉrtÁrf Áfa"` sornak is (v2.2.1), és egy
   `rate = "Valutaárf."` sornak. A repóban benne van; ha a szerveren saját változat van,
   add hozzá kézzel.
 - **Táblák:** a Vevők, az Ügyintézők és az ügyintéző vevői táblája egyszer visszaáll az

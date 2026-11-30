@@ -7,24 +7,33 @@ from customers import id_key
 
 def to_huf(r, no_rate):
     """Forint value of an invoice: from the export's own HUF column if mapped,
-    else amount x the invoice's exchange rate (Valutaárf.), exact to the fillér.
-    HUF invoices need nothing (their amount is the forint value)."""
+    else amount x the invoice's exchange rate, exact to the fillér. HUF invoices
+    need nothing (their amount is the forint value).
+
+    The rate is Valutaárf.; when that is empty, 0 or 1 (1 can't be right for a
+    foreign currency), the VAT rate (ÉrtÁrf Áfa) is used if it is valid.
+    Returns None when converted (or nothing to convert), else the reason:
+    "no_rate" (both empty), "rate_1" (only 1 given), "bad_rate" (0 or negative)."""
     from decimal import Decimal, ROUND_HALF_UP
     cur = (r.get("currency") or r.get("currency_code") or "").upper()
     if cur == "HUF":
         r["net_local"] = r["gross_local"] = None
-        return True
-    rate = r.get("rate")
+        return None
+    if r.get("net_local") is not None or (r.get("net") is None and r.get("gross") is None):
+        return None  # the export's own HUF value, or no amount at all: nothing to convert
+    valid = lambda x: x is not None and x > 0 and x != 1
+    rate = next((x for x in (r.get("rate"), r.get("rate_vat")) if valid(x)), None)
+    if rate is None:
+        given = [x for x in (r.get("rate"), r.get("rate_vat")) if x is not None]
+        reason = "no_rate" if not given else "rate_1" if all(x == 1 for x in given) else "bad_rate"
+        no_rate[cur or "?"] = no_rate.get(cur or "?", 0) + 1
+        return reason
+    r["rate_used"] = rate
     for src, dst in (("net", "net_local"), ("gross", "gross_local")):
-        if r.get(dst) is not None or r.get(src) is None:
-            continue
-        if rate and rate > 0 and not (rate == 1 and cur):
+        if r.get(dst) is None and r.get(src) is not None:
             v = (Decimal(str(r[src])) * Decimal(str(rate))).quantize(Decimal("0.01"), ROUND_HALF_UP)
             r[dst] = int(v) if v == v.to_integral_value() else float(v)
-    if r.get("net_local") is None:
-        no_rate[cur or "?"] = no_rate.get(cur or "?", 0) + 1
-        return False
-    return True
+    return None
 
 
 def build_invoices(path, cfg, by_id, blocked):
@@ -84,9 +93,11 @@ def build_invoices(path, cfg, by_id, blocked):
             offers.append({f: r.get(f) for f in ("id", "customer_id", "date", "net", "gross", "currency", "currency_code", "clerk",
                                                  "net_local", "gross_local")})
             continue
-        if not to_huf(r, no_rate):
+        reason = to_huf(r, no_rate)
+        if reason:
             no_rate_refs.append({"t": "inv", "id": r["id"], "c": r["customer_id"], "d": r.get("date"),
-                                 "cur": (r.get("currency") or r.get("currency_code") or "?").upper()})
+                                 "cur": (r.get("currency") or r.get("currency_code") or "?").upper(), "why": reason,
+                                 "rate": r.get("rate"), "rate_vat": r.get("rate_vat")})
         kind = r.get("kind") or ""
         kinds[kind] = kinds.get(kind, 0) + 1
         if datasets.fold(kind) in negative:
@@ -97,7 +108,7 @@ def build_invoices(path, cfg, by_id, blocked):
         if (r.get("cancelled") or "").strip().lower() in ("igen", "i", "yes", "x"):
             cancelled += 1
         # Keep the page's data small: drop what was only needed here
-        for f in ("doc_id", "kind", "cancelled", "rate"):
+        for f in ("doc_id", "kind", "cancelled", "rate", "rate_vat", "rate_used"):
             r.pop(f, None)
         if r.get("currency"):
             r.pop("currency_code", None)
@@ -107,9 +118,13 @@ def build_invoices(path, cfg, by_id, blocked):
     for o in offers:
         if o.get("currency"):
             o.pop("currency_code", None)
-    for cur, n in sorted(no_rate.items()):
-        refs = [x for x in no_rate_refs if x["cur"] == cur]
-        warnings.append(datasets.Warn(f"{n} {cur} invoices have no exchange rate: left out of the HUF totals: "
+    # one warning per currency and reason, saying exactly what the export had
+    why_text = {"no_rate": "no exchange rate (Valutaárf. and ÉrtÁrf Áfa empty)",
+                "rate_1": "exchange rate 1 (Valutaárf. = 1 for a foreign currency, no ÉrtÁrf Áfa)",
+                "bad_rate": "an unusable exchange rate (0 or negative)"}
+    for (cur, why) in sorted({(x["cur"], x["why"]) for x in no_rate_refs}):
+        refs = [x for x in no_rate_refs if x["cur"] == cur and x["why"] == why]
+        warnings.append(datasets.Warn(f"{len(refs)} {cur} invoices have {why_text[why]}: left out of the HUF totals: "
                                       f"{datasets.id_list(x['id'] for x in refs)}", refs))
     for cid, n in sorted(orphans.items()):
         warnings.append(datasets.Warn(f"Documents for unknown customer {cid}: {n} (not in the customer export)", [{"t": "cust", "id": cid}]))
