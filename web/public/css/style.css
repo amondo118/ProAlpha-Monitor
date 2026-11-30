@@ -187,6 +187,9 @@ svg .band.link:hover { fill: var(--accent); fill-opacity: .07; }
 .tabbar { background: var(--surface); border-bottom: 1px solid var(--border); }
 /* status tab: icon only, right end of the tab bar (below the language switch) */
 .tab-icons { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+/* data date and sample tag, left of the ⚠ icon */
+.data-info { display: flex; align-items: center; gap: 10px; margin-right: 10px; color: var(--text-2); font-size: 13px; white-space: nowrap; }
+@media (max-width: 760px) { .data-info #freshness { display: none; } }
 .tabs a.tab-icon { margin-left: 0; margin-right: 0; padding: 8px 4px; display: flex; align-items: center; gap: 6px; color: var(--text-3); }
 .tabs a.tab-icon svg { display: block; }
 .tabs a.tab-icon.warn { color: var(--pill-warn); }
@@ -450,4 +453,4 @@ a.ref:hover { border-color: var(--accent); text-decoration: none; }
 .cur-host .cur-switch { margin-bottom: 0; }
 .cur-switch .cur-sum { border-style: dashed; }
 .cur-switch .cur-sum[aria-pressed="true"] { border-style: solid; }
-@media (max-width: 1700px) { .pp-dates { display: none; } }
+@media (max-width: 1180px) { .pp-dates { display: none; } }
