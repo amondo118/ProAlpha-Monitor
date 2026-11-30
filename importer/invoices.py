@@ -31,6 +31,40 @@ def to_huf(r, no_rate):
     return None
 
 
+# Per-invoice checks of the columns that feed the figures (one warning per kind, naming the invoices)
+PROBLEMS = {
+    "net_missing": "Végösszeg is empty, Nettó telj.összeg used instead",
+    "net_none": "no amount (Végösszeg and Nettó telj.összeg empty): counted as 0",
+    "net_differs": "Végösszeg differs from Nettó telj.összeg (Végösszeg used)",
+    "gross_missing": "Br. végösszeg is empty, Bruttó telj.összeg used instead",
+    "gross_differs": "Br. végösszeg differs from Bruttó telj.összeg (Br. végösszeg used)",
+    "no_date": "no document date: left out of every period",
+    "no_currency": "no currency (Pn empty): the customer's currency is assumed",
+}
+
+
+def check_invoice(r, problems):
+    """Missing or doubtful values in one invoice (before credit notes are made negative)."""
+    from decimal import Decimal
+    def note(kind, text=""):
+        problems.setdefault(kind, []).append({"t": "inv", "id": r["id"], "c": r.get("customer_id"), "d": r.get("date"),
+                                              "cur": r.get("currency"), **({"note": text} if text else {})})
+    same = lambda a, b: Decimal(str(a)) == Decimal(str(b))
+    for main, check, label, other in (("net", "net_check", "net", "Nettó telj.összeg"), ("gross", "gross_check", "gross", "Bruttó telj.összeg")):
+        if r.get(main) is None:
+            if r.get(check) is not None:
+                r[main] = r[check]
+                note(f"{label}_missing", f"{other}: {r[check]}")
+            elif label == "net":
+                note("net_none")
+        elif r.get(check) is not None and not same(r[main], r[check]):
+            note(f"{label}_differs", f"{'Végösszeg' if label == 'net' else 'Br. végösszeg'}: {r[main]} · {other}: {r[check]}")
+    if not r.get("date"):
+        note("no_date")
+    if not r.get("currency") and not r.get("currency_code"):
+        note("no_currency")
+
+
 def build_invoices(path, cfg, by_id, blocked):
     """-> ({"invoices": [...], "offers": [...]}, source meta, warnings)"""
     found = {"szamlak": path}
@@ -50,6 +84,7 @@ def build_invoices(path, cfg, by_id, blocked):
     invoices, offers, by_key, of_blocked, orphans, merged = [], [], {}, 0, {}, 0
     kinds, types, cancelled, raw_rows, skipped = {}, {}, 0, len(rows), 0
     skipped_types, no_rate, no_rate_refs = 0, {}, []
+    problems = {}  # kind -> [refs]: invoices with a missing or doubtful value
     for r in rows:
         line = r.pop("_line")
         if not r.get("id") or not r.get("customer_id"):
@@ -88,6 +123,7 @@ def build_invoices(path, cfg, by_id, blocked):
             offers.append({f: r.get(f) for f in ("id", "customer_id", "date", "net", "gross", "currency", "currency_code", "clerk",
                                                  "net_local", "gross_local")})
             continue
+        check_invoice(r, problems)
         reason = to_huf(r, no_rate)
         if reason:
             no_rate_refs.append({"t": "inv", "id": r["id"], "c": r["customer_id"], "d": r.get("date"),
@@ -103,7 +139,7 @@ def build_invoices(path, cfg, by_id, blocked):
         if (r.get("cancelled") or "").strip().lower() in ("igen", "i", "yes", "x"):
             cancelled += 1
         # Keep the page's data small: drop what was only needed here
-        for f in ("doc_id", "kind", "cancelled", "rate"):
+        for f in ("doc_id", "kind", "cancelled", "rate", "net_check", "gross_check"):
             r.pop(f, None)
         if r.get("currency"):
             r.pop("currency_code", None)
@@ -121,6 +157,10 @@ def build_invoices(path, cfg, by_id, blocked):
         refs = [x for x in no_rate_refs if x["cur"] == cur and x["why"] == why]
         warnings.append(datasets.Warn(f"{len(refs)} {cur} invoices have {why_text[why]}: left out of the HUF totals: "
                                       f"{datasets.id_list(x['id'] for x in refs)}", refs))
+    for kind, text in PROBLEMS.items():
+        refs = problems.get(kind, [])
+        if refs:
+            warnings.append(datasets.Warn(f"{len(refs)} invoices: {text}: {datasets.id_list(x['id'] for x in refs)}", refs))
     for cid, n in sorted(orphans.items()):
         warnings.append(datasets.Warn(f"Documents for unknown customer {cid}: {n} (not in the customer export)", [{"t": "cust", "id": cid}]))
     data["invoices"] = invoices

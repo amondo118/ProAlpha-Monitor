@@ -207,6 +207,7 @@ def write_invoices(path, customers, columns, seed=12):
             "doc_id": f"PA1106:z:{r.getrandbits(128):032x}", "id": str(number[bf]), "customer_id": cid,
             "date": d.strftime("%Y.%m.%d"), "tax_date": d.strftime("%Y.%m.%d"),
             "net": hu_amount(net), "gross": hu_amount(gross), "currency": iso_to_pn[cur],
+            "net_check": hu_amount(net), "gross_check": hu_amount(gross),  # as in the real export: the same amounts
             "kind": kind, "cancelled": "Nem", "origin": bf, "clerk": clerk, "rate": hu_amount(rate),
         }
         row = [""] * len(header)

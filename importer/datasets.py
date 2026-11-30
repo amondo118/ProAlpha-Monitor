@@ -42,6 +42,8 @@ FIELDS = {
         "clerk": "text",         # who issued it (user name)
         "cleared": "date",       # payment date; without it there is no open-invoice view
         "rate": "amount",       # exchange rate: HUF for 1 unit of the invoice currency (1 for HUF)
+        "net_check": "amount",  # Nettó telj.összeg: checks Végösszeg, and stands in when it is empty
+        "gross_check": "amount",  # Bruttó telj.összeg: the same for Br. végösszeg
         "net_local": "amount",  # optional: net in HUF from the export; else net x rate
         "gross_local": "amount",
     },
@@ -226,13 +228,15 @@ def parse(path, name, cfg):
         elif field in section.get("felismeres", []):
             raise ValueError(f"{path.name}: required column missing: {spec}")
         else:
-            warnings.append(f"{path.name}: column not found, left empty: {spec}")
+            warnings.append(f"{path.name}: column not found, left empty: {spec} (check the column title in oszlopok.toml)")
 
     codes = cfg["codes"]
     unknown = {}  # (column, code) -> rows; reported once per code
     unknown_refs = {}  # (column, code) -> the records with that code
     rows = []
     bad = []
+    filled = {}      # field -> rows with a value (an always-empty column is probably the wrong one)
+    unreadable = {}  # column -> [(line, error, ref)]
     for line_no, raw in enumerate(raw_rows, start=2):
         rec = {}
         for field, kind in types.items():
@@ -240,6 +244,8 @@ def parse(path, name, cfg):
                 continue
             i = index.get(field)
             value = raw[i] if i is not None and i < len(raw) else ""
+            if value.strip():
+                filled[field] = filled.get(field, 0) + 1
             try:
                 rec.update(convert(field, kind, value, codes, unknown, section["oszlopok"][field]))
             except ValueError as e:
@@ -251,12 +257,25 @@ def parse(path, name, cfg):
                 unknown_refs.setdefault((section["oszlopok"][field], code), []).append(rec)
         # reported after the row is read, so the warning can name its customer / invoice
         for field, e in bad:
-            ref = ref_of(name, rec)
-            who = f" ({'customer' if ref and ref['t'] == 'cust' else 'document'} {ref['id']})" if ref else ""
-            warnings.append(Warn(f"{path.name} line {line_no}{who}, {section['oszlopok'][field]}: {e}", [ref] if ref else []))
+            unreadable.setdefault(section["oszlopok"][field], []).append((line_no, e, ref_of(name, rec)))
         bad.clear()
         rec["_line"] = line_no
         rows.append(rec)
+    # unreadable values: each one on its own while few, one summary when a column is full of them
+    for column, items in unreadable.items():
+        if len(items) <= 5:
+            for line_no, e, ref in items:
+                who = f" ({'customer' if ref and ref['t'] == 'cust' else 'document'} {ref['id']})" if ref else ""
+                warnings.append(Warn(f"{path.name} line {line_no}{who}, {column}: {e}", [ref] if ref else []))
+        else:
+            refs = [ref for _, _, ref in items if ref]
+            warnings.append(Warn(f"{path.name}, {column}: {len(items)} unreadable values (first: line {items[0][0]}, {items[0][1]}); "
+                                 f"is it the right column? Rows: {id_list(r['id'] for r in refs)}", refs))
+    # a mapped column that has no value in any row: most likely the wrong column title
+    if rows:
+        for field, spec in section.get("oszlopok", {}).items():
+            if field in index and not filled.get(field):
+                warnings.append(Warn(f"{path.name}: column {spec} is empty in every row (check the column title in oszlopok.toml)"))
     for (column, code), count in sorted(unknown.items()):
         refs = [r for r in (ref_of(name, x) for x in unknown_refs.get((column, code), [])) if r]
         warnings.append(Warn(f"{column}: code {code} is not in kodlistak.toml ({count} rows), shown as code"

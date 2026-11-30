@@ -225,6 +225,11 @@ The "last month" tile compares with the month before.
   Warnings about specific records name them: customer numbers and invoice numbers are
   clickable chips on the ⚠ tab (a customer opens its page, an invoice opens that day's
   invoices of its customer), and a customer's page lists the warnings about it.
+- Column checks: a configured column missing from the file or empty in every row (most
+  likely a wrong title in `oszlopok.toml`), many unreadable values in one column (one
+  summary instead of one warning per row), and per invoice: empty `Végösszeg` (then
+  `Nettó telj.összeg` stands in), `Végösszeg` ≠ `Nettó telj.összeg`, `Br. végösszeg` ≠
+  `Bruttó telj.összeg`, no date, no currency. Each names the invoices.
 - Each export is a full snapshot; with several files of one kind the newest wins.
 - Files changed in the last 60 s are not read yet (`STABLE_SECONDS`), so a file SAP is
   still writing is never imported half-finished.

@@ -405,3 +405,48 @@ class WarningLinkTest(Base):
         self.assertIn("(document 5)", w)
         self.assertEqual(w.refs[0]["id"], "5")
         self.assertEqual(w.refs[0]["c"], "1")
+
+
+class ColumnCheckTest(Base):
+    """Missing or doubtful values in the columns that feed the figures are reported, naming the invoices."""
+
+    def setUp(self):
+        super().setUp()
+        cols = COLUMNS.replace('kind = "SzlT"', 'kind = "SzlT"\nnet_check = "Nettó telj.összeg"\ngross_check = "Bruttó telj.összeg"')
+        (self.dir / "oszlopok.toml").write_text(cols, encoding="utf-8")
+        self.cfg = datasets.load_config(self.dir)
+
+    def docs(self, rows):
+        return self.write("szamlak.csv", ["V_BelegKopf_Obj", "BizSz", "Vevő", "Bizonylatdátum", "Végösszeg", "Br. végösszeg", "Pn", "SzlT",
+                                          "Nettó telj.összeg", "Bruttó telj.összeg"], rows, delimiter=",", encoding="utf-8")
+
+    def test_amount_checks(self):
+        c = self.customers([["1", "Alfa Kft.", "ALFA", "", "0"]])
+        d = self.docs([
+            ["d1", "1", "1", "2026.06.08", "100,00", "127,00", "0", "Számla", "100,00", "127,00"],   # fine
+            ["d2", "2", "1", "2026.06.08", "", "127,00", "0", "Számla", "100,00", "127,00"],         # empty Végösszeg -> Nettó telj.
+            ["d3", "3", "1", "2026.06.08", "90,00", "127,00", "0", "Számla", "100,00", "127,00"],    # differs
+            ["d4", "4", "1", "", "100,00", "127,00", "0", "Számla", "100,00", "127,00"],             # no date
+            ["d5", "5", "1", "2026.06.08", "100,00", "127,00", "", "Számla", "100,00", "127,00"],    # no currency
+        ])
+        data, _, warnings = self.build(c, d)
+        inv = {i["id"]: i for i in data["invoices"]}
+        self.assertEqual(inv["2"]["net"], 100)
+        self.assertEqual(inv["3"]["net"], 90)
+        self.assertNotIn("net_check", inv["1"])
+        text = lambda key: next(w for w in warnings if key in w)
+        self.assertTrue(text("Végösszeg is empty").endswith(": 2"))
+        self.assertEqual(text("differs from Nettó").refs[0]["id"], "3")
+        self.assertIn("Végösszeg: 90", text("differs from Nettó").refs[0]["note"])
+        self.assertTrue(text("no document date").endswith(": 4"))
+        self.assertTrue(text("no currency").endswith(": 5"))
+        self.assertEqual(len([w for w in warnings if "invoices:" in w]), 4)
+
+    def test_wrong_or_empty_columns(self):
+        c = self.customers([["1", "Alfa Kft.", "ALFA", "", "0"]])
+        rows = [[f"d{n}", str(n), "1", "2026.06.08", "x", "1,00", "0", "Számla", "", ""] for n in range(1, 9)]
+        _, _, warnings = self.build(c, self.docs(rows))
+        many = next(w for w in warnings if "unreadable values" in w)
+        self.assertIn("Végösszeg: 8 unreadable values", many)
+        self.assertEqual(len(many.refs), 8)
+        self.assertTrue(any("Nettó telj.összeg is empty in every row" in w for w in warnings))
