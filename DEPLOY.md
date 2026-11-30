@@ -89,13 +89,12 @@ például:
 
 ```
 EXPORTS_DIR=/srv/sap-exports
-WEB_PORT=8080
+WEB_PORT=100
 ```
 
-`WEB_PORT`: ezen a porton érhető el az oldal. A 80-as szebb (nem kell a címbe írni), de
-gyakran már foglalja egy előre telepített webszerver; a 8080 a legtöbb hálózaton át is
-jut. Kerüld a nem szabványos alacsony portokat (pl. 100): a ping átmehet, a böngésző
-mégsem éri el, mert a hálózat szűri őket.
+`WEB_PORT`: ezen a porton érhető el az oldal; éles indításnál alapból **100** (ha a
+`.env`-ben nincs megadva). Ha a hálózat ezt a portot nem engedi át (a ping átmegy, a
+böngésző mégsem éri el), állíts be másikat, pl. `WEB_PORT=8080`.
 
 Ha a mappa még nem létezik:
 
@@ -155,7 +154,7 @@ ne változzon, hogy félig írt fájlt ne olvasson be).
 Ha a szerveren `ufw` fut (Ubuntun gyakori), nyisd meg a HTTP portot:
 
 ```bash
-sudo ufw allow 80/tcp
+sudo ufw allow 100/tcp
 ```
 
 Állapot:
@@ -164,7 +163,7 @@ sudo ufw allow 80/tcp
 sudo ufw status
 ```
 
-Az oldal ezután: `http://<szerver-neve-vagy-IP>:8080/` (80-as portnál a `:8080` elhagyható).
+Az oldal ezután: `http://<szerver-neve-vagy-IP>:100/` (más `WEB_PORT` esetén azzal a számmal).
 
 ## 5b. Ha a 80-as porton már fut Apache
 
@@ -180,8 +179,8 @@ Az `/etc/apache2/sites-enabled/000-default.conf` fájlban a `<VirtualHost *:80>`
 belülre (a `WEB_PORT` értékével):
 
 ```
-ProxyPass        /proalpha/ http://127.0.0.1:8080/
-ProxyPassReverse /proalpha/ http://127.0.0.1:8080/
+ProxyPass        /proalpha/ http://127.0.0.1:100/
+ProxyPassReverse /proalpha/ http://127.0.0.1:100/
 ```
 
 Ellenőrzés és újratöltés:
