@@ -79,7 +79,25 @@ def load_config(config_dir):
     lists = {k: {norm_code(c): str(v) for c, v in table.items()} for k, table in codes.items()}
     markers = [fold(m) for m in cols.get("zarolt", {}).get("jelzok", []) if str(m).strip()]
     periods = load_periods(config_dir / "idoszakok.toml")
-    return {"columns": cols, "codes": lists, "blocked_markers": markers, "periods": periods}
+    features = load_features(config_dir / "funkciok.toml")
+    return {"columns": cols, "codes": lists, "blocked_markers": markers, "periods": periods, "features": features}
+
+
+def load_features(path):
+    """config/funkciok.toml (optional): parts of the page switched on or off.
+    -> {name: bool}; anything not listed is on."""
+    if not path.is_file():
+        return {}
+    try:
+        cfg = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigError(f"funkciok.toml syntax error: {e}")
+    out = {}
+    for name, value in cfg.get("funkciok", {}).items():
+        if not isinstance(value, bool):
+            raise ConfigError(f"funkciok.toml: '{name}' must be true or false, not {value!r}")
+        out[name] = value
+    return out
 
 
 def load_periods(path):

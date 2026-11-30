@@ -1,0 +1,10 @@
+# Az oldal egyes részei ki- és bekapcsolhatók: true = látszik, false = el van rejtve.
+# Ha egy új rész hibásan működik, itt kikapcsolható; a változás egy percen belül
+# érvényes, újraindítás nélkül. Ami nincs itt felsorolva, az be van kapcsolva.
+
+[funkciok]
+ertekesites   = true    # Értékesítés fül
+ugyintezok    = true    # Ügyintézők fül és az ügyintézők saját oldala
+havi_tabla    = true    # Áttekintés: forgalom havi bontásban, táblázatban
+valtozasok    = true    # Áttekintés: legnagyobb változások és elmaradt vevők
+ajanlatok     = true    # ajánlatok (Áttekintés, Ügyintézők, ügyintéző oldala)

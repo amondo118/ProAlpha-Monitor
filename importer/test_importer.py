@@ -10,6 +10,7 @@ depend on config/*.toml or on real data.
 """
 
 import csv
+import json
 import os
 import tempfile
 import unittest
@@ -323,3 +324,38 @@ class DocumentTypeTest(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IsolationTest(Base):
+    """A failing export only affects itself; switches in funkciok.toml."""
+
+    def test_a_failing_invoice_export_does_not_stop_the_customers(self):
+        from unittest import mock
+        c = self.customers([["1", "Alfa Kft.", "ALFA", "", "0"]])
+        i = self.invoices([["d1", "5", "1", "2026.06.08", "1.000,00", "1.270,00", "0", "Számla"]])
+        with mock.patch("invoices.build_invoices", side_effect=RuntimeError("broken file")):
+            data, sources, warnings = self.build(c, i)
+        self.assertEqual(len(data["customers"]), 1)
+        self.assertNotIn("invoices", data)
+        self.assertEqual(sources["failed"], ["invoices"])
+        self.assertIn("INVOICE EXPORT FAILED", warnings[0])
+
+    def test_the_previous_invoices_are_kept_when_the_export_fails(self):
+        from unittest import mock
+        out = self.dir / "out"
+        out.mkdir()
+        old = {"customers": [], "invoices": {"fields": ["id", "net"], "rows": [["5", 1000]]}, "offers": []}
+        (out / "data.json").write_text(json.dumps(old), encoding="utf-8")
+        (out / "meta.json").write_text(json.dumps({"fake": False, "sources": {"invoices": {"file": "old.csv", "rows": 1}}}), encoding="utf-8")
+        data, sources = {"customers": []}, {"failed": ["invoices"]}
+        with mock.patch.object(importer, "OUT", out):
+            importer.keep_previous(data, sources)
+        self.assertEqual(data["invoices"], [{"id": "5", "net": 1000}])
+        self.assertTrue(sources["invoices"]["kept_from_previous"])
+
+    def test_feature_switches(self):
+        (self.dir / "funkciok.toml").write_text("[funkciok]\nhavi_tabla = false\najanlatok = true\n", encoding="utf-8")
+        self.assertEqual(datasets.load_config(self.dir)["features"], {"havi_tabla": False, "ajanlatok": True})
+        (self.dir / "funkciok.toml").write_text('[funkciok]\nhavi_tabla = "nem"\n', encoding="utf-8")
+        with self.assertRaises(datasets.ConfigError):
+            datasets.load_config(self.dir)

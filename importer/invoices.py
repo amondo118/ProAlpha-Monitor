@@ -1,0 +1,118 @@
+"""Document export (szamlak): invoices and offers, told apart by BF; linked to
+customers by number; foreign amounts converted to HUF at the invoice's rate."""
+
+import datasets
+from customers import id_key
+
+
+def to_huf(r, no_rate):
+    """Forint value of an invoice: from the export's own HUF column if mapped,
+    else amount x the invoice's exchange rate (Valutaárf.), exact to the fillér.
+    HUF invoices need nothing (their amount is the forint value)."""
+    from decimal import Decimal, ROUND_HALF_UP
+    cur = (r.get("currency") or r.get("currency_code") or "").upper()
+    if cur == "HUF":
+        r["net_local"] = r["gross_local"] = None
+        return
+    rate = r.get("rate")
+    for src, dst in (("net", "net_local"), ("gross", "gross_local")):
+        if r.get(dst) is not None or r.get(src) is None:
+            continue
+        if rate and rate > 0 and not (rate == 1 and cur):
+            v = (Decimal(str(r[src])) * Decimal(str(rate))).quantize(Decimal("0.01"), ROUND_HALF_UP)
+            r[dst] = int(v) if v == v.to_integral_value() else float(v)
+    if r.get("net_local") is None:
+        no_rate[cur or "?"] = no_rate.get(cur or "?", 0) + 1
+
+
+def build_invoices(path, cfg, by_id, blocked):
+    """-> ({"invoices": [...], "offers": [...]}, source meta, warnings)"""
+    found = {"szamlak": path}
+    data, sources, warnings = {}, {}, []
+    rows, w = datasets.parse(found["szamlak"], "szamlak", cfg)
+    warnings += w
+    name = found["szamlak"].name
+    section = cfg["columns"]["szamlak"]
+    # Document types (BF): which count as sales, which are offers; the rest is skipped.
+    # Without a BF column every row is an invoice (older exports).
+    has_type = "origin" in section.get("oszlopok", {})
+    invoice_types = {t.strip().upper() for t in section.get("szamla_bf", ["R"])}
+    offer_types = {t.strip().upper() for t in section.get("ajanlat_bf", ["A"])}
+    # Invoice types counted as negative (credit notes), compared without case/accents
+    negative = {datasets.fold(k) for k in section.get("negativ_tipusok", ["Jóváírás"])}
+    clerks = {k.casefold(): v for k, v in cfg["codes"].get("ugyintezok", {}).items()}
+    invoices, offers, by_key, of_blocked, orphans, merged = [], [], {}, 0, {}, 0
+    kinds, types, cancelled, raw_rows, skipped = {}, {}, 0, len(rows), 0
+    skipped_types, no_rate = 0, {}
+    for r in rows:
+        line = r.pop("_line")
+        if not r.get("id") or not r.get("customer_id"):
+            warnings.append(f"{name} line {line}: no document or customer number, row skipped")
+            skipped += 1
+            continue
+        # One document can appear on several identical rows (a side effect of the
+        # export). The internal document ID identifies it; without it, type + number.
+        key = r.get("doc_id") or f"{r.get('origin')}:{r['id']}"
+        if key in by_key:
+            if by_key[key] == r:
+                merged += 1
+            else:
+                warnings.append(f"{name} line {line}: document {r['id']} appears again with different values, row skipped")
+                skipped += 1
+            continue
+        by_key[key] = dict(r)
+        bf = (r.get("origin") or "").strip().upper()
+        types[bf or "–"] = types.get(bf or "–", 0) + 1
+        if has_type and bf not in invoice_types and bf not in offer_types:
+            skipped_types += 1  # e.g. delivery notes: their invoice is already counted
+            continue
+        if id_key(r["customer_id"]) in blocked:
+            of_blocked += 1
+            continue
+        customer = by_id.get(id_key(r["customer_id"]))
+        if customer:
+            r["customer_id"] = customer["id"]  # the customer export's spelling of the number
+        else:
+            orphans[r["customer_id"]] = orphans.get(r["customer_id"], 0) + 1
+        if r.get("clerk"):  # user name on the document -> Ügyintéző name, if paired
+            r["clerk"] = clerks.get(r["clerk"].strip().casefold(), r["clerk"].strip())
+        if has_type and bf in offer_types:
+            to_huf(r, {})  # an offer without a rate is not worth a warning
+            offers.append({f: r.get(f) for f in ("id", "customer_id", "date", "net", "gross", "currency", "currency_code", "clerk",
+                                                 "net_local", "gross_local")})
+            continue
+        to_huf(r, no_rate)
+        kind = r.get("kind") or ""
+        kinds[kind] = kinds.get(kind, 0) + 1
+        if datasets.fold(kind) in negative:
+            for f in ("net", "gross", "net_local", "gross_local"):
+                if r.get(f) is not None:
+                    r[f] = -abs(r[f])
+            r["credit"] = True
+        if (r.get("cancelled") or "").strip().lower() in ("igen", "i", "yes", "x"):
+            cancelled += 1
+        # Keep the page's data small: drop what was only needed here
+        for f in ("doc_id", "kind", "cancelled", "rate"):
+            r.pop(f, None)
+        if r.get("currency"):
+            r.pop("currency_code", None)
+        if r.get("tax_date") == r.get("date"):
+            r["tax_date"] = None
+        invoices.append(r)
+    for o in offers:
+        if o.get("currency"):
+            o.pop("currency_code", None)
+    for cur, n in sorted(no_rate.items()):
+        warnings.append(f"{n} {cur} invoices have no exchange rate: left out of the HUF totals")
+    for cid, n in sorted(orphans.items()):
+        warnings.append(f"Documents for unknown customer {cid}: {n} (not in the customer export)")
+    data["invoices"] = invoices
+    data["offers"] = offers
+    sources["invoices"] = {"file": name, "rows": len(invoices),
+                           "offers": len(offers), "raw_rows": raw_rows, "skipped_rows": skipped,
+                           "skipped_types": skipped_types, "skipped_blocked": of_blocked, "duplicates_merged": merged,
+                           "unmatched": sum(orphans.values()), "types": types, "invoice_types": sorted(invoice_types),
+                           "offer_types": sorted(offer_types), "kinds": kinds, "cancelled_flagged": cancelled,
+                           "has_payments": "cleared" in section.get("oszlopok", {}),
+                           "no_rate": no_rate}
+    return data, sources["invoices"], warnings

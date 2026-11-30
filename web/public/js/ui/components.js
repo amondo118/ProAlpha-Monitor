@@ -1,0 +1,316 @@
+"use strict";
+
+/* ---------- reusable bits ---------- */
+
+const custLink = (c, text = c.name || c.id, cls = "") => `<a href="${customerHref(c.id)}"${cls ? ` class="${cls}"` : ""}>${esc(text)}</a>`;
+const managerHref = (key) => `#manager?id=${encodeURIComponent(key)}`;
+const pmLink = (key) => `<a href="${managerHref(key)}"${key === NONE ? ' class="muted"' : ""}>${esc(pmName(key))}</a>`;
+const newBadge = (c) => (c.isNew ? `<span class="badge new">${esc(F.date(c.created))}</span>` : esc(F.date(c.created)));
+/* Name with its SAP code on hover; an unknown code is shown as itself, marked. */
+const codeLabel = (name, code) => (name
+  ? `<span title="${esc(t("code", { code }))}">${esc(name)}</span>`
+  : code ? `<span class="unknown-code" title="${esc(t("code.unknown"))}">${esc(code)}</span>` : "");
+const days = (n) => (n == null ? "" : t("cust.days", { n }));
+
+/* Filter controls; each writes its value to the URL parameter named in data-param. */
+const fSearch = (param, phKey) =>
+  `<input type="search" data-param="${param}" placeholder="${esc(t(phKey))}" value="${esc(current.params.get(param) || "")}" autocomplete="off">`;
+const fSelect = (param, allKey, options) => {
+  const v = current.params.get(param) || "";
+  return `<select data-param="${param}"><option value="">${esc(t(allKey))}</option>${options.map(([val, label]) =>
+    `<option value="${esc(val)}"${val === v ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`;
+};
+const fDate = (param, labelKey) =>
+  `<label class="date-label">${esc(t(labelKey))} <input type="date" data-param="${param}" value="${esc(current.params.get(param) || "")}"></label>`;
+
+/* A filter card + results area. `draw(host)` renders the results. */
+function filteredView(main, filtersHtml, draw, exportFn, { outside = false } = {}) {
+  main.innerHTML = `<section class="card"><div class="filters">${filtersHtml}
+      <span class="spacer"></span>
+      <button type="button" class="secondary" data-act="reset">${esc(t("f.reset"))}</button>
+      <button type="button" data-act="export">${esc(t("f.export"))}</button>
+    </div>${outside ? "" : '<div class="results"></div>'}</section>${outside ? '<div class="results" style="display:contents"></div>' : ""}`;
+  const card = main.firstElementChild;
+  const host = $(".results", main);
+  viewUpdate = () => draw(host);
+  let timer;
+  card.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el.dataset.param) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      // e.g. choosing a range preset clears the custom from/to dates
+      for (const other of (el.dataset.clears || "").split(",").filter(Boolean)) {
+        setParams({ [other]: "" });
+        const input = card.querySelector(`[data-param="${other}"]`);
+        if (input) input.value = "";
+      }
+      setParams({ [el.dataset.param]: el.value.trim() });
+      tablePage[current.view] = 0;
+      viewUpdate();
+    }, el.type === "search" ? 200 : 0);
+  });
+  card.addEventListener("click", (e) => {
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "reset") {
+      card.querySelectorAll("[data-param]").forEach((el) => setParams({ [el.dataset.param]: "" }));
+      tablePage[current.view] = 0;
+      route(); // re-render, so every control shows its default again
+    } else if (act === "export") exportFn();
+  });
+  viewUpdate();
+}
+
+/* ---------- column layout (per table, saved in this browser) ---------- */
+/* {order: [keys], widths: {key: px}}. Widths are only stored once a column has
+   been resized; until then the browser sizes the columns automatically. */
+const MIN_COL = 60, NEW_COL = 140;
+function loadLayout(id) {
+  try { return JSON.parse(localStorage.getItem(`cols:${id}`)) || {}; } catch { return {}; }
+}
+function saveLayout(id, layout) {
+  try {
+    if (!layout.order?.length && !Object.keys(layout.widths || {}).length) localStorage.removeItem(`cols:${id}`);
+    else localStorage.setItem(`cols:${id}`, JSON.stringify(layout));
+  } catch { /* storage blocked: the layout just isn't remembered */ }
+}
+/* Columns in the saved order; columns the saved order doesn't know (e.g. the
+   invoice columns once that export arrives) keep their place at the end. */
+function layoutColumns(id, columns) {
+  const order = loadLayout(id).order || [];
+  const pos = (c) => { const i = order.indexOf(c.key); return i === -1 ? order.length + columns.indexOf(c) : i; };
+  return [...columns].sort((a, b) => pos(a) - pos(b));
+}
+
+/* Sortable, paged table. Columns: {key, label, value(r), html?(r), num?, wrap?, csv?(r)}
+   Click a header to sort, drag a header to move the column, drag its right edge
+   to resize (double-click the edge: automatic widths again). */
+let dragKey = null, suppressSortClick = false;
+function drawTable(host, opts) {
+  const { rows, defaultSort, total = rows.length, totals = "", id = current.view, pageSize = CONFIG.pageSize, sortParam = "sort" } = opts;
+  const layout = loadLayout(id);
+  const columns = layoutColumns(id, opts.columns);
+  const widths = layout.widths || {};
+  const fixed = Object.keys(widths).length > 0;
+  const sp = current.params.get(sortParam) || defaultSort;
+  const desc = sp.startsWith("-");
+  const col = columns.find((c) => c.key === sp.replace(/^-/, "")) || columns[0];
+  const sorted = [...rows].sort((a, b) => {
+    const x = col.value(a), y = col.value(b);
+    if (x == null || x === "") return y == null || y === "" ? 0 : 1; // empty values last
+    if (y == null || y === "") return -1;
+    const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), F.loc, { numeric: true });
+    return desc ? -c : c;
+  });
+  const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const page = Math.min(tablePage[id] || 0, pages - 1);
+  const slice = sorted.slice(page * pageSize, (page + 1) * pageSize);
+  const custom = fixed || (layout.order || []).length > 0;
+  const widthOf = (c) => widths[c.key] || NEW_COL;
+
+  host.innerHTML = `
+    <div class="table-meta"><span>${esc(t("t.count", { shown: F.num(rows.length), total: F.num(total) }))}${custom
+      ? ` · <button type="button" class="link-btn" data-layout-reset>${esc(t("t.layoutReset"))}</button>` : ""}</span><span class="totals">${totals}</span></div>
+    <div class="table-wrap"><table${fixed ? ` class="fixed" style="width:${columns.reduce((s, c) => s + widthOf(c), 0)}px"` : ""}>
+      ${fixed ? `<colgroup>${columns.map((c) => `<col data-key="${c.key}" style="width:${widthOf(c)}px">`).join("")}</colgroup>` : ""}
+      <thead><tr>${columns.map((c) => `<th class="sortable${c.num ? " num" : ""}" data-key="${c.key}" draggable="true" title="${esc(t("t.colHint"))}"
+        aria-sort="${c === col ? (desc ? "descending" : "ascending") : "none"}">${esc(c.label)}<span class="col-resize" data-key="${c.key}" aria-hidden="true"></span></th>`).join("")}</tr></thead>
+      <tbody>${slice.length ? slice.map((r) => `<tr>${columns.map((c) =>
+        `<td class="${c.num ? "num" : ""}${c.wrap ? " wrap" : ""}">${c.html ? c.html(r) : esc(c.value(r))}</td>`).join("")}</tr>`).join("")
+        : `<tr class="empty-row"><td colspan="${columns.length}">${esc(t("t.empty"))}</td></tr>`}</tbody>
+    </table></div>
+    ${pages > 1 ? `<div class="pager"><button type="button" class="secondary" data-page="-1"${page === 0 ? " disabled" : ""}>${esc(t("t.prev"))}</button>
+      <span>${esc(t("t.page", { p: page + 1, n: pages }))}</span>
+      <button type="button" class="secondary" data-page="1"${page >= pages - 1 ? " disabled" : ""}>${esc(t("t.next"))}</button></div>` : ""}`;
+
+  const redraw = () => drawTable(host, opts);
+
+  host.onclick = (e) => {
+    if (e.target.closest("[data-layout-reset]")) { saveLayout(id, {}); redraw(); return; }
+    if (e.target.closest(".col-resize") || suppressSortClick) return;
+    const th = e.target.closest("th[data-key]");
+    if (th) {
+      const k = th.dataset.key;
+      setParams({ [sortParam]: sp.replace(/^-/, "") === k && !desc ? "-" + k : k });
+      tablePage[id] = 0;
+      redraw();
+      return;
+    }
+    const pg = e.target.closest("[data-page]");
+    if (pg) {
+      tablePage[id] = page + +pg.dataset.page;
+      redraw();
+      host.scrollIntoView({ block: "nearest" });
+    }
+  };
+
+  /* Resize: drag the right edge of a header. The first resize freezes every
+     column at its current width, then the dragged one follows the pointer. */
+  host.ondblclick = (e) => {
+    if (!e.target.closest(".col-resize")) return;
+    saveLayout(id, { ...loadLayout(id), widths: {} });
+    redraw();
+  };
+  host.onpointerdown = (e) => {
+    const handle = e.target.closest(".col-resize");
+    if (!handle || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const table = $("table", host), ths = [...table.querySelectorAll("thead th")];
+    const w = {};
+    for (const th of ths) w[th.dataset.key] = widths[th.dataset.key] || Math.ceil(th.getBoundingClientRect().width) + 1; // +1: no clipped headers
+    let cg = $("colgroup", table);
+    if (!cg) {
+      cg = document.createElement("colgroup");
+      cg.innerHTML = ths.map((th) => `<col data-key="${th.dataset.key}">`).join("");
+      table.prepend(cg);
+    }
+    const apply = () => {
+      for (const c of cg.children) c.style.width = `${w[c.dataset.key]}px`;
+      table.classList.add("fixed");
+      table.style.width = `${Object.values(w).reduce((a, b) => a + b, 0)}px`;
+    };
+    apply();
+    const key = handle.dataset.key, startX = e.clientX, startW = w[key];
+    ths.forEach((th) => { th.draggable = false; });
+    document.body.classList.add("resizing");
+    const move = (ev) => { w[key] = Math.max(MIN_COL, Math.round(startW + ev.clientX - startX)); apply(); };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      document.body.classList.remove("resizing");
+      ths.forEach((th) => { th.draggable = true; });
+      saveLayout(id, { ...loadLayout(id), widths: w });
+      // the pointer is released over a header: don't let that count as a sort click
+      suppressSortClick = true;
+      setTimeout(() => { suppressSortClick = false; redraw(); }, 0);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up, { once: true });
+  };
+
+  /* Reorder: drag a header onto another; it lands before or after it,
+     depending on which half of the target the pointer is over. */
+  const clearMarks = () => host.querySelectorAll("th.drop-before, th.drop-after, th.dragging")
+    .forEach((th) => th.classList.remove("drop-before", "drop-after", "dragging"));
+  const side = (th, e) => (e.clientX > th.getBoundingClientRect().left + th.getBoundingClientRect().width / 2 ? "after" : "before");
+  host.ondragstart = (e) => {
+    const th = e.target.closest("th[data-key]");
+    if (!th) return;
+    dragKey = th.dataset.key;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", dragKey);
+    th.classList.add("dragging");
+  };
+  host.ondragover = (e) => {
+    const th = e.target.closest("th[data-key]");
+    if (!th || !dragKey) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    host.querySelectorAll("th.drop-before, th.drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after"));
+    if (th.dataset.key !== dragKey) th.classList.add(`drop-${side(th, e)}`);
+  };
+  host.ondrop = (e) => {
+    const th = e.target.closest("th[data-key]");
+    if (!th || !dragKey) return;
+    e.preventDefault();
+    const keys = columns.map((c) => c.key).filter((k) => k !== dragKey);
+    const at = keys.indexOf(th.dataset.key);
+    if (at !== -1) {
+      keys.splice(at + (side(th, e) === "after" ? 1 : 0), 0, dragKey);
+      saveLayout(id, { ...loadLayout(id), order: keys });
+    }
+    dragKey = null;
+    redraw();
+  };
+  host.ondragend = () => { dragKey = null; clearMarks(); };
+  return sorted;
+}
+
+/* CSV that opens correctly in the user's Excel: ";" and decimal comma for Hungarian. */
+function exportCsv(name, columns, rows) {
+  const sep = F.decimalComma ? ";" : ",";
+  const cell = (v) => {
+    if (v == null) return "";
+    if (typeof v === "number") return F.decimalComma ? String(v).replace(".", ",") : String(v);
+    v = String(v);
+    return /[";,\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  };
+  const lines = [columns.map((c) => cell(c.label)).join(sep)];
+  for (const r of rows) lines.push(columns.map((c) => cell(c.csv ? c.csv(r) : c.value(r))).join(sep));
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${name}_${TODAY}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* Horizontal bars. items: [{label (html), value, tip}]; fmt formats the value column. */
+function hbars(items, fmt = (v) => F.num(v)) {
+  const max = Math.max(...items.map((i) => i.value), 1);
+  if (!items.length) return `<div class="empty-state">${esc(t("t.empty"))}</div>`;
+  return `<div class="hbars">${items.map((i) => `
+    <span class="name">${i.label}</span>
+    <span class="track" data-tip="${esc(i.tip)}"><span class="fill" style="width:${(Math.max(0, i.value) / max) * 100}%"></span></span>
+    <span class="val">${esc(fmt(i.value))}</span>`).join("")}</div>`;
+}
+const compactMoney = (v, cur) => { const p = F.compactParts(v, cur); return `${p.num} ${p.unit}`.trim(); };
+
+function countBy(rows, keyFn) {
+  const m = new Map();
+  for (const r of rows) { const k = keyFn(r) || ""; m.set(k, (m.get(k) || 0) + 1); }
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+function niceStep(raw) {
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const f = raw / p;
+  return Math.max(1, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p);
+}
+
+/* Top-rounded bar anchored to the baseline */
+const barPath = (x, w, top, base, cls) => {
+  const h = base - top, r = Math.min(4, w / 2, h);
+  return h > 0 ? `<path class="${cls}" d="M${x},${base}V${top + r}q0,-${r} ${r},-${r}h${w - 2 * r}q${r},0 ${r},${r}V${base}Z"/>` : "";
+};
+
+/* ---------- shared by several pages (kept out of the page files, so one broken page can't break another) ---------- */
+
+const hufOf = (map) => (map.get("HUF") || 0) / 100;
+
+/* Sales columns for customers and Ügyintézők: HUF and EUR separately (EUR shows
+   its forint value on hover) and a total in forints of every currency (split on hover). */
+function salesColumns(mixOf, { prev = null } = {}) {
+  const one = (x, cur) => (mixOf(x).get(cur) || { v: 0, h: 0 });
+  return [
+    ...["HUF", "EUR"].map((cur) => ({ key: cur === "HUF" ? "ytdHUF" : "ytdEUR", label: t("mgr.col.ytd", { cur }), num: true,
+      value: (x) => one(x, cur).v / 100 || null, csv: (x) => one(x, cur).v / 100,
+      html: (x) => (one(x, cur).v ? fx(F.money(one(x, cur).v / 100, cur), cur, one(x, cur).h) : `<span class="muted">–</span>`) })),
+    { key: "ytd", label: t("col.totalHuf"), num: true, value: (x) => mixHuf(mixOf(x)) / 100 || null, csv: (x) => mixHuf(mixOf(x)) / 100,
+      html: (x) => (mixHuf(mixOf(x)) ? `<b>${tipWrap(esc(F.money(mixHuf(mixOf(x)) / 100, "HUF")), mixTip(mixOf(x)))}</b>` : `<span class="muted">–</span>`) },
+    ...(prev ? [
+      { key: "prev", label: t("mgr.col.prev"), num: true, value: (x) => mixHuf(prev(x)) / 100 || null, csv: (x) => mixHuf(prev(x)) / 100,
+        html: (x) => (mixHuf(prev(x)) ? `<span class="muted">${tipWrap(esc(F.money(mixHuf(prev(x)) / 100, "HUF")), mixTip(prev(x)))}</span>` : `<span class="muted">–</span>`) },
+      { key: "growth", label: t("col.growth"), num: true, value: (x) => (mixHuf(mixOf(x)) - mixHuf(prev(x))) / 100, csv: (x) => (mixHuf(mixOf(x)) - mixHuf(prev(x))) / 100,
+        html: (x) => { const d = mixHuf(mixOf(x)) - mixHuf(prev(x)); return d ? `<span class="${d > 0 ? "delta-up" : "delta-down"}">${esc((d > 0 ? "+" : "") + F.money(d / 100, "HUF"))}</span>` : `<span class="muted">0</span>`; } },
+      { key: "change", label: t("sales.col.change"), num: true,
+      value: (x) => (mixHuf(prev(x)) ? (mixHuf(mixOf(x)) - mixHuf(prev(x))) / Math.abs(mixHuf(prev(x))) : null),
+      html: (x) => changeHtml(mixHuf(mixOf(x)), mixHuf(prev(x))) }] : []),
+  ];
+}
+
+const changeHtml = (a, b) => (b ? `<span class="${a >= b ? "delta-up" : "delta-down"}">${esc(F.signedPct((a - b) / Math.abs(b)))}</span>` : "–");
+
+/* A sensible time breakdown for the length of the range */
+function autoGran(from, to) {
+  const days = daysBetween(from, to) + 1;
+  return days <= 45 ? "day" : days <= 120 ? "week" : days <= 800 ? "month" : days <= 2000 ? "quarter" : "year";
+}
+
+/* Currencies: HUF first, then by number of invoices (amounts in different
+   currencies can't be compared, so they never decide the order). */
+function currencyOrder() {
+  const n = new Map();
+  for (const i of S.invoices) n.set(i.cur, (n.get(i.cur) || 0) + 1);
+  return [...n.entries()].sort((a, b) => (b[0] === "HUF") - (a[0] === "HUF") || b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c);
+}

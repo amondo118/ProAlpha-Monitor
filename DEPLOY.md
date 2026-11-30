@@ -213,6 +213,30 @@ sudo docker compose -f compose.yaml -f compose.prod.yaml up -d --build
 
 Az adatok nem vesznek el: az importer a meglévő exportokból újra előállítja őket.
 
+### Verziók és visszaállás
+
+Az éles szerverre érdemes megjelölt verziót telepíteni (`v1.0`, `v1.1`, …). A
+verziók listája:
+
+```bash
+sudo git fetch --tags && git tag --sort=-v:refname | head
+```
+
+Egy adott verzió telepítése (pl. `v1.1`):
+
+```bash
+sudo git checkout v1.1
+```
+
+```bash
+sudo docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+```
+
+**Ha az új verzióval gond van**, ugyanígy vissza lehet állni az előzőre
+(`sudo git checkout v1.0`, majd az indító parancs). Egy-egy hibás új rész verzióváltás
+nélkül is kikapcsolható a `config/funkciok.toml`-ban (egy percen belül érvényes).
+Visszatérés a legfrissebb fejlesztői állapotra: `sudo git checkout main && sudo git pull`.
+
 Régi, már nem használt image-ek törlése időnként (helyet szabadít fel):
 
 ```bash

@@ -20,8 +20,12 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import customers
 import datasets
 import fake_data
+import invoices
+from customers import id_key, name_key  # noqa: F401  (used by tests)
+from invoices import to_huf  # noqa: F401  (used by tests)
 from sap_parse import read_table
 
 EXPORTS = Path(os.environ.get("EXPORTS_DIR", "/exports"))
@@ -73,20 +77,12 @@ def find_exports(files, cfg):
     return found, warnings
 
 
-def id_key(value):
-    """Matching key for customer numbers: '0003000048' and '3000048' are the same
-    customer (one export may pad numbers with zeros, the other not)."""
-    v = (value or "").strip()
-    return (v.lstrip("0") or "0") if v.isdigit() else v.casefold()
-
-
-def name_key(value):
-    """Matching key for person names: case and extra spaces don't matter."""
-    return " ".join((value or "").split()).casefold()
-
-
 def build(files, cfg):
     """Parse, filter, link and validate. Returns (data, meta_sources, warnings).
+
+    Each export is handled by its own module (customers.py, invoices.py). The
+    customer export is required; a failure in any other export only skips that
+    export (listed in sources["failed"]), so the rest still updates.
 
     Matching rules (each one also counted in meta, so nothing disappears silently):
     - blocked customers ("zárolt" marker) are dropped, with all their invoices
@@ -99,162 +95,23 @@ def build(files, cfg):
     found, warnings = find_exports(files, cfg)
     if "vevok" not in found:
         raise ValueError("no customer export found (needs the 'felismeres' columns of [vevok])")
-
-    # ---- Customers ----
-    rows, w = datasets.parse(found["vevok"], "vevok", cfg)
+    customers_, by_id, blocked, source, w = customers.build_customers(found["vevok"], cfg)
     warnings += w
-    cname = found["vevok"].name
-    customers, by_id, blocked = [], {}, set()
-    markers = cfg["blocked_markers"]
-    for r in rows:
-        line = r.pop("_line")
-        if not r.get("id"):
-            warnings.append(f"{cname} line {line}: no customer number, row skipped")
-            continue
-        text = datasets.fold(f"{r.get('name') or ''} {r.get('search_term') or ''}")
-        if any(m in text for m in markers):
-            blocked.add(id_key(r["id"]))
-            continue
-        if id_key(r["id"]) in by_id:
-            warnings.append(f"{cname} line {line}: duplicate customer {r['id']}, row skipped")
-            continue
-        by_id[id_key(r["id"])] = r
-        if not r.get("name"):
-            warnings.append(f"Customer {r['id']}: no name")
-        customers.append(r)
-
-    # One spelling per Ügyintéző: the most frequent one among the variants
-    spellings = {}
-    for c in customers:
-        if c.get("account_manager"):
-            c["account_manager"] = " ".join(c["account_manager"].split())
-            variants = spellings.setdefault(name_key(c["account_manager"]), {})
-            variants[c["account_manager"]] = variants.get(c["account_manager"], 0) + 1
-    merged_names = {}
-    for variants in spellings.values():
-        best = max(variants.items(), key=lambda kv: (kv[1], kv[0]))[0]
-        for v in variants:
-            if v != best:
-                merged_names[v] = best
-    for c in customers:
-        if c.get("account_manager") in merged_names:
-            c["account_manager"] = merged_names[c["account_manager"]]
-    for v, best in sorted(merged_names.items()):
-        warnings.append(f"Ügyintéző '{v}' treated as '{best}' (same name, different spelling)")
-
-    data = {"customers": customers}
-    sources = {"customers": {"file": cname, "exported_at": stamp(found["vevok"]), "rows": len(customers),
-                             "skipped_blocked": len(blocked), "managers": len(spellings)}}
-
-    # ---- Invoice export: invoices and offers, linked to customers by number ----
+    data = {"customers": customers_}
+    sources = {"customers": {**source, "exported_at": stamp(found["vevok"])}}
+    failed = []
     if "szamlak" in found:
-        rows, w = datasets.parse(found["szamlak"], "szamlak", cfg)
-        warnings += w
-        name = found["szamlak"].name
-        section = cfg["columns"]["szamlak"]
-        # Document types (BF): which count as sales, which are offers; the rest is skipped.
-        # Without a BF column every row is an invoice (older exports).
-        has_type = "origin" in section.get("oszlopok", {})
-        invoice_types = {t.strip().upper() for t in section.get("szamla_bf", ["R"])}
-        offer_types = {t.strip().upper() for t in section.get("ajanlat_bf", ["A"])}
-        # Invoice types counted as negative (credit notes), compared without case/accents
-        negative = {datasets.fold(k) for k in section.get("negativ_tipusok", ["Jóváírás"])}
-        clerks = {k.casefold(): v for k, v in cfg["codes"].get("ugyintezok", {}).items()}
-        invoices, offers, by_key, of_blocked, orphans, merged = [], [], {}, 0, {}, 0
-        kinds, types, cancelled, raw_rows, skipped = {}, {}, 0, len(rows), 0
-        skipped_types, no_rate = 0, {}
-        for r in rows:
-            line = r.pop("_line")
-            if not r.get("id") or not r.get("customer_id"):
-                warnings.append(f"{name} line {line}: no document or customer number, row skipped")
-                skipped += 1
-                continue
-            # One document can appear on several identical rows (a side effect of the
-            # export). The internal document ID identifies it; without it, type + number.
-            key = r.get("doc_id") or f"{r.get('origin')}:{r['id']}"
-            if key in by_key:
-                if by_key[key] == r:
-                    merged += 1
-                else:
-                    warnings.append(f"{name} line {line}: document {r['id']} appears again with different values, row skipped")
-                    skipped += 1
-                continue
-            by_key[key] = dict(r)
-            bf = (r.get("origin") or "").strip().upper()
-            types[bf or "–"] = types.get(bf or "–", 0) + 1
-            if has_type and bf not in invoice_types and bf not in offer_types:
-                skipped_types += 1  # e.g. delivery notes: their invoice is already counted
-                continue
-            if id_key(r["customer_id"]) in blocked:
-                of_blocked += 1
-                continue
-            customer = by_id.get(id_key(r["customer_id"]))
-            if customer:
-                r["customer_id"] = customer["id"]  # the customer export's spelling of the number
-            else:
-                orphans[r["customer_id"]] = orphans.get(r["customer_id"], 0) + 1
-            if r.get("clerk"):  # user name on the document -> Ügyintéző name, if paired
-                r["clerk"] = clerks.get(r["clerk"].strip().casefold(), r["clerk"].strip())
-            if has_type and bf in offer_types:
-                to_huf(r, {})  # an offer without a rate is not worth a warning
-                offers.append({f: r.get(f) for f in ("id", "customer_id", "date", "net", "gross", "currency", "currency_code", "clerk",
-                                                     "net_local", "gross_local")})
-                continue
-            to_huf(r, no_rate)
-            kind = r.get("kind") or ""
-            kinds[kind] = kinds.get(kind, 0) + 1
-            if datasets.fold(kind) in negative:
-                for f in ("net", "gross", "net_local", "gross_local"):
-                    if r.get(f) is not None:
-                        r[f] = -abs(r[f])
-                r["credit"] = True
-            if (r.get("cancelled") or "").strip().lower() in ("igen", "i", "yes", "x"):
-                cancelled += 1
-            # Keep the page's data small: drop what was only needed here
-            for f in ("doc_id", "kind", "cancelled", "rate"):
-                r.pop(f, None)
-            if r.get("currency"):
-                r.pop("currency_code", None)
-            if r.get("tax_date") == r.get("date"):
-                r["tax_date"] = None
-            invoices.append(r)
-        for o in offers:
-            if o.get("currency"):
-                o.pop("currency_code", None)
-        for cur, n in sorted(no_rate.items()):
-            warnings.append(f"{n} {cur} invoices have no exchange rate: left out of the HUF totals")
-        for cid, n in sorted(orphans.items()):
-            warnings.append(f"Documents for unknown customer {cid}: {n} (not in the customer export)")
-        data["invoices"] = invoices
-        data["offers"] = offers
-        sources["invoices"] = {"file": name, "exported_at": stamp(found["szamlak"]), "rows": len(invoices),
-                               "offers": len(offers), "raw_rows": raw_rows, "skipped_rows": skipped,
-                               "skipped_types": skipped_types, "skipped_blocked": of_blocked, "duplicates_merged": merged,
-                               "unmatched": sum(orphans.values()), "types": types, "invoice_types": sorted(invoice_types),
-                               "offer_types": sorted(offer_types), "kinds": kinds, "cancelled_flagged": cancelled,
-                               "has_payments": "cleared" in section.get("oszlopok", {}),
-                               "no_rate": no_rate}
+        try:
+            part, source, w = invoices.build_invoices(found["szamlak"], cfg, by_id, blocked)
+            warnings += w
+            data.update(part)
+            sources["invoices"] = {**source, "exported_at": stamp(found["szamlak"])}
+        except Exception as e:  # the customer data still updates
+            warnings.insert(0, f"{found['szamlak'].name}: INVOICE EXPORT FAILED, previous invoice data kept: {e}")
+            failed.append("invoices")
+    if failed:
+        sources["failed"] = failed
     return data, sources, warnings
-
-
-def to_huf(r, no_rate):
-    """Forint value of an invoice: from the export's own HUF column if mapped,
-    else amount x the invoice's exchange rate (Valutaárf.), exact to the fillér.
-    HUF invoices need nothing (their amount is the forint value)."""
-    from decimal import Decimal, ROUND_HALF_UP
-    cur = (r.get("currency") or r.get("currency_code") or "").upper()
-    if cur == "HUF":
-        r["net_local"] = r["gross_local"] = None
-        return
-    rate = r.get("rate")
-    for src, dst in (("net", "net_local"), ("gross", "gross_local")):
-        if r.get(dst) is not None or r.get(src) is None:
-            continue
-        if rate and rate > 0 and not (rate == 1 and cur):
-            v = (Decimal(str(r[src])) * Decimal(str(rate))).quantize(Decimal("0.01"), ROUND_HALF_UP)
-            r[dst] = int(v) if v == v.to_integral_value() else float(v)
-    if r.get("net_local") is None:
-        no_rate[cur or "?"] = no_rate.get(cur or "?", 0) + 1
 
 
 def control_totals(data):
@@ -310,6 +167,7 @@ def run_import(files):
     if files:
         data, sources, warnings = build(files, cfg)
         fake = False
+        keep_previous(data, sources)
     else:
         with tempfile.TemporaryDirectory() as tmp:
             fake_files = fake_data.write_all(Path(tmp), cfg)
@@ -325,6 +183,7 @@ def run_import(files):
         "sources": sources,
         "checks": control_totals(data),
         "periods": cfg["periods"],   # fiscal year start + shared periods (config/idoszakok.toml)
+        "features": cfg["features"],  # parts of the page switched on/off (config/funkciok.toml)
         "warnings": warnings[:500],
         "warning_count": len(warnings),
     }
@@ -338,6 +197,31 @@ def run_import(files):
     log(f"Imported {summary}; {len(warnings)} warnings")
     for w in warnings[:10]:
         log(f"  warning: {w}")
+
+
+def keep_previous(data, sources):
+    """An export that failed this time keeps its last good data (from the previous
+    data.json), marked as such in meta, instead of disappearing from the page."""
+    parts = {"invoices": ("invoices", "offers")}
+    failed = [f for f in sources.get("failed", []) if f in parts]
+    if not failed:
+        return
+    try:
+        old = json.loads((OUT / "data.json").read_text(encoding="utf-8"))
+        old_meta = json.loads((OUT / "meta.json").read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        return
+    if old_meta.get("fake"):
+        return
+    expand = lambda t: t if isinstance(t, list) else [dict(zip(t["fields"], r)) for r in t["rows"]]
+    for f in failed:
+        if f not in old_meta.get("sources", {}):
+            continue
+        for key in parts[f]:
+            if key in old:
+                data[key] = expand(old[key])
+        sources[f] = {**old_meta["sources"][f], "kept_from_previous": True}
+        log(f"{f}: export failed, kept the previous data ({sources[f].get('file')})")
 
 
 def drop_fake_data():

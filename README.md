@@ -43,7 +43,7 @@ docker compose -f compose.yaml -f compose.prod.yaml up -d --build
 
 The `config/` folder is mounted from the checkout, so it can be edited on the server.
 
-## The two hand-edited files
+## The hand-edited files
 
 ### `config/oszlopok.toml` – which CSV column feeds which field
 
@@ -70,6 +70,42 @@ created = "FelvDátum"      # "FelvDátum#2" = the second column with this title
 Leading zeros don't matter ("05" = "5"). An unknown code is shown as the code
 (dashed underline) and reported once per code. An empty list (FizM for now) shows
 the raw code without warnings.
+
+### `config/funkciok.toml` – parts of the page on/off
+
+`true` = shown, `false` = hidden; anything not listed is on. Applies within a minute,
+no restart. Use it to switch off a new part that misbehaves:
+`ertekesites` (Sales tab), `ugyintezok` (Ügyintézők tab and pages), `havi_tabla`
+(dashboard table by period), `valtozasok` (biggest changes + lapsed customers),
+`ajanlatok` (offers everywhere).
+
+## Project layout and isolation
+
+```
+importer/
+  importer.py     loop, file detection, writing data.json/meta.json (orchestration only)
+  customers.py    customer export: blocked customers, duplicates, Ügyintéző spellings
+  invoices.py     document export: BF types, offers, credits, HUF conversion (Valutaárf.)
+  datasets.py     field types and the config-driven CSV parser
+  sap_parse.py    numbers, dates, encodings, delimiters
+web/public/js/    plain scripts in load order (no build step), see index.html
+  core/           base helpers, money (net/gross, HUF conversion), period, formatting, data, router
+  ui/             page chrome, table/filters/components, charts
+  views/          one file per page: overview, sales, managers, manager, customers, customer, status, settings, help
+  main.js         search, top bar, global events, start
+```
+
+- **A failing export only affects itself.** The customer export is required; if the
+  document export can't be processed, the customers still update and the previous
+  invoice data stays online (marked on the ⚠ page).
+- **A failing page only affects itself.** Pages register with `registerView()`; a page
+  whose file didn't load, or that throws while drawing, shows an error card, while the
+  menu and the other pages keep working. Dashboard cards are drawn with `safeCard()`
+  the same way. Errors are listed on the ⚠ page.
+- **New features**: a new page is a new `views/*.js` file plus `registerView(name, render,
+  "feature")`, with an on/off switch in `funkciok.toml`; a new export is a new importer
+  module called from `build()` inside its own try/except.
+- Shared helpers live in `core/` and `ui/`, never in a page file, so no page depends on another.
 
 ## What the page shows
 
