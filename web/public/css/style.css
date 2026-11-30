@@ -390,3 +390,10 @@ button.small { padding: 4px 10px; font-size: 12px; }
 /* an amount with more on hover (forint value, split by currency) */
 .fx { border-bottom: 1px dotted var(--text-3); cursor: help; }
 .period-table tfoot th, .period-table tfoot td { border-top: 2px solid var(--border); font-weight: 600; padding-top: 10px; }
+/* record numbers in warnings: clickable chips */
+.refs { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 6px; }
+.ref { font-family: var(--font-mono); font-size: 12px; padding: 1px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+a.ref:hover { border-color: var(--accent); text-decoration: none; }
+.ref.none { color: var(--text-3); border-style: dashed; }
+.notice.issue { background: var(--tag-bg); color: var(--tag-text); margin-bottom: 14px; }
+.notice.issue ul { margin: 6px 0; padding-left: 18px; }

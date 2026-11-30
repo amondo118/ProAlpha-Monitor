@@ -35,11 +35,11 @@ def build_customers(path, cfg):
             blocked.add(id_key(r["id"]))
             continue
         if id_key(r["id"]) in by_id:
-            warnings.append(f"{cname} line {line}: duplicate customer {r['id']}, row skipped")
+            warnings.append(datasets.Warn(f"{cname} line {line}: duplicate customer {r['id']}, row skipped", [{"t": "cust", "id": by_id[id_key(r["id"])]["id"]}]))
             continue
         by_id[id_key(r["id"])] = r
         if not r.get("name"):
-            warnings.append(f"Customer {r['id']}: no name")
+            warnings.append(datasets.Warn(f"Customer {r['id']}: no name", [{"t": "cust", "id": r["id"]}]))
         customers.append(r)
 
     # One spelling per Ügyintéző: the most frequent one among the variants
@@ -59,7 +59,7 @@ def build_customers(path, cfg):
         if c.get("account_manager") in merged_names:
             c["account_manager"] = merged_names[c["account_manager"]]
     for v, best in sorted(merged_names.items()):
-        warnings.append(f"Ügyintéző '{v}' treated as '{best}' (same name, different spelling)")
+        warnings.append(datasets.Warn(f"Ügyintéző '{v}' treated as '{best}' (same name, different spelling)", [{"t": "mgr", "id": best}]))
 
     source = {"file": cname, "rows": len(customers), "skipped_blocked": len(blocked), "managers": len(spellings)}
     return customers, by_id, blocked, source, warnings

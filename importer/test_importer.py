@@ -306,7 +306,10 @@ class DocumentTypeTest(Base):
         self.assertIsNone(inv["11000129"].get("net_local"))              # HUF: the amount itself is the forint value
         self.assertIsNone(inv["11000130"].get("net_local"))
         self.assertEqual(sources["invoices"]["no_rate"], {"EUR": 1})
-        self.assertIn("1 EUR invoices have no exchange rate: left out of the HUF totals", warnings)
+        # the warning names the invoice, and carries it so the page can link to it
+        w = next(x for x in warnings if "no exchange rate" in x)
+        self.assertEqual(w, "1 EUR invoices have no exchange rate: left out of the HUF totals: 11000130")
+        self.assertEqual(w.refs, [{"t": "inv", "id": "11000130", "c": "1", "d": "2026-08-14", "cur": "EUR"}])
         self.assertNotIn("rate", inv["11000126"])
         # forint control total: 480 480 + 4 683 760,69 + 1 139 555,10 − 36 336 (the rate-less one counts 0)
         self.assertEqual(importer.control_totals(data)["net_huf_cents"], 48048000 + 468376069 + 113955510 - 3633600)
@@ -359,3 +362,27 @@ class IsolationTest(Base):
         (self.dir / "funkciok.toml").write_text('[funkciok]\nhavi_tabla = "nem"\n', encoding="utf-8")
         with self.assertRaises(datasets.ConfigError):
             datasets.load_config(self.dir)
+
+
+class WarningLinkTest(Base):
+    """Warnings about specific records name them (and carry them for links on the page)."""
+
+    def test_customer_and_code_warnings_name_the_customers(self):
+        c = self.customers([["1", "Alfa Kft.", "ALFA", "", "0"], ["2", "", "BETA", "", "99"], ["2", "Beta dup", "B", "", "0"]])
+        data, _, warnings = self.build(c)
+        no_name = next(w for w in warnings if "no name" in w)
+        self.assertEqual(no_name.refs, [{"t": "cust", "id": "2"}])
+        dup = next(w for w in warnings if "duplicate customer" in w)
+        self.assertEqual(dup.refs, [{"t": "cust", "id": "2"}])
+        code = next(w for w in warnings if "code 99" in w)
+        self.assertTrue(code.endswith(": 2"), code)
+        self.assertEqual(code.refs, [{"t": "cust", "id": "2"}])
+
+    def test_unreadable_value_names_its_invoice(self):
+        c = self.customers([["1", "Alfa Kft.", "ALFA", "", "0"]])
+        i = self.invoices([["d1", "5", "1", "2026.06.08", "abc", "1,00", "0", "Számla"]])
+        _, _, warnings = self.build(c, i)
+        w = next(x for x in warnings if "line 2" in x)
+        self.assertIn("(document 5)", w)
+        self.assertEqual(w.refs[0]["id"], "5")
+        self.assertEqual(w.refs[0]["c"], "1")

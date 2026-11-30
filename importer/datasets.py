@@ -54,6 +54,32 @@ class ConfigError(Exception):
     pass
 
 
+class Warn(str):
+    """A warning text that also names the records it is about, so the page can link
+    to them: refs = [{"t": "cust", "id": customer no.} | {"t": "inv", "id": invoice no.,
+    "c": customer no., "d": date, "cur": currency} | {"t": "mgr", "id": name}].
+    Behaves like the plain text everywhere else (log, tests)."""
+    def __new__(cls, text, refs=()):
+        s = super().__new__(cls, text)
+        s.refs = list(refs)
+        return s
+
+
+def id_list(ids, limit=20):
+    """'a, b, c … (+12)' for a warning text"""
+    ids = [str(i) for i in ids]
+    return ", ".join(ids[:limit]) + (f" … (+{len(ids) - limit})" if len(ids) > limit else "")
+
+
+def ref_of(name, rec):
+    """The record a parse warning is about: a customer, or an invoice with its customer."""
+    if name == "vevok" and rec.get("id"):
+        return {"t": "cust", "id": rec["id"]}
+    if name == "szamlak" and rec.get("id"):
+        return {"t": "inv", "id": rec["id"], "c": rec.get("customer_id"), "d": rec.get("date"), "cur": rec.get("currency")}
+    return None
+
+
 def load_config(config_dir):
     """Read and check the config files. Raises ConfigError with a readable message."""
     config_dir = Path(config_dir)
@@ -204,7 +230,9 @@ def parse(path, name, cfg):
 
     codes = cfg["codes"]
     unknown = {}  # (column, code) -> rows; reported once per code
+    unknown_refs = {}  # (column, code) -> the records with that code
     rows = []
+    bad = []
     for line_no, raw in enumerate(raw_rows, start=2):
         rec = {}
         for field, kind in types.items():
@@ -216,11 +244,23 @@ def parse(path, name, cfg):
                 rec.update(convert(field, kind, value, codes, unknown, section["oszlopok"][field]))
             except ValueError as e:
                 rec[field] = None
-                warnings.append(f"{path.name} line {line_no}, {section['oszlopok'][field]}: {e}")
+                bad.append((field, e))
+                continue
+            code = rec.get(f"{field}_code")
+            if (kind.startswith("code:") or kind == "currency") and code and rec.get(field) is None:
+                unknown_refs.setdefault((section["oszlopok"][field], code), []).append(rec)
+        # reported after the row is read, so the warning can name its customer / invoice
+        for field, e in bad:
+            ref = ref_of(name, rec)
+            who = f" ({'customer' if ref and ref['t'] == 'cust' else 'document'} {ref['id']})" if ref else ""
+            warnings.append(Warn(f"{path.name} line {line_no}{who}, {section['oszlopok'][field]}: {e}", [ref] if ref else []))
+        bad.clear()
         rec["_line"] = line_no
         rows.append(rec)
     for (column, code), count in sorted(unknown.items()):
-        warnings.append(f"{column}: code {code} is not in kodlistak.toml ({count} rows), shown as code")
+        refs = [r for r in (ref_of(name, x) for x in unknown_refs.get((column, code), [])) if r]
+        warnings.append(Warn(f"{column}: code {code} is not in kodlistak.toml ({count} rows), shown as code"
+                             + (f": {id_list(r['id'] for r in refs)}" if refs else ""), refs))
     return rows, warnings
 
 

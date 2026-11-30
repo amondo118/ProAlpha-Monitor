@@ -274,6 +274,39 @@ const barPath = (x, w, top, base, cls) => {
   return h > 0 ? `<path class="${cls}" d="M${x},${base}V${top + r}q0,-${r} ${r},-${r}h${w - 2 * r}q${r},0 ${r},${r}V${base}Z"/>` : "";
 };
 
+/* ---------- warnings that name records: links to them ---------- */
+
+/* A warning from meta.json: a plain string, or {text, refs} naming the customers,
+   invoices or Ügyintézők it is about. */
+const warnText = (w) => (typeof w === "string" ? w : w.text);
+const warnRefs = (w) => (typeof w === "string" ? [] : w.refs || []);
+/* The text without its trailing list of numbers when those are shown as links anyway */
+function warnTitle(w) {
+  const text = warnText(w), refs = warnRefs(w);
+  const i = text.lastIndexOf(": ");
+  return refs.length && i > 0 && text.slice(i + 2).startsWith(refs[0].id) ? text.slice(0, i) : text;
+}
+/* One record as a link: a customer opens its page, an invoice opens that day's invoices
+   of its customer on the Sales tab (the invoice is in the list), an Ügyintéző their page. */
+function refLink(r) {
+  if (r.t === "mgr") return `<a class="ref" href="${managerHref(r.id)}">${esc(r.id)}</a>`;
+  if (r.t === "cust") {
+    const c = S.byId.get(r.id);
+    return c ? `<a class="ref" href="${customerHref(c.id)}" data-tip="${esc(c.name || "")}">${esc(r.id)}</a>`
+      : `<span class="ref none" data-tip="${esc(t("ref.notInExport"))}">${esc(r.id)}</span>`;
+  }
+  if (r.t === "inv") {
+    const c = r.c && S.byId.get(r.c);
+    const tip = [`${t("col.invNumber")}: ${r.id}`, c ? `${c.name} (${c.id})` : r.c, r.d ? F.date(r.d) : "", r.cur || ""].filter(Boolean).join("\n");
+    if (!c || !r.d) return `<span class="ref none" data-tip="${esc(tip)}">${esc(r.id)}</span>`;
+    const q = new URLSearchParams({ cust: c.id, from: r.d, to: r.d, ...(r.cur ? { cur: r.cur } : {}) });
+    return `<a class="ref" href="#sales?${q}" data-tip="${esc(tip)}">${esc(r.id)}</a>`;
+  }
+  return "";
+}
+const refList = (refs, limit = 60) => (refs.length
+  ? `<div class="refs">${refs.slice(0, limit).map(refLink).join("")}${refs.length > limit ? `<span class="muted">+${F.num(refs.length - limit)}</span>` : ""}</div>` : "");
+
 /* ---------- shared by several pages (kept out of the page files, so one broken page can't break another) ---------- */
 
 const hufOf = (map) => (map.get("HUF") || 0) / 100;

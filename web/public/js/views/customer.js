@@ -60,6 +60,7 @@ function renderCustomer(main) {
 
   main.innerHTML = `
     <a class="back" href="#customers">${esc(t("cust.back"))}</a>
+    ${customerIssues(c)}
     <section class="cust-head">
       <div class="avatar" aria-hidden="true">${esc(initials(c.name))}</div>
       <div>
@@ -163,6 +164,16 @@ function openInvoicesHtml(c) {
   </table></div>
   ${open.length > shown.length ? `<div class="card-foot">+${open.length - shown.length}</div>` : ""}
   <div class="card-foot">${esc(estimated ? t("cust.openFoot") : t("cust.openFoot").split(" * ")[0])}</div>`;
+}
+
+/* Import warnings that name this customer or one of its invoices (from the ⚠ page) */
+function customerIssues(c) {
+  const mine = (S.meta.warnings || []).map((w) => ({ w, refs: warnRefs(w).filter((r) => r.id === c.id && r.t === "cust" || r.c === c.id) }))
+    .filter((x) => x.refs.length);
+  if (!mine.length) return "";
+  return `<div class="notice issue"><b>${esc(t("ref.customerIssues"))}</b>
+    <ul>${mine.map((x) => `<li>${esc(warnTitle(x.w))}${x.refs.some((r) => r.t === "inv") ? refList(x.refs.filter((r) => r.t === "inv")) : ""}</li>`).join("")}</ul>
+    <a href="#status">${esc(t("ref.allWarnings"))}</a></div>`;
 }
 
 registerView("customer", renderCustomer);

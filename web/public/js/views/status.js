@@ -34,7 +34,7 @@ function renderStatus(main) {
         <div class="card-head"><h2>${esc(t("status.warningsTitle"))} (${esc(F.num(st.count))})</h2>
           ${shown.length > 8 ? `<input type="search" id="warn-filter" class="mono" placeholder="${esc(t("status.filter"))}" style="border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--surface)">` : ""}</div>
         ${st.stale ? `<div class="notice bad" style="margin-bottom:12px">${esc(t("banner.stale", { n: Math.round(st.hours) }))}</div>` : ""}
-        ${shown.length ? `<ul class="warn-list" id="warn-list">${shown.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
+        ${shown.length ? `<ul class="warn-list" id="warn-list">${shown.map((w) => `<li>${esc(warnTitle(w))}${refList(warnRefs(w))}</li>`).join("")}</ul>
           ${st.count > shown.length ? `<div class="card-foot">${esc(t("status.more", { n: F.num(st.count - shown.length) }))}</div>` : ""}`
           : `<div class="empty-state">${esc(t("status.noWarnings"))}</div>`}
         <div class="card-foot">${esc(t("status.log"))} <code class="mono">docker compose logs importer</code></div>

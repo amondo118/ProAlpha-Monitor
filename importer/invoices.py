@@ -13,7 +13,7 @@ def to_huf(r, no_rate):
     cur = (r.get("currency") or r.get("currency_code") or "").upper()
     if cur == "HUF":
         r["net_local"] = r["gross_local"] = None
-        return
+        return True
     rate = r.get("rate")
     for src, dst in (("net", "net_local"), ("gross", "gross_local")):
         if r.get(dst) is not None or r.get(src) is None:
@@ -23,6 +23,8 @@ def to_huf(r, no_rate):
             r[dst] = int(v) if v == v.to_integral_value() else float(v)
     if r.get("net_local") is None:
         no_rate[cur or "?"] = no_rate.get(cur or "?", 0) + 1
+        return False
+    return True
 
 
 def build_invoices(path, cfg, by_id, blocked):
@@ -43,7 +45,7 @@ def build_invoices(path, cfg, by_id, blocked):
     clerks = {k.casefold(): v for k, v in cfg["codes"].get("ugyintezok", {}).items()}
     invoices, offers, by_key, of_blocked, orphans, merged = [], [], {}, 0, {}, 0
     kinds, types, cancelled, raw_rows, skipped = {}, {}, 0, len(rows), 0
-    skipped_types, no_rate = 0, {}
+    skipped_types, no_rate, no_rate_refs = 0, {}, []
     for r in rows:
         line = r.pop("_line")
         if not r.get("id") or not r.get("customer_id"):
@@ -57,7 +59,8 @@ def build_invoices(path, cfg, by_id, blocked):
             if by_key[key] == r:
                 merged += 1
             else:
-                warnings.append(f"{name} line {line}: document {r['id']} appears again with different values, row skipped")
+                warnings.append(datasets.Warn(f"{name} line {line}: document {r['id']} appears again with different values, row skipped",
+                                              [{"t": "inv", "id": r["id"], "c": r.get("customer_id"), "d": r.get("date"), "cur": r.get("currency")}]))
                 skipped += 1
             continue
         by_key[key] = dict(r)
@@ -81,7 +84,9 @@ def build_invoices(path, cfg, by_id, blocked):
             offers.append({f: r.get(f) for f in ("id", "customer_id", "date", "net", "gross", "currency", "currency_code", "clerk",
                                                  "net_local", "gross_local")})
             continue
-        to_huf(r, no_rate)
+        if not to_huf(r, no_rate):
+            no_rate_refs.append({"t": "inv", "id": r["id"], "c": r["customer_id"], "d": r.get("date"),
+                                 "cur": (r.get("currency") or r.get("currency_code") or "?").upper()})
         kind = r.get("kind") or ""
         kinds[kind] = kinds.get(kind, 0) + 1
         if datasets.fold(kind) in negative:
@@ -103,9 +108,11 @@ def build_invoices(path, cfg, by_id, blocked):
         if o.get("currency"):
             o.pop("currency_code", None)
     for cur, n in sorted(no_rate.items()):
-        warnings.append(f"{n} {cur} invoices have no exchange rate: left out of the HUF totals")
+        refs = [x for x in no_rate_refs if x["cur"] == cur]
+        warnings.append(datasets.Warn(f"{n} {cur} invoices have no exchange rate: left out of the HUF totals: "
+                                      f"{datasets.id_list(x['id'] for x in refs)}", refs))
     for cid, n in sorted(orphans.items()):
-        warnings.append(f"Documents for unknown customer {cid}: {n} (not in the customer export)")
+        warnings.append(datasets.Warn(f"Documents for unknown customer {cid}: {n} (not in the customer export)", [{"t": "cust", "id": cid}]))
     data["invoices"] = invoices
     data["offers"] = offers
     sources["invoices"] = {"file": name, "rows": len(invoices),

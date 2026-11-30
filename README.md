@@ -222,6 +222,9 @@ The "last month" tile compares with the month before.
   rate is left out of the HUF totals and reported.
 - Rows without a key, duplicates, unreadable dates/amounts and unknown codes are
   reported with file name and line number (⚠ status tab + importer log).
+  Warnings about specific records name them: customer numbers and invoice numbers are
+  clickable chips on the ⚠ tab (a customer opens its page, an invoice opens that day's
+  invoices of its customer), and a customer's page lists the warnings about it.
 - Each export is a full snapshot; with several files of one kind the newest wins.
 - Files changed in the last 60 s are not read yet (`STABLE_SECONDS`), so a file SAP is
   still writing is never imported half-finished.
