@@ -189,8 +189,7 @@ function drawSales(host, currencies) {
   // hover: a foreign currency shows its HUF value; SUM shows the split by currency (pass the mix)
   const huf = (h) => (cur === "HUF" || sum ? "" : `≈ ${F.money(h / 100, "HUF")}`);
   const money = (c, h, mix = null) => (sum ? tipWrap(esc(F.money(c / 100, "HUF")), mix ? mixTip(mix) : "") : fx(F.money(c / 100, cur), cur, h));
-  const big = (c, h = null, mix = null) => { const x = F.compactParts(c / 100, unit);
-    return tipWrap(`${esc(x.num)}<span class="unit">${esc(x.unit)}</span>`, sum ? (mix ? mixTip(mix) : "") : h == null ? "" : huf(h)); };
+  const big = (c, h = null, mix = null) => bigAmount(c / 100, unit, sum ? (mix ? mixTip(mix) : "") : h == null ? "" : huf(h));
   const tile = (label, value, sub, hl) => `<div class="kpi${hl ? " hl" : ""}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
   const change = (a, b) => (b ? `<span class="${a >= b ? "delta-up" : "delta-down"}">${esc(F.signedPct((a - b) / Math.abs(b)))}</span>` : "–");
   const rangeText = `${F.date(range.from)} – ${F.date(range.to)}`;

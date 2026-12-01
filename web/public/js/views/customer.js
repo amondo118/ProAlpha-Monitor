@@ -5,10 +5,7 @@
 function kpiTile(label, valueHtml, sub, hl = false) {
   return `<div class="kpi${hl ? " hl" : ""}"><div class="label">${esc(label)}</div><div class="value">${valueHtml}</div><div class="sub">${sub}</div></div>`;
 }
-function bigMoney(v, cur) {
-  const p = F.compactParts(v, cur);
-  return `${esc(p.num)}<span class="unit">${esc(p.unit)}</span>`;
-}
+const bigMoney = (v, cur, extra = "") => bigAmount(v, cur, extra);
 
 function renderCustomer(main) {
   const id = current.params.get("id");
@@ -37,7 +34,7 @@ function renderCustomer(main) {
     const hufLine = (mix) => (mixTip(mix) ? `<br>${tipWrap(esc(t("cust.hufTotal", { amount: F.money(mixHuf(mix) / 100, "HUF") })), mixTip(mix))}` : "");
     const yearsSpan = st.firstYear ? (st.firstYear === st.lastYear ? `${st.firstYear}` : `${st.firstYear}–${st.lastYear}`) : "";
     kpis = [
-      kpiTile(t("cust.revenueYtd", { p: P.short }), tipWrap(bigMoney(ytd, st.cur), st.cur === "HUF" ? "" : `≈ ${F.money((st.mixCur.get(st.cur)?.h || 0) / 100, "HUF")}`),
+      kpiTile(t("cust.revenueYtd", { p: P.short }), bigMoney(ytd, st.cur, st.cur === "HUF" ? "" : `≈ ${F.money((st.mixCur.get(st.cur)?.h || 0) / 100, "HUF")}`),
         (delta == null ? esc(t("cust.noPrev")) : `<span class="${delta >= 0 ? "delta-up" : "delta-down"}">${esc(t("cust.vsPrev", { pct: F.signedPct(delta) }))}</span>`) + others(st.ytd) + hufLine(st.mixCur), true),
       S.hasPayments
         ? kpiTile(t("cust.openInvoices"), bigMoney(st.main(st.open), st.cur),
@@ -45,7 +42,7 @@ function renderCustomer(main) {
         : kpiTile(t("cust.invoicesYtd", { p: P.short }), esc(F.num(st.ytdCount)),
           esc([st.ytdCredits ? t("cust.creditCount", { n: st.ytdCredits }) : "", t("cust.invoiceCountAll", { n: F.num(st.count) })].filter(Boolean).join(" · "))),
       termsTile,
-      kpiTile(t("cust.revenueTotal"), tipWrap(bigMoney(st.main(st.total), st.cur), st.cur === "HUF" ? "" : `≈ ${F.money((st.mixTotal.get(st.cur)?.h || 0) / 100, "HUF")}`),
+      kpiTile(t("cust.revenueTotal"), bigMoney(st.main(st.total), st.cur, st.cur === "HUF" ? "" : `≈ ${F.money((st.mixTotal.get(st.cur)?.h || 0) / 100, "HUF")}`),
         esc(yearsSpan) + others(st.total) + hufLine(st.mixTotal)),
     ];
   } else {

@@ -46,7 +46,7 @@ function renderReceivables(main) {
     const notDue = base.filter((r) => !r.credit && r.late === 0), credits = base.filter((r) => r.credit);
     const oldest = late.reduce((a, r) => (!a || r.late > a.late ? r : a), null);
     const tile = (label, value, sub, hl = false) => `<div class="kpi${hl ? " hl" : ""}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
-    const big = (c, mixRows) => { const x = F.compactParts(c / 100, "HUF"); return tipWrap(`${esc(x.num)}<span class="unit">${esc(x.unit)}</span>`, mixTip(recvMix(mixRows))); };
+    const big = (c, mixRows) => bigAmount(c / 100, "HUF", mixTip(recvMix(mixRows)));
     const ageBtn = ([k], label) => {
       const list = base.filter(RV_AGES.find(([x]) => x === k)[1]);
       return `<button type="button" data-age="${k}" aria-pressed="${k === age[0]}"><b>${esc(label)}</b>

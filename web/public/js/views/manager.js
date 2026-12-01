@@ -12,7 +12,6 @@ function renderManager(main) {
   const name = pmName(key);
   document.title = `${name} – ${t("app.title")}`;
   const tile = (label, value, sub, hl = false) => `<div class="kpi${hl ? " hl" : ""}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
-  const big = (v) => { const x = F.compactParts(v, "HUF"); return `${esc(x.num)}<span class="unit">${esc(x.unit)}</span>`; };
   const deltaText = (a, b, k = "cust.vsPrev") => (b ? `<span class="${a >= b ? "delta-up" : "delta-down"}">${esc(t(k, { pct: F.signedPct((a - b) / Math.abs(b)) }))}</span>` : "");
 
   // last month (HUF), active customers, industries, top customer
@@ -33,13 +32,13 @@ function renderManager(main) {
   const chip = (label, value, href) => `<a class="chip" href="${href}"><b>${esc(label)}</b>${esc(value)}</a>`;
 
   const kpis = S.hasInvoices ? [
-    tile(t("kpi.salesYtd", { p: P.short }), tipWrap(big(m.hufCur / 100), mixTip(m.mixCur)), deltaText(m.hufCur, m.hufPrev), true),
-    tile(t("ov.lastMonth", { month: F.monthYear(lmKey) }), tipWrap(big(lm / 100), mixTip(lmMix)), deltaText(lm, lmPrev, "ov.vsPrevMonth")),
+    tile(t("kpi.salesYtd", { p: P.short }), bigAmount(m.hufCur / 100, "HUF", mixTip(m.mixCur)), deltaText(m.hufCur, m.hufPrev), true),
+    tile(t("ov.lastMonth", { month: F.monthYear(lmKey) }), bigAmount(lm / 100, "HUF", mixTip(lmMix)), deltaText(lm, lmPrev, "ov.vsPrevMonth")),
     tile(t("ov.active", { p: P.short }), esc(F.num(m.active)), esc(t("mgr.activeSub", { n: F.num(m.activePrev), all: F.num(m.count) }))),
-    tile(t("kpi.newYtd"), esc(F.num(m.newYtd)), esc(t("mgr.new30", { n: F.num(m.new30) }))),
+    tile(t("kpi.newYtd", { p: P.short }), esc(F.num(m.newYtd)), esc(t("mgr.new30", { n: F.num(m.new30) }))),
   ] : [
     tile(t("col.customers"), esc(F.num(m.count)), esc(t("kpi.foreignSub", { n: m.foreign })), true),
-    tile(t("kpi.newYtd"), esc(F.num(m.newYtd)), esc(t("mgr.new30", { n: F.num(m.new30) }))),
+    tile(t("kpi.newYtd", { p: P.short }), esc(F.num(m.newYtd)), esc(t("mgr.new30", { n: F.num(m.new30) }))),
   ];
 
   main.innerHTML = `

@@ -16,7 +16,6 @@ function renderOverview(main) {
     `<a class="kpi${hl ? " hl" : ""}" href="${href}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></a>`;
   const deltaHtml = (now, prev, key = "cust.vsPrev") => (prev
     ? `<span class="${now >= prev ? "delta-up" : "delta-down"}">${esc(t(key, { pct: F.signedPct((now - prev) / Math.abs(prev)) }))}</span>` : "");
-  const big = (v) => { const p = F.compactParts(v, "HUF"); return `${esc(p.num)}<span class="unit">${esc(p.unit)}</span>`; };
   const pmItems = [...S.managers.values()].filter((m) => m.key !== NONE).sort((a, b) => b.count - a.count).map((m) => ({
     label: pmLink(m.key), value: m.count,
     tip: `${pmName(m.key)}\n${t("chart.customersN", { n: F.num(m.count) })}\n${t("kpi.newYtd", { p: P.short })}: ${m.newYtd}`,
@@ -44,7 +43,7 @@ function renderOverview(main) {
       <section class="kpis">
         ${tile("#customers", t("kpi.customers"), esc(F.num(all.length)), esc(t("kpi.customersSub", { n: pmCount })), true)}
         ${customerTiles}
-        ${tile(`#customers?from=${P.from}&to=${P.to}`, t("kpi.newYtd"), esc(F.num(newYtd)), esc(t("kpi.vsPrevYtd", { n: F.num(prevYtd) })))}
+        ${tile(`#customers?from=${P.from}&to=${P.to}`, t("kpi.newYtd", { p: P.short }), esc(F.num(newYtd)), esc(t("kpi.vsPrevYtd", { n: F.num(prevYtd) })))}
         ${tile("#customers?sort=country", t("kpi.foreign"), esc(F.num(foreign.length)), esc(t("kpi.foreignSub", { n: new Set(foreign.map((c) => c.country)).size })))}
       </section>
       ${newChartCard}
@@ -115,18 +114,16 @@ function renderOverview(main) {
   // sales in one currency, in that currency (EUR: its HUF value under it and on hover)
   const curTile = (cur) => {
     const now = curMix.get(cur) || { v: 0, h: 0 }, before = prevMix.get(cur) || { v: 0, h: 0 };
-    const p = F.compactParts(now.v / 100, cur);
-    const value = `${esc(p.num)}<span class="unit">${esc(p.unit)}</span>`;
     const huf = cur === "HUF" ? "" : `≈ ${compactMoney(now.h / 100, "HUF")}`;
-    return tile(`#sales?cur=${cur}`, t("kpi.salesCur", { p: P.short, cur }), tipWrap(value, cur === "HUF" ? "" : `≈ ${F.money(now.h / 100, "HUF")}`),
+    return tile(`#sales?cur=${cur}`, t("kpi.salesCur", { p: P.short, cur }), bigAmount(now.v / 100, cur, cur === "HUF" ? "" : `≈ ${F.money(now.h / 100, "HUF")}`),
       [deltaHtml(now.v, before.v), huf ? `<span class="muted">${esc(huf)}</span>` : ""].filter(Boolean).join("<br>"));
   };
   main.innerHTML = `
     <section class="kpis">
-      ${tile("#sales", t("kpi.salesTotal", { p: P.short }), tipWrap(big(ytd / 100), mixTip(curMix)), deltaHtml(ytd, prevYtdSales), true)}
+      ${tile("#sales", t("kpi.salesTotal", { p: P.short }), bigAmount(ytd / 100, "HUF"), deltaHtml(ytd, prevYtdSales), true)}
       ${curTile("HUF")}
       ${curTile("EUR")}
-      ${tile(`#sales?from=${lmStart}&to=${addDays(periodStart(periodKey(TODAY, "month"), "month"), -1)}&g=day`, t("ov.lastMonth", { month: lmLabel }), tipWrap(big(lm / 100), mixTip(lmMix)), deltaHtml(lm, lmPrev, "ov.vsPrevMonth"))}
+      ${tile(`#sales?from=${lmStart}&to=${addDays(periodStart(periodKey(TODAY, "month"), "month"), -1)}&g=day`, t("ov.lastMonth", { month: lmLabel }), bigAmount(lm / 100, "HUF", mixTip(lmMix)), deltaHtml(lm, lmPrev, "ov.vsPrevMonth"))}
       ${tile("#sales?by=customer", t("ov.active", { p: P.short }), esc(F.num(active.size)), esc(t("ov.activeSub", { n: F.num(activePrev.size) })))}
     </section>
     <section class="card chart">

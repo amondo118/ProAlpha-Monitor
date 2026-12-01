@@ -52,14 +52,13 @@ function renderManagers(main) {
 
   // Summary above the table
   const tile = (label, value, sub, hl = false) => `<div class="kpi${hl ? " hl" : ""}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
-  const big = (v) => { const x = F.compactParts(v, "HUF"); return `${esc(x.num)}<span class="unit">${esc(x.unit)}</span>`; };
   const totalYtd = managers.reduce((s, m) => s + m.hufCur, 0) / 100, totalPrev = managers.reduce((s, m) => s + m.hufPrev, 0) / 100;
   const totalMix = managers.reduce((mix, m) => mixMerge(mix, m.mixCur), new Map());
   // A few summary figures above the table (the table is the main content)
   main.insertAdjacentHTML("afterbegin", `
     <section class="kpis kpis-compact">
       ${tile(t("mgr.kpi.count"), esc(F.num(named.length)), esc(t("mgr.kpi.countSub", { n: F.num(S.customers.length) })))}
-      ${S.hasInvoices ? tile(t("kpi.salesYtd", { p: P.short }), tipWrap(big(totalYtd), mixTip(totalMix)), changeHtml(totalYtd, totalPrev) + " " + esc(t("mgr.kpi.vsPrev")), true) : ""}
+      ${S.hasInvoices ? tile(t("kpi.salesYtd", { p: P.short }), bigAmount(totalYtd, "HUF", mixTip(totalMix)), changeHtml(totalYtd, totalPrev) + " " + esc(t("mgr.kpi.vsPrev")), true) : ""}
       ${S.hasOffers ? tile(t("off.kpi", { p: P.short }), esc(F.num(managers.reduce((s, m) => s + m.offersYtd, 0))), esc(t("off.kpiSub", { n: F.num(managers.reduce((s, m) => s + m.offersPrev, 0)) }))) : ""}
       ${tile(t("kpi.noManager"), esc(F.num(none?.count || 0)), S.hasInvoices && none ? esc(t("mgr.kpi.noneSales", { amount: compactMoney(none.hufCur / 100, "HUF") })) : esc(t("kpi.noManagerSub")))}
     </section>

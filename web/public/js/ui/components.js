@@ -255,6 +255,13 @@ function hbars(items, fmt = (v) => F.num(v)) {
     <span class="val">${esc(fmt(i.value))}</span>`).join("")}</div>`;
 }
 const compactMoney = (v, cur) => { const p = F.compactParts(v, cur); return `${p.num} ${p.unit}`.trim(); };
+/* A big KPI amount, shortened ("21,2 Mrd Ft"). Hover: always the exact amount first,
+   then any extra lines (HUF value of a foreign amount, split by currency). */
+function bigAmount(v, cur, extra = "") {
+  const p = F.compactParts(v, cur);
+  const tip = [F.money(v, cur), extra].filter(Boolean).join("\n");
+  return `<span class="fx" data-tip="${esc(tip)}">${esc(p.num)}<span class="unit">${esc(p.unit)}</span></span>`;
+}
 
 function countBy(rows, keyFn) {
   const m = new Map();
