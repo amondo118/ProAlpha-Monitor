@@ -31,7 +31,8 @@ Az ötletelés eredménye (2026-12-01):
   megnyit egy kész levelet a saját Outlookban (nem kell SMTP).
 - **A link:** egyszer használható, 48 óráig érvényes, egy e-mail-címhez kötött; a
   szerveren csak a hash-e tárolódik. Meghívó nélkül nincs regisztráció.
-- **Regisztráció:** az e-mail-cím ki van töltve, nem módosítható; név és jelszó.
+- **Regisztráció:** az e-mail-cím ki van töltve, nem módosítható; név és jelszó
+  (legalább 8 karakter).
   Authenticator app (2. faktor) egyelőre nem kell.
 - **Belépés:** e-mail és jelszó. Hibás próbálkozások után ideiglenes kitiltás, a
   munkamenet lejár, HttpOnly süti.
@@ -64,9 +65,22 @@ A Kintlévőségek fülről egy kattintással felszólító e-mail egy partnerne
   késés napokban, nyitott összeg pénznemenként), végösszeg.
 - **Sablon:** magyar és angol (devizás / külföldi vevőknek), a szöveg egy
   config fájlban szerkeszthető (megszólítás, aláírás, bankszámlaszám).
+- **Levelező:** felhasználónként a Beállításokban (Outlook asztali `.eml` – alap, Outlook web,
+  Gmail, alapértelmezett `mailto:`).
 - **Mely tételek:** csak a felszólíthatók (FSz), vagy minden lejárt – választható.
 - **Ki küldheti:** vezető és admin (a belépés szerepkörei szerint).
 - **Kérdés:** van-e céges levélsablon / arculat, amit követni kell?
+
+## Sablonok szerkesztése a Beállításokban
+
+A levélsablonok (meghívó, felszólítás magyarul és angolul) szövegét vezető és admin
+szerkesztheti.
+
+- **Presetek:** egy sablon lehet **saját** (csak a létrehozója látja és használja) vagy
+  **közös** (mindenkinek). Közöset vezető és admin hozhat létre és módosíthat.
+- **Küldéskor** választható a sablon; van egy alapértelmezett.
+- **Helyőrzők:** pl. `{vevő}`, `{tételek}`, `{összesen}`, `{ügyintéző}`, `{aláírás}`.
+- A sablonok a szerveren tárolódnak (az auth szolgáltatás adatbázisában), nem a böngészőben.
 
 ## Könyvelési export bevezetése
 
