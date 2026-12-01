@@ -561,6 +561,36 @@ class ReceivablesTest(Base):
         self.assertTrue(any("1 payment terms have no open item" in w for w in warnings))
         self.assertEqual(importer.control_totals(data)["receivables_huf_cents"], 468602473 + 393368421 + 162120000 - 515000)
 
+    def test_an_invoice_and_its_open_credit_are_linked(self):
+        # seen in the real export: NORSI, document 20251231, +536 296 and -536 296, both open
+        c = self.customers([["3000500", "Norsi Kft.", "NORSI", "", "0"]])
+        i, t = self.exports([
+            ["", "20251231", "2025.12.18", "", "536.296,00", "OP1", "536.296,00", "3000500", "0", "", ""],
+            ["", "20251231", "2025.12.18", "", "-536.296,00", "OP2", "-536.296,00", "3000500", "0", "", ""],
+            ["", "777", "2026.10.01", "", "1.000,00", "OP3", "1.000,00", "3000500", "0", "", ""],
+            ["", "777", "2026.10.01", "", "-400,00", "OP4", "-400,00", "3000500", "0", "", ""],
+            ["", "888", "2026.10.01", "", "-50,00", "OP5", "-50,00", "3000500", "0", "", ""],   # a credit on its own
+        ], [
+            ["", "536.296,00", "0", "OP1", "Z1", "536.296,00", "0", "0", "0", "", "", "2026.01.17", "0"],
+            ["", "-536.296,00", "0", "OP2", "Z2", "-536.296,00", "0", "0", "0", "", "", "2026.01.17", "0"],
+            ["", "1.000,00", "0", "OP3", "Z3", "1.000,00", "0", "0", "0", "", "", "2026.10.31", "0"],
+            ["", "-400,00", "0", "OP4", "Z4", "-400,00", "0", "0", "0", "", "", "2026.11.15", "0"],
+            ["", "-50,00", "0", "OP5", "Z5", "-50,00", "0", "0", "0", "", "", "2026.11.15", "0"],
+        ])
+        data, sources, warnings = self.build(c, i, t)
+        rows = data["receivables"]
+        self.assertEqual(len(rows), 5)   # every item stays: the balance doesn't change
+        get = lambda doc, sign: next(r for r in rows if r["id"] == doc and (r["open"] > 0) == (sign > 0))
+        inv, cr = get("20251231", 1), get("20251231", -1)
+        self.assertEqual((inv["pair"], inv["credited"], inv["rest"]), ("3000500:20251231", 536296, 0))
+        self.assertEqual((cr["pair"], cr["credited"], cr["rest"]), ("3000500:20251231", 536296, 0))
+        inv, cr = get("777", 1), get("777", -1)
+        self.assertEqual((inv["credited"], inv["rest"], inv["rest_huf"]), (400, 600, 600))
+        self.assertEqual((cr["credited"], cr["rest"]), (400, 0))
+        self.assertNotIn("pair", get("888", -1))
+        self.assertEqual(sources["receivables"]["linked"], 4)
+        self.assertEqual(sum(r["open"] for r in rows), 550)
+
     def test_one_export_alone_is_reported(self):
         c = self.customers([["3000366", "Alfa GmbH", "ALFA", "", "1"]])
         i, _ = self.exports([["", "234", "2026.03.30", "", "1,00", "OP1", "1,00", "3000366", "1", "", ""]], [])

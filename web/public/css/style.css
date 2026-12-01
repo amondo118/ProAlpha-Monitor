@@ -488,3 +488,9 @@ tr.dim td { color: var(--text-3); }
 .usr-log summary { cursor: pointer; font-weight: 600; }
 #users h3 { margin: 18px 0 6px; font-size: 14px; }
 .set-form select, #users td select { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--surface); }
+
+/* Kintlévőségek: an invoice and its credit (same number), shown together */
+tr.rv-linked > td:first-child { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+tr.rv-linked:not(.rv-linked-credit) > td { border-bottom-color: transparent; }
+tr.rv-linked-credit > td { background: var(--surface-2); }
+.rv-link { white-space: nowrap; }

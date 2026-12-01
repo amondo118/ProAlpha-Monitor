@@ -157,20 +157,31 @@ function index(data) {
   for (const r of recv || []) {
     const c = S.byId.get(r.customer_id);
     if (!c) continue;
-    const late = r.due && r.due < TODAY && r.open > 0 ? daysBetween(r.due, TODAY) : 0;
-    const x = { ...r, c, cur: r.currency || c.currency || "HUF", late, credit: r.open < 0,
+    // rest: what is left after a linked credit with the same number (importer: link_credits)
+    const rest = r.rest ?? r.open, rest_huf = r.rest_huf ?? r.open_huf;
+    const late = r.due && r.due < TODAY && rest > 0 ? daysBetween(r.due, TODAY) : 0;
+    const x = { ...r, c, cur: r.currency || c.currency || "HUF", rest, rest_huf, late, credit: r.open < 0,
       dunnable: late > 0 && !!r.dunning_due && r.dunning_due < TODAY };
     S.receivables.push(x);
     c.recv.push(x);
   }
+  // an invoice and its credit know each other (shown side by side)
+  const pairs = new Map();
+  for (const x of S.receivables) if (x.pair) (pairs.get(x.pair) || pairs.set(x.pair, []).get(x.pair)).push(x);
+  for (const g of pairs.values()) {
+    const late = Math.max(0, ...g.map((x) => x.late));
+    for (const x of g) { x.partners = g.filter((y) => y.credit !== x.credit); x.pairLate = late; }
+  }
 }
+/* sort order of linked items: the invoice first, then its credit(s) */
+const rvPairSort = (a, b) => (a.credit - b.credit) || (a.due || "").localeCompare(b.due || "");
 /* Open items in HUF with the split by currency (cur -> {v: open in its currency, h: HUF}), in cents */
 function recvMix(rows) {
   const mix = new Map();
   for (const r of rows) {
     let x = mix.get(r.cur);
     if (!x) mix.set(r.cur, (x = { v: 0, h: 0 }));
-    x.v += cents(r.open); x.h += cents(r.open_huf);
+    x.v += cents(r.rest); x.h += cents(r.rest_huf);   // after linked credits
   }
   return mix;
 }

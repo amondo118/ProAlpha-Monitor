@@ -188,10 +188,22 @@ are customers in the customer export are shown: suppliers (4000…) and other ac
 and count in a customer's balance, never as overdue. Checked against proALPHA's own
 list for two customers (number of overdue items, amounts, due and dunning dates).
 
+**An invoice and its credit with the same number.** proALPHA can keep both open (e.g.
+NORSI 20251231: +536 296 and −536 296). Open items of the same customer, document number
+and currency with opposite signs are **linked** (`link_credits` in `receivables.py`):
+both rows stay (the balance and the control totals don't change), the credit is applied
+to the invoice(s), oldest due date first, and each row gets the credited part and what
+is **left** (`rest`). Only what is left counts as overdue or dunnable: a fully credited
+invoice is "jóváírva", not late. On the tab and on the customer page the two rows stay
+together (the credit right below its invoice, a coloured bar on the left), with the
+columns **Nyitott · Jóváírva · Maradék**; the "Jóváírva" link (hover: the other item)
+shows the pair alone. A credit with its own number (the usual credit note) can't be tied
+to an invoice from these exports: it stays a credit in the customer's balance.
+
 The tab: overdue / dunnable / not due totals (HUF, split by currency on hover), the
 longest overdue item, age buttons (1–30, 31–60, 61–90, 90+ days, dunnable, not due,
-credits), filters for Ügyintéző and partner, the items table (partner, Ügyintéző,
-invoice no., date, due, days overdue, dunnable, open amount, invoice amount, partly paid,
+credits, linked with a credit), filters for Ügyintéző and partner, the items table (partner, Ügyintéző,
+invoice no., date, due, days overdue, dunnable, open, credited, left, invoice amount, partly paid,
 dunning level, remark) or one row per partner (overdue, dunnable, not due, credits,
 balance), CSV export. A customer's page lists its open items; an Ügyintéző's page
 shows the overdue total of their customers. The tab only appears when both exports are

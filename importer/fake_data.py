@@ -277,16 +277,17 @@ def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, 
     items, terms, number = [], [], 11500000
     d = lambda x: x.strftime("%Y.%m.%d") if x else ""
 
-    def add(account, cur, doc_date, amount, days, paid_share, settled=None, credit=False):
+    def add(account, cur, doc_date, amount, days, paid_share, settled=None, credit=False, same_number=False):
         nonlocal number
-        number += r.randint(1, 4)
+        if not same_number:
+            number += r.randint(1, 4)
         op, zz = f"PA1266:z:{r.getrandbits(128):032x}", f"PA1277:z:{r.getrandbits(128):032x}"
         rate = 1 if cur == "HUF" else RATE[cur] * r.uniform(0.95, 1.03)
         amount = -amount if credit else amount
         huf = round(amount * rate, 0 if cur == "HUF" else 2)
         due = doc_date + timedelta(days=days)
         paid = round(amount * paid_share, 2)
-        values_i = {"op_id": op, "account": account, "id": str(number if not credit else number + 900000), "date": d(doc_date),
+        values_i = {"op_id": op, "account": account, "id": str(number if not credit or same_number else number + 900000), "date": d(doc_date),
                     "amount": hu_amount(amount), "amount_huf": hu_amount(huf), "currency": iso_to_pn[cur],
                     "settled": d(settled), "remark": ""}
         values_t = {"op_id": op, "term_id": zz, "due": d(due), "dunning_due": d(due + timedelta(days=10)),
@@ -316,6 +317,9 @@ def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, 
                 add(cid, cur, doc, amount, days, r.uniform(0.2, 0.8))
             elif kind < 0.45:    # small credit note
                 add(cid, cur, doc, round(amount * 0.05, 2), days, 0, credit=True)
+            elif kind < 0.47:    # invoice and its credit with the same number, both still open (fully or partly credited)
+                add(cid, cur, doc, amount, days, 0)
+                add(cid, cur, doc, amount if r.random() < 0.6 else round(amount * 0.3, 2), days, 0, credit=True, same_number=True)
             else:
                 add(cid, cur, doc, amount, days, 0)
     for _ in range(5):           # a supplier and a currency clearing account: must be left out

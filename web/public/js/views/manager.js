@@ -54,7 +54,7 @@ function renderManager(main) {
           ${chip(t("col.foreign"), F.num(m.foreign), `#customers?pm=${encodeURIComponent(key)}&sort=country`)}
           ${S.hasReceivables ? (() => {
             const late = S.receivables.filter((r) => r.late > 0 && pmKey(r.c) === key);
-            return late.length ? chip(t("rv.chip"), compactMoney(late.reduce((s, r) => s + cents(r.open_huf), 0) / 100, "HUF"),
+            return late.length ? chip(t("rv.chip"), compactMoney(late.reduce((s, r) => s + cents(r.rest_huf), 0) / 100, "HUF"),
               `#receivables?pm=${encodeURIComponent(key)}&age=late`) : "";
           })() : ""}
         </div>

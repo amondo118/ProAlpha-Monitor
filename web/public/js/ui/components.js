@@ -102,6 +102,16 @@ function drawTable(host, opts) {
     const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), F.loc, { numeric: true });
     return desc ? -c : c;
   });
+  if (opts.group) {   // linked rows (e.g. an invoice and its credit) stay together, where the first of them sorts
+    const groups = new Map(), out = [];
+    for (const r of sorted) {
+      const k = opts.group(r);
+      if (!k) { out.push([r]); continue; }
+      if (!groups.has(k)) { groups.set(k, [r]); out.push(groups.get(k)); } else groups.get(k).push(r);
+    }
+    if (opts.groupSort) for (const g of groups.values()) g.sort(opts.groupSort);
+    sorted.splice(0, sorted.length, ...out.flat());
+  }
   const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const page = Math.min(tablePage[id] || 0, pages - 1);
   const slice = sorted.slice(page * pageSize, (page + 1) * pageSize);
@@ -115,7 +125,7 @@ function drawTable(host, opts) {
       ${fixed ? `<colgroup>${columns.map((c) => `<col data-key="${c.key}" style="width:${widthOf(c)}px">`).join("")}</colgroup>` : ""}
       <thead><tr>${columns.map((c) => `<th class="sortable${c.num ? " num" : ""}" data-key="${c.key}" draggable="true" title="${esc(t("t.colHint"))}"
         aria-sort="${c === col ? (desc ? "descending" : "ascending") : "none"}">${esc(c.label)}<span class="col-resize" data-key="${c.key}" aria-hidden="true"></span></th>`).join("")}</tr></thead>
-      <tbody>${slice.length ? slice.map((r) => `<tr>${columns.map((c) =>
+      <tbody>${slice.length ? slice.map((r) => `<tr${opts.rowClass?.(r) ? ` class="${opts.rowClass(r)}"` : ""}>${columns.map((c) =>
         `<td class="${c.num ? "num" : ""}${c.wrap ? " wrap" : ""}">${c.html ? c.html(r) : esc(c.value(r))}</td>`).join("")}</tr>`).join("")
         : `<tr class="empty-row"><td colspan="${columns.length}">${esc(t("t.empty"))}</td></tr>`}</tbody>
     </table></div>

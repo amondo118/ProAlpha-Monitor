@@ -71,34 +71,15 @@ kapcsoló, ellenőrzések a ⚠ fülön).
 - **Összekötés:** a meglévő adatokkal bizonylatszám, vevőszám és főkönyvi szám szerint.
 - **Megjelenés:** külön fül vagy az Áttekintés / Értékesítés kiegészítése, a céltól függően.
 
-## Összeg és jóváírás egymás mellett a táblákban
+## Jóváírások: ami még hátravan
 
-A táblákban látszódjon, ha egy számlát (részben vagy egészben) jóváírtak: az eredeti
-összeg és a jóváírt összeg egymás mellett, hogy ránézésre kiderüljön.
+A Kintlévőségekben az azonos számú, egyszerre nyitott számla és jóváírás össze van
+kapcsolva (v4.1, README: „An invoice and its credit with the same number”). Később:
 
-- **Hol:** Kintlévőségek tételei, a vevő nyitott számlái, Értékesítés számlalistája.
-- **Hogyan, ötletek:**
-  - külön „Jóváírva” oszlop az összeg mellett (és mellette a maradék / nettó);
-  - vagy az összeg áthúzva, alatta a jóváírt rész és a maradék;
-  - vagy egy „jóváírva” / „részben jóváírva” címke, hoverre a jóváíró bizonylat
-    száma és összege.
-- **Összekapcsolás (kötelező):** a jóváírás és a számla legyen összekötve: a számla
-  sorában látszódjon a hozzá tartozó jóváírás (bizonylatszám, összeg), a jóváírás
-  sorában pedig, hogy melyik számlát írja jóvá; egymásra kattintva át lehessen menni.
-  Egy számlához több jóváírás is tartozhat (részleges jóváírások összeadva).
-- **Mi alapján:** azonos bizonylatszám (mint a NORSI 20251231 esetben), vagy ha az
-  exportban van hivatkozás az eredeti számlára, az alapján. Ezt mintán kell megnézni;
-  ha nincs ilyen mező, ki kell deríteni, melyik export hozza.
-- Párosítatlan jóváírás (nem található a számlája) figyelmeztetésként jelenjen meg a ⚠ oldalon.
-- Összefügg a következő ponttal (ellentételezés a lejártakban).
-
-## Kintlévőségek: azonos számú számla és jóváírás
-
-Ha ugyanannál a vevőnél ugyanaz a bizonylatszám egyszer pozitív, egyszer negatív
-összeggel nyitott (pl. NORSI, 20251231, +536 296 / −536 296 Ft), a kettő ellentételezze
-egymást. Ha nettó 0, mindkettő maradjon ki a lejártakból (tájékoztatás a ⚠ fülön); ha
-különbözet marad, egy tétel maradjon a nettó összeggel. Egyelőre nem kell
-(2026-12-01); a kész változat egyszer már elkészült és ki volt próbálva.
+- Saját számú jóváírás (a szokásos 12… jóváíró számla) összekötése a számlájával, ha
+  kiderül, melyik export / mező hivatkozik az eredeti számlára (a számlaexportban
+  esélyes: `Helyesb. infó`, `HelysbSzla`, `StoSzámla`, `Forr RefSz`).
+- Ugyanez az Értékesítés számlalistájában.
 
 ## Nyitott kérdések
 

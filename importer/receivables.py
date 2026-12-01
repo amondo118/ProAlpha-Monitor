@@ -9,6 +9,11 @@ One output row per payment term that is still open:
 Only the accounts that are customers in the customer export are kept: suppliers
 (4000…) and other accounts (e.g. a currency clearing account) are left out.
 Credit items (negative open amount) stay in, marked, so a customer's balance is right.
+
+An invoice and its credit note can both stay open in proALPHA with the same document
+number (e.g. +536 296 and −536 296). Such items are linked (link_credits): every row
+stays, the invoice shows what was credited and what is left ("rest"), and only the
+rest counts as overdue.
 """
 
 from datetime import date, timedelta
@@ -72,6 +77,11 @@ def build_receivables(items_path, terms_path, cfg, by_id):
         if not due:
             mismatched.append({**ref, "note": "no due date"})
 
+    linked, unlinked = link_credits(out)
+    # not a warning: the page shows the linked items side by side (count in the source info)
+    # credits with their own document number (the usual credit note) can't be tied to an
+    # invoice from these exports: they stay credits and reduce the customer's balance
+    source_unlinked = len(unlinked)
     if orphans:
         warnings.append(datasets.Warn(f"{terms_path.name}: {orphans} payment terms have no open item in {items_path.name} (FO_OP_Obj), skipped"))
     if closed_with_rest:
@@ -81,8 +91,48 @@ def build_receivables(items_path, terms_path, cfg, by_id):
         warnings.append(datasets.Warn(f"{len(mismatched)} open items have no due date (FizHatIdő): "
                                       f"{datasets.id_list(x['id'] for x in mismatched)}", mismatched))
     source = {"file": f"{items_path.name} + {terms_path.name}", "rows": len(out), "items": len(items), "terms": len(terms),
-              "other_accounts": len(other_accounts), "other_account_terms": sum(other_accounts.values()), "grace_days": grace}
+              "other_accounts": len(other_accounts), "other_account_terms": sum(other_accounts.values()), "grace_days": grace,
+              "linked": len(linked), "credits_unlinked": source_unlinked}
     return {"receivables": out}, source, warnings
+
+
+def link_credits(rows):
+    """Link open invoices and open credits of the same customer, document number and
+    currency. The credits are applied to the invoices (oldest due date first); each
+    linked row gets:
+        pair      the link key (customer:document number), the same on both sides
+        credited  invoice: the part credited (positive, item currency); credit: the part used
+        rest      what is left: invoice >= 0, credit <= 0 (rest_huf: the same in HUF)
+    Rows keep their own open amounts, so the balance and the control totals don't change.
+    -> (refs of the linked rows, refs of credits left without an invoice)"""
+    from collections import defaultdict
+    D = lambda v: Decimal(str(v or 0))
+    num = lambda d: int(d) if d == d.to_integral_value() else float(d)
+    groups = defaultdict(list)
+    for r in rows:
+        groups[(r["customer_id"], r["id"], r["currency"])].append(r)
+    ref = lambda r: {"t": "inv", "id": r["id"], "c": r["customer_id"], "d": r["date"], "cur": r["currency"],
+                     "note": f"open {r['open']} {r['currency'] or ''}".strip()}
+    linked, unlinked = [], []
+    for (cust, doc, _), g in groups.items():
+        pos = sorted((r for r in g if D(r["open"]) > 0), key=lambda r: (r["due"] or "", r["date"] or ""))
+        neg = sorted((r for r in g if D(r["open"]) < 0), key=lambda r: (r["due"] or "", r["date"] or ""))
+        if not neg:
+            continue
+        if not pos:
+            unlinked += [ref(r) for r in neg]
+            continue
+        for side, other in ((pos, sum(-D(r["open"]) for r in neg)), (neg, sum(D(r["open"]) for r in pos))):
+            left = other   # what the other side can absorb
+            for r in side:
+                o = D(r["open"])
+                used = min(abs(o), left)
+                left -= used
+                rest = o - used if o > 0 else o + used
+                rest_huf = (D(r["open_huf"]) * rest / o).quantize(Decimal("0.01")) if o else Decimal(0)
+                r.update({"pair": f"{cust}:{doc}", "credited": num(used), "rest": num(rest), "rest_huf": num(rest_huf)})
+                linked.append(ref(r))
+    return linked, unlinked
 
 
 def control_totals(rows):
