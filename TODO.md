@@ -21,17 +21,36 @@ A felső keresőmező és a listák keresője legyen elnézőbb az írásmódra.
 - Az ügyintéző-, partner- és számlaszám-keresésre is ugyanez vonatkozzon (Értékesítés,
   Kintlévőségek, Ügyintézők).
 
-## Belépés: egyelőre basic auth
+## Belépés: meghívásos regisztráció, szerepkörökkel
 
-Egyszerű jelszavas védelem az oldal elé (HTTP basic auth az nginx-ben), amíg nincs
-rendes bejelentkezés.
+Belépés nélkül semmi ne legyen elérhető: se az oldal, se a `/data/` alatti adatok.
+Az ötletelés eredménye (2026-12-01):
 
-- **Felhasználók:** felhasználónév és jelszó a szerveren, egy `htpasswd` fájlban; a
-  repóba nem kerül, a `.env` / DEPLOY.md írja le, hogyan kell létrehozni.
-- **Kapcsolható:** fejlesztésben alapból kikapcsolva, élesben bekapcsolva.
-- **Adatok:** a `/data/` (számlák, vevők) is legyen mögötte, ne csak az oldal.
-- **HTTPS:** a basic auth titkosítás nélkül átküldi a jelszót. Belső hálózaton
-  elfogadható, de érdemes mellé HTTPS-t tenni.
+- **Meghívás:** admin vagy vezető a „Felhasználók” oldalon megadja az e-mail-címet és a
+  szerepkört. A rendszer nem küld levelet: elkészíti a linket, a „Küldés Outlookból” gomb
+  megnyit egy kész levelet a saját Outlookban (nem kell SMTP).
+- **A link:** egyszer használható, 48 óráig érvényes, egy e-mail-címhez kötött; a
+  szerveren csak a hash-e tárolódik. Meghívó nélkül nincs regisztráció.
+- **Regisztráció:** az e-mail-cím ki van töltve, nem módosítható; név és jelszó.
+  Authenticator app (2. faktor) egyelőre nem kell.
+- **Belépés:** e-mail és jelszó. Hibás próbálkozások után ideiglenes kitiltás, a
+  munkamenet lejár, HttpOnly süti.
+- **Szerepkörök:** mindenki minden adatot lát.
+
+  | | Admin | Vezető | Ügyintéző |
+  |---|---|---|---|
+  | Adatok megtekintése | ✅ | ✅ | ✅ |
+  | Meghívó küldése | ✅ | ✅ | – |
+  | Felszólítás sablonnal | ✅ | ✅ | – |
+  | Minden más (felhasználók letiltása, beállítások, ⚠ állapot) | ✅ | – | – |
+
+- **Első admin:** a szerveren futtatott paranccsal jön létre.
+- **Napló:** ki mikor lépett be, ki kit hívott meg.
+- **Technika:** új `auth` konténer (Python, SQLite, argon2 jelszó-hash), az nginx
+  `auth_request`-tel minden kérésnél megkérdezi. A webes port csak `127.0.0.1:100`-on
+  figyeljen, hogy az Apache-ot ne lehessen megkerülni.
+- **HTTPS:** egyelőre nincs (a SAP-nál sincs). Ha később lesz belső tanúsítvány, az
+  Apache-ba tesszük; a süti akkor kapja meg a `Secure` jelzőt.
 
 ## Kintlévőségek: Outlook felszólítás sablon
 
@@ -46,6 +65,7 @@ A Kintlévőségek fülről egy kattintással felszólító e-mail egy partnerne
 - **Sablon:** magyar és angol (devizás / külföldi vevőknek), a szöveg egy
   config fájlban szerkeszthető (megszólítás, aláírás, bankszámlaszám).
 - **Mely tételek:** csak a felszólíthatók (FSz), vagy minden lejárt – választható.
+- **Ki küldheti:** vezető és admin (a belépés szerepkörei szerint).
 - **Kérdés:** van-e céges levélsablon / arculat, amit követni kell?
 
 ## Könyvelési export bevezetése
