@@ -20,17 +20,23 @@ function buildFormatters() {
   F = {
     loc,
     money: (v, cur) => (v == null ? "" : curFmt(cur)?.format(v) ?? `${nf({ maximumFractionDigits: 2 }).format(v)} ${cur || ""}`.trim()),
-    /* "41,32 M Ft" split into number and unit, for the big KPI style. Two decimals, so a
-       shortened amount stays close to the exact one (2,96 Mrd, not 3 Mrd); chart axes keep one. */
+    /* "41,3 M Ft" split into number and unit, for the big KPI style. One decimal, but
+       never rounded to a whole number: 2,96 Mrd stays 2,96 (not 3); 22,09 Mrd is 22,1. */
     compactParts: (v, cur) => {
-      const f = curFmt(cur, { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 2 });
-      if (!f) return { num: nf({ notation: "compact", maximumFractionDigits: 2 }).format(v), unit: cur || "" };
-      let num = "", unit = [];
-      for (const p of f.formatToParts(v)) {
-        if (["integer", "group", "decimal", "fraction", "minusSign", "plusSign"].includes(p.type)) num += p.value;
-        else if (p.type === "compact" || p.type === "currency") unit.push(p.value);
-      }
-      return { num, unit: unit.join(" ") };
+      const parts = (digits) => {
+        const f = curFmt(cur, { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: digits });
+        if (!f) return { num: nf({ notation: "compact", maximumFractionDigits: digits }).format(v), unit: cur || "", whole: false };
+        let num = "", unit = [], whole = true;
+        for (const p of f.formatToParts(v)) {
+          if (p.type === "fraction") whole = false;
+          if (["integer", "group", "decimal", "fraction", "minusSign", "plusSign"].includes(p.type)) num += p.value;
+          else if (p.type === "compact" || p.type === "currency") unit.push(p.value);
+        }
+        return { num, unit: unit.join(" "), whole };
+      };
+      let r = parts(1);
+      if (r.whole) r = parts(2);   // one decimal would round to a whole number: keep two
+      return { num: r.num, unit: r.unit };
     },
     axis: (v) => nf({ notation: "compact", maximumFractionDigits: 1 }).format(v),
     num: (v) => (v == null ? "" : nf({ maximumFractionDigits: 2 }).format(v)),
