@@ -71,6 +71,22 @@ kapcsoló, ellenőrzések a ⚠ fülön).
 - **Összekötés:** a meglévő adatokkal bizonylatszám, vevőszám és főkönyvi szám szerint.
 - **Megjelenés:** külön fül vagy az Áttekintés / Értékesítés kiegészítése, a céltól függően.
 
+## Összeg és jóváírás egymás mellett a táblákban
+
+A táblákban látszódjon, ha egy számlát (részben vagy egészben) jóváírtak: az eredeti
+összeg és a jóváírt összeg egymás mellett, hogy ránézésre kiderüljön.
+
+- **Hol:** Kintlévőségek tételei, a vevő nyitott számlái, Értékesítés számlalistája.
+- **Hogyan, ötletek:**
+  - külön „Jóváírva” oszlop az összeg mellett (és mellette a maradék / nettó);
+  - vagy az összeg áthúzva, alatta a jóváírt rész és a maradék;
+  - vagy egy „jóváírva” / „részben jóváírva” címke, hoverre a jóváíró bizonylat
+    száma és összege.
+- **Párosítás:** a jóváírás melyik számlához tartozik – azonos bizonylatszám (mint a
+  NORSI 20251231 esetben), vagy ha az exportban van hivatkozás az eredeti számlára,
+  az alapján. Ezt mintán kell megnézni.
+- Összefügg a következő ponttal (ellentételezés a lejártakban).
+
 ## Kintlévőségek: azonos számú számla és jóváírás
 
 Ha ugyanannál a vevőnél ugyanaz a bizonylatszám egyszer pozitív, egyszer negatív
