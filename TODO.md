@@ -48,6 +48,20 @@ A Kintlévőségek fülről egy kattintással felszólító e-mail egy partnerne
 - **Mely tételek:** csak a felszólíthatók (FSz), vagy minden lejárt – választható.
 - **Kérdés:** van-e céges levélsablon / arculat, amit követni kell?
 
+## Könyvelési export bevezetése
+
+Új proALPHA export a könyvelésből (főkönyvi tételek), új adatforrásként, a többihez
+hasonlóan elszigetelve (saját importer-modul, `oszlopok.toml` szakasz, `funkciok.toml`
+kapcsoló, ellenőrzések a ⚠ fülön).
+
+- **Először tisztázni:** mi a cél vele? Például árbevétel a könyvelés szerint (és
+  egyeztetés a számlákkal), költségek, fedezet / eredmény, ÁFA, vevő- és
+  szállítóegyenlegek.
+- **Minta kell:** egy kis, egymásra hivatkozó export a valódi oszlopokkal (mint a
+  nyitott tételeknél), és a proALPHA-ban egy összeg, amivel ellenőrizni lehet.
+- **Összekötés:** a meglévő adatokkal bizonylatszám, vevőszám és főkönyvi szám szerint.
+- **Megjelenés:** külön fül vagy az Áttekintés / Értékesítés kiegészítése, a céltól függően.
+
 ## Kintlévőségek: azonos számú számla és jóváírás
 
 Ha ugyanannál a vevőnél ugyanaz a bizonylatszám egyszer pozitív, egyszer negatív
