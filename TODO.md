@@ -82,9 +82,14 @@ A táblákban látszódjon, ha egy számlát (részben vagy egészben) jóváír
   - vagy az összeg áthúzva, alatta a jóváírt rész és a maradék;
   - vagy egy „jóváírva” / „részben jóváírva” címke, hoverre a jóváíró bizonylat
     száma és összege.
-- **Párosítás:** a jóváírás melyik számlához tartozik – azonos bizonylatszám (mint a
-  NORSI 20251231 esetben), vagy ha az exportban van hivatkozás az eredeti számlára,
-  az alapján. Ezt mintán kell megnézni.
+- **Összekapcsolás (kötelező):** a jóváírás és a számla legyen összekötve: a számla
+  sorában látszódjon a hozzá tartozó jóváírás (bizonylatszám, összeg), a jóváírás
+  sorában pedig, hogy melyik számlát írja jóvá; egymásra kattintva át lehessen menni.
+  Egy számlához több jóváírás is tartozhat (részleges jóváírások összeadva).
+- **Mi alapján:** azonos bizonylatszám (mint a NORSI 20251231 esetben), vagy ha az
+  exportban van hivatkozás az eredeti számlára, az alapján. Ezt mintán kell megnézni;
+  ha nincs ilyen mező, ki kell deríteni, melyik export hozza.
+- Párosítatlan jóváírás (nem található a számlája) figyelmeztetésként jelenjen meg a ⚠ oldalon.
 - Összefügg a következő ponttal (ellentételezés a lejártakban).
 
 ## Kintlévőségek: azonos számú számla és jóváírás
