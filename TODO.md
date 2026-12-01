@@ -71,14 +71,33 @@ kapcsoló, ellenőrzések a ⚠ fülön).
 - **Összekötés:** a meglévő adatokkal bizonylatszám, vevőszám és főkönyvi szám szerint.
 - **Megjelenés:** külön fül vagy az Áttekintés / Értékesítés kiegészítése, a céltól függően.
 
+## Kintlévőségek: negatív tételek kihagyása
+
+A negatív nyitott tételek (eddig „jóváírás”-ként mutatva: 12… jóváírók, régi rendszerből
+átvett `MOD-…` módosítók a 20251231 gyűjtőszámon, 11… negatívok, befizetések, kézi
+könyvelések) **teljesen maradjanak ki** a Kintlévőségekből: se a táblában, se az
+összegekben, se a vevő egyenlegében.
+
+- **Kivétel:** ha a negatív tétel biztosan hozzá van kötve egy számlához (a számlaexport
+  hivatkozása alapján, lásd lent), akkor a számla mellett jelenjen meg, és csökkentse azt.
+- A kihagyott tételek száma és összege a ⚠ oldalon a forrásnál látszódjon (nem
+  figyelmeztetésként).
+- Ezzel együtt a v4.1-es azonos számú párosítás kikapcsolandó: a 20251231 nem egyedi szám
+  (210 tételnél szerepel), így egy vevőn belül nem összetartozó tételeket is összevonhat.
+- A gyűjtőszámú (20251231) tételeknél a `Külső bizonylat` (a régi számlaszám) legyen a
+  megjelenített szám.
+
 ## Jóváírások: ami még hátravan
 
 A Kintlévőségekben az azonos számú, egyszerre nyitott számla és jóváírás össze van
 kapcsolva (v4.1, README: „An invoice and its credit with the same number”). Később:
 
-- Saját számú jóváírás (a szokásos 12… jóváíró számla) összekötése a számlájával, ha
-  kiderül, melyik export / mező hivatkozik az eredeti számlára (a számlaexportban
-  esélyes: `Helyesb. infó`, `HelysbSzla`, `StoSzámla`, `Forr RefSz`).
+- Saját számú jóváírás (a szokásos 12… jóváíró számla) összekötése a számlájával a
+  számlaexport hivatkozása alapján: a 11001096-os számlánál a `Helyesb. infó` ezt írja:
+  „Helyesbítette: … bizonylatszám: 12000066”; esélyes még a `HelysbSzla` és a `StoSzámla`.
+  Mintakészítő: `tools/jovairas_minta.py` (a kimenetét kell megnézni).
+- A régi rendszerből átvett `MOD-…` módosítók összekötése a `V-…` számlákkal, ha a régi
+  hivatkozás valahol megvan.
 - Ugyanez az Értékesítés számlalistájában.
 
 ## Nyitott kérdések
