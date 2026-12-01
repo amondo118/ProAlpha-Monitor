@@ -105,3 +105,47 @@ rate            = "Valutaárf."         # árfolyam: 1 deviza hány forint (HUF 
 # Fizetési adat (kiegyenlítés dátuma) nincs a számlafej-exportban, ezért a
 # nyitott számlák nézet ki van kapcsolva. Ha lesz ilyen oszlop:
 # cleared       = "…"
+
+
+# -----------------------------------------------------------------------------
+#  Kintlévőségek: nyitott tételek + fizetési határidők (két külön export)
+# -----------------------------------------------------------------------------
+#  A két export a FO_OP_Obj azonosítón keresztül kapcsolódik: egy nyitott
+#  tételhez egy vagy több fizetési határidő (részlet) tartozik. Csak a
+#  vevőexportban szereplő számlák (vevők) tételei jelennek meg; a szállítók
+#  (4000…) és az egyéb számlák (pl. 389999) kimaradnak.
+#  Lejárt: az esedékesség (FizHatIdő) elmúlt, és van ki nem fizetett összeg
+#  (Részösszeg − Fizetett − Fizetett skontó). Pillanatkép: csak a mai állapot.
+[nyitott_tetelek]
+felismeres = ["op_id", "account", "id", "amount"]
+
+[nyitott_tetelek.oszlopok]
+op_id      = "FO_OP_Obj"
+account    = "FkviSzla"             # vevőszám (szállítónál szállítószám)
+id         = "BizSz"                # bizonylat- / számlaszám
+date       = "Bizonylatdátum"
+amount     = "NyT-összeg"           # a tétel összege a saját pénznemében
+amount_huf = "NyT-össz SP"          # ugyanez forintban
+currency   = "Pn"
+settled    = "Kiegyenl."            # teljes kiegyenlítés dátuma
+remark     = "Észrevétel1"
+
+[fizetesi_hataridok]
+felismeres = ["op_id", "term_id", "due", "amount"]
+# Ha a felszólítás esedékessége üres, ennyi nappal az esedékesség után számít felszólíthatónak
+felszolitas_napok = 10
+
+[fizetesi_hataridok.oszlopok]
+op_id         = "FO_OP_Obj"
+term_id       = "FO_ZahlZiel_Obj"
+due           = "FizHatIdő"         # esedékesség
+dunning_due   = "Felszólítás-esed." # felszólítható ettől a naptól
+amount        = "Részösszeg"
+paid          = "Fizetett"
+discount      = "Fizetett skontó"
+amount_huf    = "Részösszeg SP"
+paid_huf      = "Fizetett SP"
+discount_huf  = "Fiz. skontó SP"
+settled       = "Kiegyenl."
+dunning_level = "FsSz"              # felszólítási szint
+blocked       = "Zárolt összeg"

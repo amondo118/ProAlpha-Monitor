@@ -24,6 +24,7 @@ import customers
 import datasets
 import fake_data
 import invoices
+import receivables
 from customers import id_key, name_key  # noqa: F401  (used by tests)
 from invoices import to_huf  # noqa: F401  (used by tests)
 from sap_parse import read_table
@@ -37,7 +38,7 @@ INTERVAL = int(os.environ.get("IMPORT_INTERVAL", "60"))
 STABLE_SECONDS = int(os.environ.get("STABLE_SECONDS", "60"))
 FAKE = os.environ.get("FAKE_DATA", "0") == "1"
 SCHEMA_VERSION = 5
-VERSION = "3.0.2"  # keep equal to the VERSION file
+VERSION = "3.1"  # keep equal to the VERSION file
 
 
 def log(msg):
@@ -110,6 +111,20 @@ def build(files, cfg):
         except Exception as e:  # the customer data still updates
             warnings.insert(0, f"{found['szamlak'].name}: INVOICE EXPORT FAILED, previous invoice data kept: {e}")
             failed.append("invoices")
+    # open items: two exports that only make sense together
+    pair = [k for k in ("nyitott_tetelek", "fizetesi_hataridok") if k in found]
+    if len(pair) == 1:
+        missing = "fizetesi_hataridok" if pair[0] == "nyitott_tetelek" else "nyitott_tetelek"
+        warnings.append(f"{found[pair[0]].name}: the open items need both exports; {missing} was not found, so open items are not shown")
+    elif pair:
+        try:
+            part, source, w = receivables.build_receivables(found["nyitott_tetelek"], found["fizetesi_hataridok"], cfg, by_id)
+            warnings += w
+            data.update(part)
+            sources["receivables"] = {**source, "exported_at": stamp(found["nyitott_tetelek"])}
+        except Exception as e:  # everything else still updates
+            warnings.insert(0, f"OPEN ITEMS EXPORT FAILED, previous open items kept: {e}")
+            failed.append("receivables")
     if failed:
         sources["failed"] = failed
     return data, sources, warnings
@@ -137,6 +152,8 @@ def control_totals(data):
         out["net_huf_cents"] = huf
     if "offers" in data:
         out["offers"] = sum(1 for o in data["offers"] if o["customer_id"] in ids and o.get("date"))
+    if "receivables" in data:
+        out.update(receivables.control_totals([r for r in data["receivables"] if r["customer_id"] in ids]))
     return out
 
 
@@ -195,8 +212,12 @@ def run_import(files):
     write_atomic(OUT / "meta.json", meta)  # written last: its timestamp signals "new data ready"
     def describe(kind, v):
         offers = f" + {v['offers']} offers" if "offers" in v else ""
-        return f"{kind}: {v['rows']}{offers} ({v['skipped_blocked']} blocked skipped) from {v['file']}"
-    summary = ", ".join(describe(k, v) for k, v in sources.items())
+        blocked = f" ({v['skipped_blocked']} blocked skipped)" if "skipped_blocked" in v else ""
+        return f"{kind}: {v.get('rows', '?')}{offers}{blocked} from {v.get('file', '?')}"
+    # "failed" is a list of export names, not an export
+    summary = ", ".join(describe(k, v) for k, v in sources.items() if isinstance(v, dict))
+    if sources.get("failed"):
+        summary += f"; FAILED: {', '.join(sources['failed'])}"
     log(f"Imported {summary}; {len(warnings)} warnings")
     for w in warnings[:10]:
         log(f"  warning: {w}")
@@ -205,7 +226,7 @@ def run_import(files):
 def keep_previous(data, sources):
     """An export that failed this time keeps its last good data (from the previous
     data.json), marked as such in meta, instead of disappearing from the page."""
-    parts = {"invoices": ("invoices", "offers")}
+    parts = {"invoices": ("invoices", "offers"), "receivables": ("receivables",)}
     failed = [f for f in sources.get("failed", []) if f in parts]
     if not failed:
         return

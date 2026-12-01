@@ -255,6 +255,79 @@ def write_invoices(path, customers, columns, seed=12):
         w.writerows(rows)
 
 
+def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, seed=13):
+    """Fake open-items and payment-terms exports (;-separated, as the real ones),
+    joined by FO_OP_Obj like proALPHA: open, overdue, partly paid and fully paid
+    invoices, small credit notes, plus rows of a supplier and a clearing account
+    that the importer must leave out."""
+    import csv
+    r = random.Random(seed)
+    today = date.today()
+    iso_to_pn = {"HUF": "0", "EUR": "1", "RON": "5", "CZK": "7", "SEK": "13"}
+    def header(columns):
+        head, slot = [], {}
+        for field, spec in columns.items():
+            name, _, n = spec.partition("#")
+            for _ in range(int(n) if n.isdigit() else 1):
+                head.append(name)
+            slot[field] = len(head) - 1
+        return head, slot
+    ih, islot = header(items_cols)
+    th, tslot = header(terms_cols)
+    items, terms, number = [], [], 11500000
+    d = lambda x: x.strftime("%Y.%m.%d") if x else ""
+
+    def add(account, cur, doc_date, amount, days, paid_share, settled=None, credit=False):
+        nonlocal number
+        number += r.randint(1, 4)
+        op, zz = f"PA1266:z:{r.getrandbits(128):032x}", f"PA1277:z:{r.getrandbits(128):032x}"
+        rate = 1 if cur == "HUF" else RATE[cur] * r.uniform(0.95, 1.03)
+        amount = -amount if credit else amount
+        huf = round(amount * rate, 0 if cur == "HUF" else 2)
+        due = doc_date + timedelta(days=days)
+        paid = round(amount * paid_share, 2)
+        values_i = {"op_id": op, "account": account, "id": str(number if not credit else number + 900000), "date": d(doc_date),
+                    "amount": hu_amount(amount), "amount_huf": hu_amount(huf), "currency": iso_to_pn[cur],
+                    "settled": d(settled), "remark": ""}
+        values_t = {"op_id": op, "term_id": zz, "due": d(due), "dunning_due": d(due + timedelta(days=10)),
+                    "amount": hu_amount(amount), "paid": hu_amount(paid), "discount": "0",
+                    "amount_huf": hu_amount(huf), "paid_huf": hu_amount(round(huf * paid_share, 2)), "discount_huf": "0",
+                    "settled": d(settled), "dunning_level": "", "blocked": "0"}
+        row = [""] * len(ih)
+        for f, i in islot.items():
+            row[i] = values_i.get(f, "")
+        items.append(row)
+        row = [""] * len(th)
+        for f, i in tslot.items():
+            row[i] = values_t.get(f, "")
+        terms.append(row)
+
+    for cid, created, cur, terms_days, manager in customers:
+        if r.random() > 0.35:
+            continue
+        days = terms_days if terms_days else r.choice([8, 15, 30, 60, 75])
+        for _ in range(r.randint(1, 7)):
+            doc = today - timedelta(days=r.randint(5, 170))
+            amount = round(r.lognormvariate(13.6, 0.9) / RATE[cur], 0 if cur == "HUF" else 2)
+            kind = r.random()
+            if kind < 0.25:      # already paid: in the export, but closed
+                add(cid, cur, doc, amount, days, 1, settled=doc + timedelta(days=days + r.randint(-5, 20)))
+            elif kind < 0.40:    # partly paid
+                add(cid, cur, doc, amount, days, r.uniform(0.2, 0.8))
+            elif kind < 0.45:    # small credit note
+                add(cid, cur, doc, round(amount * 0.05, 2), days, 0, credit=True)
+            else:
+                add(cid, cur, doc, amount, days, 0)
+    for _ in range(5):           # a supplier and a currency clearing account: must be left out
+        add("4001327", "EUR", today - timedelta(days=40), 1500, 30, 0)
+        add("389999", "EUR", today - timedelta(days=200), 5000, 0, 0)
+    for path, head, rows in ((items_path, ih, items), (terms_path, th, terms)):
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            w = csv.writer(f, delimiter=";")
+            w.writerow(head)
+            w.writerows(rows)
+
+
 def write_all(folder, cfg):
     folder = Path(folder)
     customers = write_customers(folder / "vevok_minta.csv")
@@ -263,6 +336,11 @@ def write_all(folder, cfg):
     if inv:
         write_invoices(folder / "szamlak_minta.csv", customers, inv)
         files.append(folder / "szamlak_minta.csv")
+    items = cfg["columns"].get("nyitott_tetelek", {}).get("oszlopok")
+    terms = cfg["columns"].get("fizetesi_hataridok", {}).get("oszlopok")
+    if items and terms:
+        write_open_items(folder / "nyitott_minta.csv", folder / "fizhat_minta.csv", customers, items, terms)
+        files += [folder / "nyitott_minta.csv", folder / "fizhat_minta.csv"]
     return files
 
 

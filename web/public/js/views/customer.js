@@ -81,6 +81,7 @@ function renderCustomer(main) {
     <section class="kpis">${kpis.join("")}</section>
     <div class="cust-grid">
       <div class="stack">
+        ${typeof customerReceivablesCard === "function" ? safeCard(t("nav.receivables"), () => customerReceivablesCard(c)) : ""}
         <section class="card chart">
           <div class="card-head"><h2>${esc(t("cust.revenueBy"))}</h2>${S.hasInvoices && c.invoices.length ? granSwitch(custGran(), CUST_GRANS) : srcTag("invoices")}</div>
           ${!S.hasInvoices ? `<div class="empty-state">${esc(t("cust.noInvoiceExport"))}</div>`

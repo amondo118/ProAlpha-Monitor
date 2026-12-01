@@ -115,6 +115,7 @@ web/public/js/    plain scripts in load order (no build step), see index.html
 | Áttekintés | Sales in the period and last month (vs the previous period / month), active customers, offers, new customers; sales chart vs the previous period (bars clickable); **table by period and currency** (HUF, EUR, EUR in HUF, other currencies in HUF, total, previous period, change; rows clickable); top customers; sales by Ügyintéző, offers by Ügyintéző, by industry and region; sales per currency (own currency + HUF); biggest changes per customer; lapsed customers. Every total is in HUF with **all currencies converted** at each invoice's own exchange rate (`Valutaárf.`, exact, checked to the fillér on the ⚠ tab); hovering shows the split by currency. Without invoices: the customer statistics |
 | Vevők | All customers with filters and CSV export; sales as **Forgalom (HUF)**, **Forgalom (EUR)** (hover: its HUF value) and **Összesen (Ft)** (every currency in HUF, hover: split) |
 | Ügyintézők | Compact summary, three charts (sales, offers, active customers) and the table: customers, active, HUF, EUR, total in HUF, previous period, share, offers, **devizás vevők** (customers invoiced in a non-HUF currency in the period), latest new customer |
+| Kintlévőségek | What customers owe today (open items exports): see the section below |
 | Ügyintéző page | Sales (all currencies in HUF) and last month vs the previous period / month, active and new customers, sales chart (year/half/quarter/month), **offers by partner** (count, latest, value) or one by one (with the PA offer number), their customers with HUF / EUR / total, **previous period, growth (Ft) and change**, sales per currency and industry |
 | Customer page | Header with address and contact, KPI tiles, sales by year, open invoices with due-date status, terms, identifiers, same corporate group, data sources |
 | Értékesítés (Sales) | The period from the top bar (or custom dates); time breakdown day / week / month / quarter / half year / year, compared with the period right before; one currency at a time, or **SUM** (every currency converted to HUF, hover: the split), with the large buttons above the filters. Chart and period table (clickable), breakdown by customer, Ügyintéző, region, industry, country or invoice issuer, and the period's **invoice list** (sortable, CSV); filters for all of these |
@@ -129,6 +130,37 @@ drag a header's right edge to resize it (double-click the edge: automatic widths
 The layout is saved per table in the browser; "Oszlopok alaphelyzetbe" resets it.
 CSV export uses the displayed column order. The theme switch (Automatikus / Világos /
 Sötét) is next to the language switch.
+
+## Kintlévőségek (open items)
+
+A snapshot of what customers owe **today**, from two proALPHA exports placed in the
+same exports folder (`;`-separated; recognised by their columns):
+
+| Export | proALPHA | Used |
+|---|---|---|
+| Open items (`nyitott`) | FO_OP | `FO_OP_Obj`, `FkviSzla` (customer no.), `BizSz`, `Bizonylatdátum`, `NyT-összeg`, `NyT-össz SP`, `Pn`, `Kiegyenl.`, `Észrevétel1` |
+| Payment terms (`fizhat`) | FO_ZahlZiel | `FO_OP_Obj`, `FizHatIdő` (due), `Felszólítás-esed.`, `Részösszeg`, `Fizetett`, `Fizetett skontó` (+ the `SP` = HUF columns), `Kiegyenl.`, `FsSz`, `Zárolt összeg` |
+
+The two are joined by `FO_OP_Obj` (one or more payment terms per item). A term is
+**open** when it is not settled and `Részösszeg − Fizetett − Fizetett skontó ≠ 0`;
+**overdue** when its due date is before today (days overdue = today − due); **dunnable**
+when the dunning date has passed too (`Felszólítás-esed.`; when empty: due + 10 days,
+`felszolitas_napok` in `oszlopok.toml`). Amounts are what is still open, in the item's
+currency and in HUF straight from the export (`SP`, no conversion). Only accounts that
+are customers in the customer export are shown: suppliers (4000…) and other accounts
+(e.g. a currency clearing account) are left out. Credits (negative) are shown as such
+and count in a customer's balance, never as overdue. Checked against proALPHA's own
+list for two customers (number of overdue items, amounts, due and dunning dates).
+
+The tab: overdue / dunnable / not due totals (HUF, split by currency on hover), the
+longest overdue item, age buttons (1–30, 31–60, 61–90, 90+ days, dunnable, not due,
+credits), filters for Ügyintéző and partner, the items table (partner, Ügyintéző,
+invoice no., date, due, days overdue, dunnable, open amount, invoice amount, partly paid,
+dunning level, remark) or one row per partner (overdue, dunnable, not due, credits,
+balance), CSV export. A customer's page lists its open items; an Ügyintéző's page
+shows the overdue total of their customers. The tab only appears when both exports are
+there (and `kintlevosegek = true` in `funkciok.toml`); if one of them fails, the rest of
+the import still updates and the previous open items stay online.
 
 ## The invoice export (proALPHA document headers)
 
@@ -239,8 +271,6 @@ quarter" on 30 Nov is 1 Oct – 31 Dec. The control is `◀ [period ▾] ▶`:
 
 ## Known limitations
 
-- Open items / overdue invoices (Kintlévőségek) need an open-items export from proALPHA:
-  the document export has due dates (`FizHIKezd` + `FizE`) but no payment status.
 - The 4 FelvDátum columns: the first one is used. Check with real data which is the
   customer's creation date.
 - No login. Authentication can be added in front of nginx without changing the app.

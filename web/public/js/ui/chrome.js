@@ -30,7 +30,7 @@ function renderTabs() {
   const active = current.view === "customer" ? "customers" : current.view === "manager" ? "managers" : current.view;
   const st = importStatus();
   const label = st.failed ? t("chk.failed", { n: st.failed }) : st.stale ? t("status.stale") : st.count ? t("status.warnings", { n: st.count }) : t("status.ok");
-  $("#tabs").innerHTML = TABS.filter(viewOn).map((v) =>
+  $("#tabs").innerHTML = TABS.filter((v) => viewOn(v) && (v !== "receivables" || S.hasReceivables)).map((v) =>
     `<a href="#${v}"${v === active ? ' aria-current="page"' : ""}>${esc(t("nav." + v))}</a>`).join("") +
     `<span class="tab-icons">
       <span class="data-info"><span id="fake-tag" class="tag" hidden></span><span id="freshness"></span></span>
@@ -59,6 +59,12 @@ function computeChecks() {
     const sum = src.rows + (src.offers || 0) + (src.skipped_rows || 0) + (src.skipped_types || 0) + src.skipped_blocked + src.duplicates_merged;
     add(t("chk.rows"), sum === src.raw_rows, t("chk.rowsDetail", { raw: F.num(src.raw_rows), rows: F.num(src.rows), offers: F.num(src.offers || 0),
       types: F.num(src.skipped_types || 0), skipped: F.num(src.skipped_rows || 0), blocked: F.num(src.skipped_blocked), merged: F.num(src.duplicates_merged) }));
+  }
+  // open items: the importer's count and HUF total, to the fillér
+  if (ref.receivables != null && S.hasReceivables) {
+    const huf = S.receivables.reduce((s, r) => s + cents(r.open_huf), 0);
+    add(t("chk.receivables"), ref.receivables === S.receivables.length && ref.receivables_huf_cents === huf,
+      `${F.num(S.receivables.length)} · ${F.money(huf / 100, "HUF")}`);
   }
   if (!S.hasInvoices) return checks;
   // 1) the page's invoices vs the importer's control totals

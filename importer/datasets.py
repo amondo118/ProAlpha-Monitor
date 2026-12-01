@@ -47,9 +47,38 @@ FIELDS = {
         "net_local": "amount",  # optional: net in HUF from the export; else net x rate
         "gross_local": "amount",
     },
+    # Open items (proALPHA FO_OP): one row per booked item of a customer or supplier
+    "nyitott_tetelek": {
+        "op_id": "text",         # FO_OP_Obj: links the payment terms below
+        "account": "text",       # FkviSzla: customer (3000…) or supplier (4000…) number
+        "id": "text",            # document number (BizSz)
+        "date": "date",          # document date
+        "amount": "amount",      # item amount in its currency
+        "amount_huf": "amount",  # the same in HUF (SP)
+        "currency": "currency",
+        "settled": "date",       # Kiegyenl.: fully paid on
+        "remark": "text",        # Észrevétel1 (e.g. "Stornózva")
+    },
+    # Payment terms of the open items (proALPHA FO_ZahlZiel): one or more per item
+    "fizetesi_hataridok": {
+        "op_id": "text",         # FO_OP_Obj of the item
+        "term_id": "text",       # FO_ZahlZiel_Obj
+        "due": "date",           # FizHatIdő
+        "dunning_due": "date",   # Felszólítás-esed.: from this day on it can be dunned
+        "amount": "amount", "paid": "amount", "discount": "amount",              # in the item's currency
+        "amount_huf": "amount", "paid_huf": "amount", "discount_huf": "amount",  # in HUF (SP)
+        "settled": "date",       # Kiegyenl.
+        "dunning_level": "text", # FsSz
+        "blocked": "amount",     # Zárolt összeg (e.g. disputed)
+    },
+}
+# Columns that may legitimately be empty in every row (no "wrong column?" warning)
+MAY_BE_EMPTY = {
+    "nyitott_tetelek": {"settled", "remark"},
+    "fizetesi_hataridok": {"settled", "dunning_level", "dunning_due", "blocked", "discount", "discount_huf", "paid", "paid_huf"},
 }
 # The data.json key for each export
-OUTPUT_KEY = {"vevok": "customers", "szamlak": "invoices"}
+OUTPUT_KEY = {"vevok": "customers", "szamlak": "invoices", "nyitott_tetelek": "receivables"}
 
 
 class ConfigError(Exception):
@@ -274,7 +303,7 @@ def parse(path, name, cfg):
     # a mapped column that has no value in any row: most likely the wrong column title
     if rows:
         for field, spec in section.get("oszlopok", {}).items():
-            if field in index and not filled.get(field):
+            if field in index and not filled.get(field) and field not in MAY_BE_EMPTY.get(name, ()):
                 warnings.append(Warn(f"{path.name}: column {spec} is empty in every row (check the column title in oszlopok.toml)"))
     for (column, code), count in sorted(unknown.items()):
         refs = [r for r in (ref_of(name, x) for x in unknown_refs.get((column, code), [])) if r]

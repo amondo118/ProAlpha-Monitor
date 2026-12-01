@@ -473,3 +473,115 @@ class PrimaryColumnTest(Base):
         self.assertEqual(inv["2"]["gross"], 127)
         self.assertIn("1 invoices: Nettó telj.összeg is empty, Végösszeg used instead: 2", warnings)
         self.assertIn("1 invoices: Nettó telj.összeg differs from Végösszeg (Nettó telj.összeg used): 3", warnings)
+
+
+OP_COLUMNS = """
+[nyitott_tetelek]
+felismeres = ["op_id", "account", "id", "amount"]
+[nyitott_tetelek.oszlopok]
+op_id = "FO_OP_Obj"
+account = "FkviSzla"
+id = "BizSz"
+date = "Bizonylatdátum"
+amount = "NyT-összeg"
+amount_huf = "NyT-össz SP"
+currency = "Pn"
+settled = "Kiegyenl."
+remark = "Észrevétel1"
+[fizetesi_hataridok]
+felismeres = ["op_id", "term_id", "due", "amount"]
+felszolitas_napok = 10
+[fizetesi_hataridok.oszlopok]
+op_id = "FO_OP_Obj"
+term_id = "FO_ZahlZiel_Obj"
+due = "FizHatIdő"
+dunning_due = "Felszólítás-esed."
+amount = "Részösszeg"
+paid = "Fizetett"
+discount = "Fizetett skontó"
+amount_huf = "Részösszeg SP"
+paid_huf = "Fizetett SP"
+discount_huf = "Fiz. skontó SP"
+settled = "Kiegyenl."
+dunning_level = "FsSz"
+blocked = "Zárolt összeg"
+"""
+
+
+class ReceivablesTest(Base):
+    """Open items + payment terms, joined by FO_OP_Obj; checked against proALPHA for customers 3000366 and 3000138."""
+
+    def setUp(self):
+        super().setUp()
+        (self.dir / "oszlopok.toml").write_text(COLUMNS + OP_COLUMNS, encoding="utf-8")
+        self.cfg = datasets.load_config(self.dir)
+
+    def exports(self, items, terms):
+        # the real exports are ;-separated
+        i = self.write("fo_op_nyitott.csv", ["Kiegyenl.", "BizSz", "Bizonylatdátum", "Észrevétel1", "NyT-össz SP", "FO_OP_Obj", "NyT-összeg",
+                                             "FkviSzla", "Pn", "PFÁ", "PFÁ"], items, delimiter=";", encoding="utf-8")
+        t = self.write("fo_zahlziel_fizhat.csv", ["Kiegyenl.", "Részösszeg SP", "Fizetett SP", "FO_OP_Obj", "FO_ZahlZiel_Obj", "Részösszeg", "Fizetett",
+                                                  "Fizetett skontó", "Zárolt összeg", "Felszólítás-esed.", "FsSz", "FizHatIdő", "Fiz. skontó SP"],
+                       terms, delimiter=";", encoding="utf-8")
+        return i, t
+
+    def test_open_items(self):
+        c = self.customers([["3000366", "Alfa GmbH", "ALFA", "Kiss Anna", "1"], ["3000138", "Beta GmbH", "BETA", "", "1"]])
+        i, t = self.exports([
+            ["", "234", "2026.03.30", "", "4.686.024,73", "OP1", "12.031,49", "3000366", "1", "", ""],        # overdue since 29 Jul
+            ["", "571", "2026.07.30", "", "3.933.684,21", "OP2", "10.862,93", "3000366", "1", "", ""],        # overdue since 28 Nov
+            ["2026.11.09", "560", "2026.07.27", "", "100.000,00", "OP3", "270,00", "3000366", "1", "", ""],   # paid
+            ["", "11000137", "2026.08.13", "", "1.715.186,00", "OP4", "4.703,78", "3000138", "1", "", ""],    # partly paid
+            ["", "12000014", "2026.09.01", "", "-5.150,00", "OP5", "-14,20", "3000138", "1", "", ""],         # credit note
+            ["", "51000444", "2026.10.08", "", "707.249,00", "OP6", "1.930,00", "4001327", "1", "", ""],      # supplier: left out
+            ["", "12", "2026.01.20", "", "2.012.376,00", "OP7", "5.214,52", "389999", "1", "", ""],           # clearing account: left out
+            ["", "999", "2026.10.01", "", "1.000,00", "OP8", "1.000,00", "3000138", "0", "", ""],             # nothing left, no settle date
+        ], [
+            ["", "4.686.024,73", "0", "OP1", "Z1", "12.031,49", "0", "0", "0", "2026.08.08", "", "2026.07.29", "0"],
+            ["", "3.933.684,21", "0", "OP2", "Z2", "10.862,93", "0", "0", "0", "", "", "2026.11.28", "0"],    # dunning date empty -> due + 10
+            ["2026.11.09", "100.000,00", "100.000,00", "OP3", "Z3", "270,00", "270,00", "0", "0", "", "", "2026.11.07", "0"],
+            ["", "1.715.186,00", "93.986,00", "OP4", "Z4", "4.703,78", "257,75", "0", "0", "2026.11.10", "", "2026.10.31", "0"],
+            ["", "-5.150,00", "0", "OP5", "Z5", "-14,20", "0", "0", "0", "", "", "2026.12.31", "0"],
+            ["", "707.249,00", "0", "OP6", "Z6", "1.930,00", "0", "0", "0", "", "", "2026.11.07", "0"],
+            ["", "2.012.376,00", "0", "OP7", "Z7", "5.214,52", "0", "0", "0", "", "", "2026.01.20", "0"],
+            ["", "1.000,00", "1.000,00", "OP8", "Z8", "1.000,00", "1.000,00", "0", "0", "", "", "2026.10.15", "0"],
+            ["", "5,00", "0", "OP-missing", "Z9", "5,00", "0", "0", "0", "", "", "2026.10.15", "0"],          # no open item
+        ])
+        data, sources, warnings = self.build(self.customers([["3000366", "Alfa GmbH", "ALFA", "Kiss Anna", "1"], ["3000138", "Beta GmbH", "BETA", "", "1"]]), i, t)
+        rows = {r["id"]: r for r in data["receivables"]}
+        self.assertEqual(sorted(rows), ["11000137", "12000014", "234", "571"])
+        self.assertEqual((rows["234"]["due"], rows["234"]["dunning_due"], rows["234"]["open"], rows["234"]["open_huf"]),
+                         ("2026-07-29", "2026-08-08", 12031.49, 4686024.73))
+        self.assertEqual(rows["571"]["dunning_due"], "2026-12-08")                           # 28 Nov + 10 days
+        self.assertEqual((rows["11000137"]["open_huf"], rows["11000137"]["partly"]), (1621200, True))   # 1 715 186 − 93 986
+        self.assertEqual(rows["12000014"]["open"], -14.2)                                  # a credit stays, negative
+        self.assertEqual(rows["234"]["currency"], "EUR")
+        s = sources["receivables"]
+        self.assertEqual((s["rows"], s["other_accounts"]), (4, 2))
+        self.assertTrue(any("1 payment terms have no open item" in w for w in warnings))
+        self.assertEqual(importer.control_totals(data)["receivables_huf_cents"], 468602473 + 393368421 + 162120000 - 515000)
+
+    def test_one_export_alone_is_reported(self):
+        c = self.customers([["3000366", "Alfa GmbH", "ALFA", "", "1"]])
+        i, _ = self.exports([["", "234", "2026.03.30", "", "1,00", "OP1", "1,00", "3000366", "1", "", ""]], [])
+        data, _, warnings = self.build(c, i)
+        self.assertNotIn("receivables", data)
+        self.assertTrue(any("need both exports" in w for w in warnings))
+
+
+class RunImportTest(Base):
+    """The whole import run, as in production: writes data.json and meta.json, log line included."""
+
+    def test_run_import_with_all_exports(self):
+        from unittest import mock
+        out = self.dir / "out"
+        cfg_dir = Path(__file__).resolve().parent.parent / "config"
+        if not (cfg_dir / "oszlopok.toml").is_file():
+            cfg_dir = Path("/app/config")
+        files = fake_data.write_all(self.dir, datasets.load_config(cfg_dir))
+        with mock.patch.object(importer, "OUT", out), mock.patch.object(importer, "CONFIG", cfg_dir):
+            importer.run_import(files)
+        meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+        self.assertIn("receivables", meta["sources"])
+        self.assertGreater(meta["checks"]["receivables"], 0)
+        self.assertEqual(meta["warning_count"], 0, meta["warnings"][:5])

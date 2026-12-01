@@ -92,6 +92,11 @@ EXPORTS_DIR=/srv/sap-exports
 WEB_PORT=100
 ```
 
+Ebbe a mappába kerül minden export: vevők, számlák, és a Kintlévőségek fülhöz a
+**nyitott tételek** és a **fizetési határidők** exportja (pontosvesszővel tagolt CSV).
+A fájlneveknek nincs jelentősége: a program az oszlopaikról ismeri fel őket. A
+Kintlévőségek fül csak akkor jelenik meg, ha mindkét export ott van.
+
 `WEB_PORT`: ezen a porton érhető el az oldal; éles indításnál alapból **100** (ha a
 `.env`-ben nincs megadva). Ha a hálózat ezt a portot nem engedi át (a ping átmegy, a
 böngésző mégsem éri el), állíts be másikat, pl. `WEB_PORT=8080`.

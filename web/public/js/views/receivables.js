@@ -1,0 +1,152 @@
+"use strict";
+
+/* ---------- Kintlévőségek (open items) ----------
+   A snapshot of what customers owe today, from the open-items exports (see
+   importer/receivables.py). Overdue = the due date is before today and something
+   is still unpaid; dunnable = the dunning date (due + 10 days in proALPHA) has
+   passed too. Amounts: what is still open, in the item's currency and in HUF. */
+
+const RV_AGES = [
+  ["", (r) => true],
+  ["late", (r) => r.late > 0],
+  ["1-30", (r) => r.late >= 1 && r.late <= 30],
+  ["31-60", (r) => r.late >= 31 && r.late <= 60],
+  ["61-90", (r) => r.late >= 61 && r.late <= 90],
+  ["90+", (r) => r.late > 90],
+  ["notdue", (r) => !r.credit && r.late === 0],
+  ["dun", (r) => r.dunnable],
+  ["credit", (r) => r.credit],
+];
+const rvHuf = (rows) => rows.reduce((s, r) => s + cents(r.open_huf), 0);
+const rvMoney = (c) => F.money(c / 100, "HUF");
+/* Days late as a coloured pill: up to 30 days amber, beyond red */
+const latePill = (r) => (r.credit ? `<span class="pill ok">${esc(t("rv.credit"))}</span>`
+  : r.late > 0 ? `<span class="pill ${r.late > 30 ? "bad" : "warn"}">${esc(t("rv.days", { n: F.num(r.late) }))}</span>`
+  : `<span class="muted">${esc(t("rv.notDue"))}</span>`);
+
+function renderReceivables(main) {
+  if (!S.hasReceivables) {
+    main.innerHTML = `<section class="card"><div class="empty-state">${esc(t("rv.noExport"))}</div></section>`;
+    return;
+  }
+  const p = current.params;
+  const pms = [...S.managers.keys()].filter((k) => k !== NONE).sort((a, b) => a.localeCompare(b, F.loc));
+  let shown = [], shownCols = [];
+  filteredView(main, [
+    fSearch("q", "rv.search"),
+    fSelect("pm", "f.allManagers", [...pms.map((k) => [k, k]), ...(S.managers.has(NONE) ? [[NONE, t("none")]] : [])]),
+  ].join(""), (host) => {
+    const words = (p.get("q") || "").toLowerCase().split(/\s+/).filter(Boolean);
+    // the filters (Ügyintéző, search) apply to everything below; the age choice only to the table
+    const base = S.receivables.filter((r) => (!p.get("pm") || pmKey(r.c) === p.get("pm")) &&
+      words.every((w) => r.c._s.includes(w) || String(r.id).toLowerCase().includes(w)));
+    const age = RV_AGES.find(([k]) => k === (p.get("age") || "")) || RV_AGES[0];
+    const rows = base.filter(age[1]);
+    const late = base.filter((r) => r.late > 0), dun = base.filter((r) => r.dunnable);
+    const notDue = base.filter((r) => !r.credit && r.late === 0), credits = base.filter((r) => r.credit);
+    const oldest = late.reduce((a, r) => (!a || r.late > a.late ? r : a), null);
+    const tile = (label, value, sub, hl = false) => `<div class="kpi${hl ? " hl" : ""}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+    const big = (c, mixRows) => { const x = F.compactParts(c / 100, "HUF"); return tipWrap(`${esc(x.num)}<span class="unit">${esc(x.unit)}</span>`, mixTip(recvMix(mixRows))); };
+    const ageBtn = ([k], label) => {
+      const list = base.filter(RV_AGES.find(([x]) => x === k)[1]);
+      return `<button type="button" data-age="${k}" aria-pressed="${k === age[0]}"><b>${esc(label)}</b>
+        <span>${esc(F.num(list.length))} · ${esc(compactMoney(rvHuf(list) / 100, "HUF"))}</span></button>`;
+    };
+    const byPartner = p.get("rv") === "partners";
+    host.innerHTML = `
+      <section class="kpis">
+        ${tile(t("rv.kpi.late"), big(rvHuf(late), late), esc(t("rv.kpi.lateSub", { n: F.num(late.length), c: F.num(new Set(late.map((r) => r.c)).size) })), true)}
+        ${tile(t("rv.kpi.dun"), big(rvHuf(dun), dun), esc(t("rv.kpi.dunSub", { n: F.num(dun.length) })))}
+        ${tile(t("rv.kpi.notDue"), big(rvHuf(notDue), notDue), esc(t("rv.kpi.notDueSub", { n: F.num(notDue.length) })))}
+        ${tile(t("rv.kpi.oldest"), oldest ? esc(t("rv.days", { n: F.num(oldest.late) })) : "–",
+          oldest ? `${custLink(oldest.c)} · ${esc(oldest.id)}` : "")}
+      </section>
+      <section class="card rv-ages">
+        <div class="seg rv-age" role="group">${[
+          [RV_AGES[0], t("rv.age.all")], [RV_AGES[1], t("rv.age.late")], [RV_AGES[2], "1–30"], [RV_AGES[3], "31–60"],
+          [RV_AGES[4], "61–90"], [RV_AGES[5], "90+"], [RV_AGES[7], t("rv.age.dun")], [RV_AGES[6], t("rv.age.notDue")], [RV_AGES[8], t("rv.age.credit")],
+        ].map(([a, l]) => ageBtn(a, l)).join("")}</div>
+        <div class="row rv-viewrow">
+          <div class="seg" role="group">${[["", t("rv.view.items")], ["partners", t("rv.view.partners")]].map(([v, l]) =>
+            `<button type="button" data-rv="${v}" aria-pressed="${(v === "partners") === byPartner}">${esc(l)}</button>`).join("")}</div>
+          <span class="muted rv-note">${esc(t("rv.note", { date: F.dateTime(new Date(S.meta.sources?.receivables?.exported_at || S.meta.generated_at)) }))}</span>
+        </div>
+      </section>
+      <section class="card"><div id="rv-table"></div></section>`;
+
+    if (byPartner) {
+      const groups = new Map();
+      for (const r of rows) {
+        const g = groups.get(r.c) || groups.set(r.c, { c: r.c, rows: [] }).get(r.c);
+        g.rows.push(r);
+      }
+      const list = [...groups.values()].map((g) => {
+        const lt = g.rows.filter((r) => r.late > 0);
+        return { ...g, lateN: lt.length, lateHuf: rvHuf(lt), oldest: Math.max(0, ...lt.map((r) => r.late)), dunHuf: rvHuf(g.rows.filter((r) => r.dunnable)),
+          notDueHuf: rvHuf(g.rows.filter((r) => !r.credit && r.late === 0)), creditHuf: rvHuf(g.rows.filter((r) => r.credit)), balance: rvHuf(g.rows) };
+      });
+      const m = (k) => (g) => (g[k] ? tipWrap(esc(rvMoney(g[k])), "") : `<span class="muted">–</span>`);
+      shownCols = [
+        { key: "name", label: t("off.customer"), value: (g) => g.c.name, html: (g) => custLink(g.c), wrap: true },
+        { key: "pm", label: t("col.manager"), value: (g) => pmName(pmKey(g.c)), html: (g) => pmLink(pmKey(g.c)) },
+        { key: "lateN", label: t("rv.col.lateN"), num: true, value: (g) => g.lateN },
+        { key: "lateHuf", label: t("rv.col.lateHuf"), num: true, value: (g) => g.lateHuf / 100, html: (g) => (g.lateHuf ? `<b>${tipWrap(esc(rvMoney(g.lateHuf)), mixTip(recvMix(g.rows.filter((r) => r.late > 0))))}</b>` : `<span class="muted">–</span>`) },
+        { key: "oldest", label: t("rv.col.oldest"), num: true, value: (g) => g.oldest || null, html: (g) => (g.oldest ? latePill({ late: g.oldest }) : "") },
+        { key: "dunHuf", label: t("rv.col.dunHuf"), num: true, value: (g) => g.dunHuf / 100, html: m("dunHuf") },
+        { key: "notDueHuf", label: t("rv.col.notDueHuf"), num: true, value: (g) => g.notDueHuf / 100, html: m("notDueHuf") },
+        { key: "creditHuf", label: t("rv.col.creditHuf"), num: true, value: (g) => g.creditHuf / 100, html: m("creditHuf") },
+        { key: "balance", label: t("rv.col.balance"), num: true, value: (g) => g.balance / 100, html: (g) => tipWrap(esc(rvMoney(g.balance)), mixTip(recvMix(g.rows))) },
+      ];
+      shown = drawTable($("#rv-table", host), { id: "receivables-partners", sortParam: "psort", columns: shownCols, rows: list, defaultSort: "-lateHuf", pageSize: 50,
+        totals: esc(t("rv.total", { n: F.num(rows.length), amount: rvMoney(rvHuf(rows)) })) });
+    } else {
+      shownCols = [
+        { key: "name", label: t("off.customer"), value: (r) => r.c.name, html: (r) => custLink(r.c), wrap: true },
+        { key: "pm", label: t("col.manager"), value: (r) => pmName(pmKey(r.c)), html: (r) => pmLink(pmKey(r.c)) },
+        { key: "id", label: t("col.invNumber"), value: (r) => r.id, html: (r) => refLink({ t: "inv", id: r.id, c: r.c.id, d: r.date, cur: r.cur }) },
+        { key: "date", label: t("col.invDate"), value: (r) => r.date, html: (r) => esc(F.date(r.date)) },
+        { key: "due", label: t("rv.col.due"), value: (r) => r.due, html: (r) => esc(F.date(r.due)) },
+        { key: "late", label: t("rv.col.late"), num: true, value: (r) => (r.credit ? -1 : r.late), html: latePill },
+        { key: "dun", label: t("rv.col.dun"), value: (r) => (r.dunnable ? 1 : 0),
+          html: (r) => (r.dunnable ? `<span class="pill bad" title="${esc(t("rv.dunSince", { d: F.date(r.dunning_due) }))}">${esc(t("rv.dunShort"))}</span>`
+            : r.late > 0 && r.dunning_due ? `<span class="muted" title="${esc(t("rv.dunFrom", { d: F.date(r.dunning_due) }))}">${esc(F.date(r.dunning_due))}</span>` : "") },
+        { key: "open", label: t("rv.col.open"), num: true, value: (r) => r.open_huf, html: (r) => `<b>${fx(F.money(r.open, r.cur), r.cur, cents(r.open_huf))}</b>` },
+        { key: "openHuf", label: t("rv.col.openHuf"), num: true, value: (r) => r.open_huf, html: (r) => esc(F.money(r.open_huf, "HUF")) },
+        { key: "amount", label: t("rv.col.amount"), num: true, value: (r) => r.amount_huf,
+          html: (r) => `<span class="muted">${fx(F.money(r.amount, r.cur), r.cur, cents(r.amount_huf))}</span>${r.partly && !r.credit ? ` <span class="pill warn">${esc(t("rv.partly"))}</span>` : ""}` },
+        { key: "level", label: t("rv.col.level"), num: true, value: (r) => r.level || null },
+        { key: "remark", label: t("rv.col.remark"), value: (r) => r.remark || "", wrap: true },
+      ];
+      shown = drawTable($("#rv-table", host), { id: "receivables-items", columns: shownCols, rows, defaultSort: "-late", pageSize: 50,
+        totals: esc(t("rv.total", { n: F.num(rows.length), amount: rvMoney(rvHuf(rows)) })) });
+    }
+  }, () => exportCsv(p.get("rv") === "partners" ? "kintlevosegek_partnerenkent" : "kintlevosegek", shownCols, shown), { outside: true });
+
+  // age buttons and the items / partners switch (they redraw the results only)
+  $(".results", main).addEventListener("click", (e) => {
+    const age = e.target.closest("[data-age]"), view = e.target.closest("[data-rv]");
+    if (!age && !view) return;
+    if (age) setParams({ age: age.dataset.age });
+    if (view) setParams({ rv: view.dataset.rv });
+    tablePage["receivables-items"] = tablePage["receivables-partners"] = 0;
+    viewUpdate();
+  });
+}
+
+/* Customer page: what this customer owes today (only when there is something) */
+function customerReceivablesCard(c) {
+  if (!S.hasReceivables || !c.recv?.length) return "";
+  const rows = [...c.recv].sort((a, b) => b.late - a.late || (a.due || "").localeCompare(b.due || ""));
+  const late = rows.filter((r) => r.late > 0);
+  return `<section class="card">
+    <div class="card-head"><h2>${esc(t("rv.custTitle"))}</h2>
+      <span class="sub">${esc(t("rv.custSub", { late: rvMoney(rvHuf(late)), n: F.num(late.length), all: rvMoney(rvHuf(rows)) }))}</span></div>
+    <div class="table-wrap plain" style="max-height:360px;overflow:auto"><table>
+      <thead><tr><th>${esc(t("col.invNumber"))}</th><th>${esc(t("rv.col.due"))}</th><th>${esc(t("rv.col.late"))}</th><th class="num">${esc(t("rv.col.open"))}</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr><td class="mono">${esc(r.id)}</td><td>${esc(F.date(r.due))}</td><td>${latePill(r)}${r.dunnable ? ` <span class="pill bad">${esc(t("rv.dunShort"))}</span>` : ""}</td>
+        <td class="num">${fx(F.money(r.open, r.cur), r.cur, cents(r.open_huf))}</td></tr>`).join("")}</tbody></table></div>
+    <div class="card-foot"><a href="#receivables?q=${encodeURIComponent(c.id)}">${esc(t("rv.toTab"))}</a></div>
+  </section>`;
+}
+
+registerView("receivables", renderReceivables, "kintlevosegek");

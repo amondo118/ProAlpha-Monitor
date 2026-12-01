@@ -143,6 +143,33 @@ function index(data) {
   }
   for (const m of S.managers.values()) m.offers.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id, undefined, { numeric: true }));
   for (const m of S.managers.values()) m._s = pmName(m.key).toLowerCase();
+
+  // Open items (Kintlévőségek): a snapshot from the open-items exports. One row per
+  // open payment term; overdue = its due date is before today; dunnable = the dunning
+  // date (proALPHA: due + 10 days) has passed too. Credits (negative) are never overdue.
+  const recv = expand(data.receivables);
+  S.hasReceivables = !!recv && feature("kintlevosegek");
+  S.receivables = [];
+  for (const c of S.customers) c.recv = [];
+  for (const r of recv || []) {
+    const c = S.byId.get(r.customer_id);
+    if (!c) continue;
+    const late = r.due && r.due < TODAY && r.open > 0 ? daysBetween(r.due, TODAY) : 0;
+    const x = { ...r, c, cur: r.currency || c.currency || "HUF", late, credit: r.open < 0,
+      dunnable: late > 0 && !!r.dunning_due && r.dunning_due < TODAY };
+    S.receivables.push(x);
+    c.recv.push(x);
+  }
+}
+/* Open items in HUF with the split by currency (cur -> {v: open in its currency, h: HUF}), in cents */
+function recvMix(rows) {
+  const mix = new Map();
+  for (const r of rows) {
+    let x = mix.get(r.cur);
+    if (!x) mix.set(r.cur, (x = { v: 0, h: 0 }));
+    x.v += cents(r.open); x.h += cents(r.open_huf);
+  }
+  return mix;
 }
 
 function newManager(key) {
