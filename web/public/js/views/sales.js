@@ -115,6 +115,7 @@ function renderSales(main) {
         { label: t("sales.col.period"), value: (r) => periodLabel(r.key, state.g) },
         { label: t("sales.col.from"), value: (r) => periodStart(r.key, state.g) },
         { label: `${t("sales.col.amount")} (${state.curLabel})`, value: (r) => r.v / 100 },
+        ...(state.sum ? ["HUF", "EUR"].map((c) => ({ label: c, value: (r) => (r.mix.get(c)?.v || 0) / 100 })) : []),
         { label: `${t("sales.prevYear")} (${state.curLabel})`, value: (r) => r.prev / 100 },
         { label: t("sales.col.count"), value: (r) => r.n },
         { label: t("sales.col.credits"), value: (r) => r.credits },
@@ -191,6 +192,10 @@ function drawSales(host, currencies) {
   const money = (c, h, mix = null) => (sum ? tipWrap(esc(F.money(c / 100, "HUF")), mix ? mixTip(mix) : "") : fx(F.money(c / 100, cur), cur, h));
   const big = (c, h = null, mix = null) => bigAmount(c / 100, unit, sum ? (mix ? mixTip(mix) : "") : h == null ? "" : huf(h));
   const tile = (label, value, sub, hl) => `<div class="kpi${hl ? " hl" : ""}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+  // SUM: right after the total, the HUF and the EUR part in their own currency (EUR: HUF value on hover)
+  const partOf = (mix, c) => mix?.get(c) || { v: 0, h: 0 };
+  const partHtml = (mix, c) => { const x = partOf(mix, c);
+    return x.v ? (c === "HUF" ? esc(F.money(x.v / 100, "HUF")) : fx(F.money(x.v / 100, c), c, x.h)) : `<span class="muted">–</span>`; };
   const change = (a, b) => (b ? `<span class="${a >= b ? "delta-up" : "delta-down"}">${esc(F.signedPct((a - b) / Math.abs(b)))}</span>` : "–");
   const rangeText = `${F.date(range.from)} – ${F.date(range.to)}`;
   const prevText = pFrom ? `${F.date(pFrom)} – ${F.date(pTo)}` : t("sales.noCompare");
@@ -224,8 +229,8 @@ function drawSales(host, currencies) {
       <section class="card">
         <div class="card-head"><h2>${esc(t("sales.periods"))}</h2><span class="sub">${esc(`${t("gran." + g)}, ${curLabel}`)}</span></div>
         <div class="table-wrap plain periods"><table>
-          <thead><tr><th>${esc(t("sales.col.period"))}</th><th class="num">${esc(t("sales.col.amount"))}</th><th class="num">${esc(t("sales.prevYear"))}</th><th class="num">${esc(t("sales.col.change"))}</th><th class="num">${esc(t("sales.col.count"))}</th></tr></thead>
-          <tbody>${[...periods].reverse().map((r) => `<tr><td><a href="${esc(bucketHref(r.key, g, keep, range))}" title="${esc(t("chart.click"))}">${esc(periodLabel(r.key, g))}</a></td><td class="num">${money(r.v, r.h, r.mix)}</td>
+          <thead><tr><th>${esc(t("sales.col.period"))}</th><th class="num">${esc(t("sales.col.amount"))}</th>${sum ? `<th class="num">HUF</th><th class="num">EUR</th>` : ""}<th class="num">${esc(t("sales.prevYear"))}</th><th class="num">${esc(t("sales.col.change"))}</th><th class="num">${esc(t("sales.col.count"))}</th></tr></thead>
+          <tbody>${[...periods].reverse().map((r) => `<tr><td><a href="${esc(bucketHref(r.key, g, keep, range))}" title="${esc(t("chart.click"))}">${esc(periodLabel(r.key, g))}</a></td><td class="num">${money(r.v, r.h, r.mix)}</td>${sum ? `<td class="num">${partHtml(r.mix, "HUF")}</td><td class="num">${partHtml(r.mix, "EUR")}</td>` : ""}
             <td class="num muted">${money(r.prev, r.hPrev, r.mixPrev)}</td><td class="num">${change(r.v, r.prev)}</td><td class="num">${esc(F.num(r.n))}${r.credits ? ` <span class="muted">(−${r.credits})</span>` : ""}</td></tr>`).join("")}</tbody>
         </table></div>
       </section>
@@ -250,6 +255,8 @@ function drawSales(host, currencies) {
     columns: [
       { key: "name", label: t("by." + by), value: (r) => r.label, html: (r) => (r.href ? `<a href="${r.href}">${esc(r.label)}</a>` : esc(r.label)), wrap: true },
       { key: "amount", label: `${t("sales.col.amount")} (${curLabel})`, num: true, value: (r) => r.v / 100, html: (r) => money(r.v, r.h, r.mix) },
+      ...(sum ? ["HUF", "EUR"].map((c) => ({ key: `part${c}`, label: c, num: true, value: (r) => partOf(r.mix, c).v / 100 || null,
+        csv: (r) => partOf(r.mix, c).v / 100, html: (r) => partHtml(r.mix, c) })) : []),
       { key: "share", label: t("sales.col.share"), num: true, value: (r) => (total ? r.v / total : 0), html: (r) => esc(F.pct(total ? r.v / total : 0)) },
       { key: "count", label: t("sales.col.count"), num: true, value: (r) => r.n },
       { key: "prev", label: t("sales.prevYear"), num: true, value: (r) => r.prev / 100, html: (r) => `<span class="muted">${money(r.prev, r.hPrev, r.mixPrev)}</span>` },
@@ -269,7 +276,7 @@ function drawSales(host, currencies) {
   ];
   const invRows = drawTable($("#sales-inv", host), { id: "sales-invoices", sortParam: "isort", defaultSort: "-date", rows: list, pageSize: 25,
     columns: invColumns, totals: esc(`${t("sales.invTotal")}: ${F.money(total / 100, unit)}`) });
-  return { g, cur, curLabel, periods, range, invColumns, invRows };
+  return { g, cur, curLabel, sum, periods, range, invColumns, invRows };
 }
 
 registerView("sales", renderSales, "ertekesites");
