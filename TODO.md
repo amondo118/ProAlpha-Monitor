@@ -21,6 +21,33 @@ A felső keresőmező és a listák keresője legyen elnézőbb az írásmódra.
 - Az ügyintéző-, partner- és számlaszám-keresésre is ugyanez vonatkozzon (Értékesítés,
   Kintlévőségek, Ügyintézők).
 
+## Belépés: egyelőre basic auth
+
+Egyszerű jelszavas védelem az oldal elé (HTTP basic auth az nginx-ben), amíg nincs
+rendes bejelentkezés.
+
+- **Felhasználók:** felhasználónév és jelszó a szerveren, egy `htpasswd` fájlban; a
+  repóba nem kerül, a `.env` / DEPLOY.md írja le, hogyan kell létrehozni.
+- **Kapcsolható:** fejlesztésben alapból kikapcsolva, élesben bekapcsolva.
+- **Adatok:** a `/data/` (számlák, vevők) is legyen mögötte, ne csak az oldal.
+- **HTTPS:** a basic auth titkosítás nélkül átküldi a jelszót. Belső hálózaton
+  elfogadható, de érdemes mellé HTTPS-t tenni.
+
+## Kintlévőségek: Outlook felszólítás sablon
+
+A Kintlévőségek fülről egy kattintással felszólító e-mail egy partnernek.
+
+- **Hogyan nyílik:** `mailto:` link vagy letölthető `.eml` / `.oft` fájl, ami Outlookban
+  kész levélként nyílik meg (címzett, tárgy, szöveg); elküldeni az ügyintéző maga
+  küldi el.
+- **Címzett:** a vevő e-mail címe a vevőtörzsből.
+- **Tartalom:** a partner lejárt tételei táblázatban (számlaszám, kelt, esedékesség,
+  késés napokban, nyitott összeg pénznemenként), végösszeg.
+- **Sablon:** magyar és angol (devizás / külföldi vevőknek), a szöveg egy
+  config fájlban szerkeszthető (megszólítás, aláírás, bankszámlaszám).
+- **Mely tételek:** csak a felszólíthatók (FSz), vagy minden lejárt – választható.
+- **Kérdés:** van-e céges levélsablon / arculat, amit követni kell?
+
 ## Kintlévőségek: azonos számú számla és jóváírás
 
 Ha ugyanannál a vevőnél ugyanaz a bizonylatszám egyszer pozitív, egyszer negatív
