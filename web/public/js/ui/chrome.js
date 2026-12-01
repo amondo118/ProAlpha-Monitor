@@ -10,6 +10,7 @@ function applyStaticText() {
 
 function renderChrome() {
   applyStaticText();
+  renderUserMenu();
   renderFreshness();
   renderBanner();
 }
@@ -26,6 +27,42 @@ const GEAR_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="
   stroke-width="2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5"
   stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="6.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 
+const USER_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.8" fill="none"
+  stroke="currentColor" stroke-width="2"/><path d="M4.5 20.2c.9-3.6 3.9-5.6 7.5-5.6s6.6 2 7.5 5.6" fill="none" stroke="currentColor"
+  stroke-width="2" stroke-linecap="round"/></svg>`;
+
+/* Top bar, right end: who is signed in, account settings, sign out */
+function renderUserMenu() {
+  const box = $("#user-menu");
+  if (!box) return;
+  const u = S.user;
+  box.hidden = !u;
+  if (!u) return;
+  const open = box.classList.contains("open");
+  box.innerHTML = `<button type="button" class="user-btn" aria-haspopup="true" aria-expanded="${open}" title="${esc(`${u.name} · ${roleName(u.role)}`)}"
+      aria-label="${esc(t("user.menu"))}">${USER_ICON}</button>
+    <div class="user-panel" role="menu"${open ? "" : " hidden"}>
+      <div class="user-who"><b>${esc(u.name)}</b><span class="muted">${esc(u.email)}</span><span class="pill">${esc(roleName(u.role))}</span></div>
+      <a href="#settings?s=account" role="menuitem">${esc(t("user.account"))}</a>
+      <button type="button" class="link-btn" data-signout role="menuitem">${esc(t("user.signOut"))}</button>
+    </div>`;
+}
+document.addEventListener("click", (e) => {
+  const box = $("#user-menu");
+  if (!box || box.hidden) return;
+  if (e.target.closest("[data-signout]")) { signOut(); return; }
+  const toggle = e.target.closest(".user-btn");
+  const open = toggle ? !box.classList.contains("open") : false;
+  if (!toggle && box.contains(e.target) && !e.target.closest("a")) return;   // clicks inside the panel
+  box.classList.toggle("open", open);
+  box.querySelector(".user-btn").setAttribute("aria-expanded", open);
+  box.querySelector(".user-panel").hidden = !open;
+});
+document.addEventListener("keydown", (e) => {
+  const box = $("#user-menu");
+  if (e.key === "Escape" && box?.classList.contains("open")) { box.classList.remove("open"); box.querySelector(".user-panel").hidden = true; }
+});
+
 function renderTabs() {
   const active = current.view === "customer" ? "customers" : current.view === "manager" ? "managers" : current.view;
   const st = importStatus();
@@ -34,9 +71,9 @@ function renderTabs() {
     `<a href="#${v}"${v === active ? ' aria-current="page"' : ""}>${esc(t("nav." + v))}</a>`).join("") +
     `<span class="tab-icons">
       <span class="data-info"><span id="fake-tag" class="tag" hidden></span><span id="freshness"></span></span>
-      <a href="#status" class="tab-icon${st.stale ? " bad" : st.count ? " warn" : ""}"${active === "status" ? ' aria-current="page"' : ""}
+      ${can("status") ? `<a href="#status" class="tab-icon${st.stale ? " bad" : st.count ? " warn" : ""}"${active === "status" ? ' aria-current="page"' : ""}
         title="${esc(`${t("nav.status")}: ${label}`)}" aria-label="${esc(`${t("nav.status")}: ${label}`)}">${WARN_ICON}${
-        st.count || st.stale ? `<span class="count">${st.stale && !st.count ? "!" : esc(F.num(st.count))}</span>` : ""}</a>
+        st.count || st.stale ? `<span class="count">${st.stale && !st.count ? "!" : esc(F.num(st.count))}</span>` : ""}</a>` : ""}
       <a href="#help" class="tab-icon"${active === "help" ? ' aria-current="page"' : ""} title="${esc(t("nav.help"))}" aria-label="${esc(t("nav.help"))}">${HELP_ICON}</a>
       <a href="#settings" class="tab-icon"${active === "settings" ? ' aria-current="page"' : ""} title="${esc(t("nav.settings"))}" aria-label="${esc(t("nav.settings"))}">${GEAR_ICON}</a>
     </span>`;

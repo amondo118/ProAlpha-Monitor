@@ -8,3 +8,9 @@ services:
   importer:
     environment:
       FAKE_DATA: "1"   # generate ~7k fake rows when ./exports is empty
+
+  auth:
+    environment:
+      # Sample accounts for development: admin@minta.hu, vezeto@minta.hu,
+      # ugyintezo@minta.hu, password minta1234. Never in production.
+      DEV_USERS: "1"

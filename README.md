@@ -18,7 +18,9 @@ sudo systemctl start docker
 docker compose up --build
 ```
 
-Open http://localhost:8080. With `./exports` empty, the importer generates fake
+Open http://localhost:8080 and sign in with a sample account (development only):
+`admin@minta.hu`, `vezeto@minta.hu` or `ugyintezo@minta.hu`, password `minta1234`.
+With `./exports` empty, the importer generates fake
 exports in the real format (customers + invoices) and imports them with the real
 code. The page shows a **MINTA** tag and a notice.
 
@@ -39,6 +41,7 @@ git clone <repo-url> /srv/dashboard
 cd /srv/dashboard
 cp .env.example .env    # set EXPORTS_DIR to the folder SAP writes the CSV files to
 docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+docker compose exec auth python auth.py create-admin you@company.com   # first admin: prints a registration link
 ```
 
 The `config/` folder is mounted from the checkout, so it can be edited on the server.
@@ -79,9 +82,42 @@ no restart. Use it to switch off a new part that misbehaves:
 (dashboard table by period), `valtozasok` (biggest changes + lapsed customers),
 `ajanlatok` (offers everywhere).
 
+## Sign-in and roles
+
+Nothing is served without signing in: nginx asks the `auth` service (`auth_request`)
+before every request, the page and `/data/` alike. Only the sign-in pages, the CSS,
+fonts and icon are public.
+
+- **Accounts only by invitation.** A lead or an admin enters an e-mail address and a
+  role in Settings › Users; the page makes a one-use link (valid 48 h, bound to that
+  address) and opens a ready e-mail in the user's own mail program. Nothing is mailed by
+  the server. The invitee sets a name and a password (at least 8 characters).
+- **Roles:** everyone sees all the data.
+
+  | | Admin | Vezető (lead) | Ügyintéző |
+  |---|---|---|---|
+  | View the data | ✅ | ✅ | ✅ |
+  | Invite (lead: leads and Ügyintézők) | ✅ | ✅ | – |
+  | Dunning e-mails (later) | ✅ | ✅ | – |
+  | Change roles, disable, password reset links, sign-in log, ⚠ page | ✅ | – | – |
+
+- **Mail program** per user (Settings › Account): desktop Outlook (an unsent `.eml`,
+  the default), Outlook on the web, Gmail, or the computer's default (`mailto:`).
+- **Security:** scrypt password hashes; only SHA-256 hashes of links and session tokens
+  are stored; HttpOnly, SameSite=Strict cookie; a custom header on every POST; 5 wrong
+  passwords lock the account for 15 minutes, plus an nginx rate limit; sessions end
+  after 12 h idle / 7 days. No HTTPS yet (internal network); set `COOKIE_SECURE=1` once
+  there is.
+- **The service:** `auth/auth.py`, standard library only, SQLite in the `auth-data`
+  volume. Tests: `cd auth && python3 -m unittest`. Command line in the container:
+  `python auth.py create-admin EMAIL | reset EMAIL | list`.
+
 ## Project layout and isolation
 
 ```
+auth/
+  auth.py         sign-in service: invitations, accounts, sessions, roles (nginx auth_request)
+  page.html       the sign-in and registration page
 importer/
   importer.py     loop, file detection, writing data.json/meta.json (orchestration only)
   customers.py    customer export: blocked customers, duplicates, Ügyintéző spellings
@@ -89,8 +125,8 @@ importer/
   datasets.py     field types and the config-driven CSV parser
   sap_parse.py    numbers, dates, encodings, delimiters
 web/public/js/    plain scripts in load order (no build step), see index.html
-  core/           base helpers, money (net/gross, HUF conversion), period, formatting, data, router
-  ui/             page chrome, table/filters/components, charts
+  core/           base helpers, money (net/gross, HUF conversion), period, formatting, data, session (user, roles), router
+  ui/             page chrome, table/filters/components, charts, mail (opens an e-mail in the user's program)
   views/          one file per page: overview, sales, managers, manager, customers, customer, status, settings, help
   main.js         search, top bar, global events, start
 ```
@@ -119,7 +155,7 @@ web/public/js/    plain scripts in load order (no build step), see index.html
 | Ügyintéző page | Sales (all currencies in HUF) and last month vs the previous period / month, active and new customers, sales chart (year/half/quarter/month), **offers by partner** (count, latest, value) or one by one (with the PA offer number), their customers with HUF / EUR / total, **previous period, growth (Ft) and change**, sales per currency and industry |
 | Customer page | Header with address and contact, KPI tiles, sales by year, open invoices with due-date status, terms, identifiers, same corporate group, data sources |
 | Értékesítés (Sales) | The period from the top bar (or custom dates); time breakdown day / week / month / quarter / half year / year, compared with the period right before; one currency at a time, or **SUM** (every currency converted to HUF, hover: the split), with the large buttons above the filters. Chart and period table (clickable), breakdown by customer, Ügyintéző, region, industry, country or invoice issuer, and the period's **invoice list** (sortable, CSV); filters for all of these |
-| ⚙ Settings | Fiscal year start (read from `config/idoszakok.toml`); per browser: custom periods (name + dates, shown in the period picker), the “new customer” window (days), theme, language, reset column layouts / welcome / everything |
+| ⚙ Settings | Account (name, password, mail program); Users (lead and admin: invitations; admin: roles, disabling, reset links, sign-in log); fiscal year start (read from `config/idoszakok.toml`); per browser: custom periods (name + dates, shown in the period picker), the “new customer” window (days), theme, language, reset column layouts / welcome / everything |
 | ? tab (next to ⚠) | Help: a short guide to the whole site (search, tabs, sales controls, sorting/moving/resizing columns, filters and links, export, data and figures, settings). On the first visit a welcome message in the corner points to it (closes with ✕ or by itself) |
 | ⚠ tab (right end of the tab bar) | Import status: warnings from the last import (searchable), stale-data alert, data sources with row counts, skipped blocked customers. The icon is grey when all is well, amber with a count when there are warnings, red when the export is overdue |
 

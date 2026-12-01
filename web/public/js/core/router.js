@@ -26,6 +26,7 @@ function setParams(updates) {
    that throws while drawing, only breaks its own page: the menu and the other
    pages keep working, and the error is listed on the ⚠ page. */
 const VIEW_RENDER = {}, VIEW_FEATURE = {};
+const VIEW_CAN = { status: "status" };   // pages only some roles open (core/session.js)
 function registerView(name, render, feature = null) {
   VIEW_RENDER[name] = render;
   if (feature) VIEW_FEATURE[name] = feature;
@@ -57,7 +58,8 @@ function route() {
   viewUpdate = null;
   try {
     if (!viewOn(current.view)) throw new Error(t("err.unavailable"));
-    VIEW_RENDER[current.view](main);
+    if (VIEW_CAN[current.view] && !can(VIEW_CAN[current.view])) main.innerHTML = `<section class="card"><div class="notice">${esc(t("auth.noRight"))}</div></section>`;
+    else VIEW_RENDER[current.view](main);
   } catch (e) {
     noteError(`view: ${current.view}`, e);
     main.innerHTML = errorCard(t("nav." + current.view));

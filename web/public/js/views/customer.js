@@ -171,7 +171,7 @@ function customerIssues(c) {
   if (!mine.length) return "";
   return `<div class="notice issue"><b>${esc(t("ref.customerIssues"))}</b>
     <ul>${mine.map((x) => `<li>${esc(warnTitle(x.w))}${x.refs.some((r) => r.t === "inv") ? refList(x.refs.filter((r) => r.t === "inv")) : ""}</li>`).join("")}</ul>
-    <a href="#status">${esc(t("ref.allWarnings"))}</a></div>`;
+    ${can("status") ? `<a href="#status">${esc(t("ref.allWarnings"))}</a>` : ""}</div>`;
 }
 
 registerView("customer", renderCustomer);

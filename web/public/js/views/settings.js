@@ -3,6 +3,7 @@
 /* ---------- settings (stored in this browser) ---------- */
 
 function renderSettings(main) {
+  lastLink = null;
   const row = (label, control, hint = "") => `<div class="set-row"><div><div class="set-label">${esc(label)}</div>${hint ? `<div class="muted set-hint">${esc(hint)}</div>` : ""}</div><div>${control}</div></div>`;
   main.innerHTML = `
     <section class="card help-intro"><h1>${esc(t("set.title"))}</h1><p>${esc(t("set.intro"))}</p></section>
@@ -40,7 +41,12 @@ function renderSettings(main) {
         </div>
         <div class="card-foot" id="set-msg"></div>
       </section>
-    </div>`;
+    </div>
+    ${safeCard("settings: account", accountCard)}
+    ${can("invite") && S.user ? `<div id="users-box">${usersSkeleton()}</div>` : ""}`;
+  wireAccount(main);
+  if (can("invite") && S.user) loadUsers();
+  if (current.params.get("s") === "account") $("#account")?.scrollIntoView({ block: "start" });
 
   // the page may already be gone (e.g. a field's change event fires as you navigate away)
   const msg = (id, text) => { const el = $(id); if (el) el.textContent = text; };
@@ -89,5 +95,172 @@ function renderSettings(main) {
     msg("#set-msg", t("set.saved"));
   });
 }
+
+/* ---------- account (per user, stored by the sign-in service) ---------- */
+
+function accountCard() {
+  const u = S.user;
+  const row = (label, control, hint = "") => `<div class="set-row"><div><div class="set-label">${esc(label)}</div>${hint ? `<div class="muted set-hint">${esc(hint)}</div>` : ""}</div><div>${control}</div></div>`;
+  const mailSel = `<select id="mail-client">${MAIL_CLIENTS.map((c) => `<option value="${c}"${c === mailClient() ? " selected" : ""}>${esc(t("mail." + c))}</option>`).join("")}</select>`;
+  return `<section class="card" id="account">
+    <div class="card-head"><h2>${esc(t("acc.title"))}</h2>${u ? `<span class="sub">${esc(u.email)} · ${esc(roleName(u.role))}</span>` : ""}</div>
+    <div class="grid-2 flat">
+      <div>
+        ${u ? row(t("acc.name"), `<input id="acc-name" maxlength="80" value="${esc(u.name)}">`) : ""}
+        ${row(t("acc.mail"), mailSel, t("acc.mailHint"))}
+      </div>
+      ${u ? `<form class="pw-form" id="pw-form" autocomplete="off">
+        <div class="set-label">${esc(t("acc.pw"))}</div>
+        <input type="password" name="old" autocomplete="current-password" required placeholder="${esc(t("acc.pwOld"))}">
+        <input type="password" name="new" autocomplete="new-password" minlength="8" required placeholder="${esc(t("acc.pwNew"))}">
+        <input type="password" name="new2" autocomplete="new-password" required placeholder="${esc(t("acc.pwNew2"))}">
+        <button type="submit">${esc(t("acc.pwSave"))}</button>
+      </form>` : ""}
+    </div>
+    <div class="card-foot" id="acc-msg"></div>
+  </section>`;
+}
+
+function wireAccount(main) {
+  const msg = (text, bad = false) => { const el = $("#acc-msg"); if (el) { el.textContent = text; el.classList.toggle("bad-text", bad); } };
+  $("#mail-client")?.addEventListener("change", async (e) => {
+    try { await setMailClient(e.target.value); msg(t("set.saved")); } catch (err) { msg(authError(err), true); }
+  });
+  $("#acc-name")?.addEventListener("change", async (e) => {
+    const name = e.target.value.trim();
+    if (!name) { e.target.value = S.user.name; return; }
+    try { await authCall("POST", "/auth/api/me", { name }); S.user.name = name; renderUserMenu(); msg(t("set.saved")); }
+    catch (err) { msg(authError(err), true); }
+  });
+  $("#pw-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (f.new.value.length < 8) return msg(t("auth.err.password_length"), true);
+    if (f.new.value !== f.new2.value) return msg(t("acc.pwMismatch"), true);
+    try { await authCall("POST", "/auth/api/password", { old: f.old.value, new: f.new.value }); f.reset(); msg(t("acc.pwDone")); }
+    catch (err) { msg(authError(err), true); }
+  });
+}
+
+/* ---------- users and invitations (lead and admin) ---------- */
+
+const usersSkeleton = () => `<section class="card"><div class="card-head"><h2>${esc(t("usr.title"))}</h2></div><p class="muted">…</p></section>`;
+let lastLink = null;   // the invitation / reset link just made: shown until the page is left
+
+async function loadUsers() {
+  const box = $("#users-box");
+  if (!box) return;
+  try {
+    const [list, log] = await Promise.all([authCall("GET", "/auth/api/users"), can("users") ? authCall("GET", "/auth/api/log") : null]);
+    if (!$("#users-box")) return;   // left the page meanwhile
+    box.innerHTML = safeCard("settings: users", () => usersCard(list, log));
+  } catch (e) {
+    box.innerHTML = `<section class="card"><div class="card-head"><h2>${esc(t("usr.title"))}</h2></div><div class="notice bad">${esc(authError(e))}</div></section>`;
+  }
+}
+
+function usersCard(list, log) {
+  const me = S.user, admin = can("users");
+  const status = (u) => `<span class="pill ${u.status === "active" ? "ok" : "bad"}">${esc(t("usr.st." + u.status))}</span>`;
+  const roleSel = (u) => `<select data-role="${u.id}" aria-label="${esc(t("usr.role"))}">${ROLE_LIST.map((r) =>
+    `<option value="${r}"${r === u.role ? " selected" : ""}>${esc(roleName(r))}</option>`).join("")}</select>`;
+  const users = list.users.map((u) => {
+    const self = u.id === me.id;
+    const actions = admin && !self ? `<button type="button" class="link-btn" data-reset="${u.id}">${esc(t("usr.resetLink"))}</button> ·
+      <button type="button" class="link-btn${u.status === "active" ? " danger" : ""}" data-status="${u.id}" data-to="${u.status === "active" ? "disabled" : "active"}">${
+        esc(t(u.status === "active" ? "usr.disable" : "usr.enable"))}</button>` : self ? `<span class="muted">${esc(t("usr.you"))}</span>` : "";
+    return `<tr${u.status !== "active" ? ' class="dim"' : ""}><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
+      <td>${admin && !self ? roleSel(u) : esc(roleName(u.role))}</td><td>${status(u)}</td>
+      <td class="num">${esc(fmtTs(u.last_login))}</td><td>${esc(u.invited_by || "–")}</td><td class="num">${actions}</td></tr>`;
+  }).join("");
+  const invites = list.invites.map((i) => `<tr${i.expired ? ' class="dim"' : ""}><td>${esc(i.email)}</td>
+    <td>${esc(i.kind === "reset" ? t("usr.kindReset") : roleName(i.role))}</td><td>${esc(i.created_by || t("usr.cli"))}</td>
+    <td class="num">${esc(fmtTs(i.created))}</td><td class="num">${esc(fmtTs(i.expires))}</td>
+    <td><span class="pill ${i.expired ? "bad" : "warn"}">${esc(t(i.expired ? "usr.expired" : "usr.pending"))}</span></td>
+    <td class="num">${!i.expired && (admin || i.created_by === me.email) ? `<button type="button" class="link-btn danger" data-revoke="${i.id}">${esc(t("usr.revoke"))}</button>` : ""}</td></tr>`).join("");
+  return `<section class="card" id="users">
+    <div class="card-head"><h2>${esc(t("usr.title"))}</h2><span class="sub">${esc(t("usr.sub", { n: list.users.length }))}</span></div>
+    <form class="set-form" id="invite-form">
+      <input name="email" type="email" required maxlength="200" placeholder="${esc(t("usr.emailPh"))}" aria-label="${esc(t("usr.email"))}">
+      <select name="role" aria-label="${esc(t("usr.role"))}">${me.can_invite.slice().reverse().map((r) => `<option value="${r}">${esc(roleName(r))}</option>`).join("")}</select>
+      <button type="submit">${esc(t("usr.invite"))}</button>
+    </form>
+    <div id="link-box">${lastLink ? linkBox(lastLink) : ""}</div>
+    <div class="card-foot" id="usr-msg"></div>
+    <div class="table-wrap plain"><table>
+      <thead><tr><th>${esc(t("usr.name"))}</th><th>${esc(t("usr.email"))}</th><th>${esc(t("usr.role"))}</th><th>${esc(t("usr.state"))}</th>
+        <th class="num">${esc(t("usr.lastLogin"))}</th><th>${esc(t("usr.invitedBy"))}</th><th></th></tr></thead>
+      <tbody>${users}</tbody>
+    </table></div>
+    ${invites ? `<h3>${esc(t("usr.links"))}</h3><div class="table-wrap plain"><table>
+      <thead><tr><th>${esc(t("usr.email"))}</th><th>${esc(t("usr.role"))}</th><th>${esc(t("usr.invitedBy"))}</th><th class="num">${esc(t("usr.made"))}</th>
+        <th class="num">${esc(t("usr.expires"))}</th><th>${esc(t("usr.state"))}</th><th></th></tr></thead>
+      <tbody>${invites}</tbody></table></div>` : ""}
+    ${log ? `<details class="usr-log"><summary>${esc(t("usr.log"))}</summary><div class="table-wrap plain"><table>
+      <thead><tr><th class="num">${esc(t("usr.when"))}</th><th>${esc(t("usr.who"))}</th><th>${esc(t("usr.action"))}</th><th>${esc(t("usr.target"))}</th><th>IP</th></tr></thead>
+      <tbody>${log.log.map((l) => `<tr><td class="num">${esc(fmtTs(l.ts))}</td><td>${esc(l.actor || "–")}</td>
+        <td>${esc(t("usr.act." + l.action) !== "usr.act." + l.action ? t("usr.act." + l.action) : l.action)}</td><td>${esc(l.target || "")}</td>
+        <td class="mono">${esc(l.ip || "")}</td></tr>`).join("") || `<tr class="empty-row"><td colspan="5">–</td></tr>`}</tbody></table></div></details>` : ""}
+  </section>`;
+}
+
+/* The link just made, with the buttons to send it */
+function linkBox(l) {
+  return `<div class="link-box">
+    <div>${esc(t(l.kind === "reset" ? "usr.resetMade" : "usr.inviteMade", { email: l.email, until: fmtTs(l.expires) }))}</div>
+    <div class="link-row"><input id="link-url" readonly value="${esc(l.url)}" aria-label="${esc(t("usr.link"))}">
+      <button type="button" data-mail>${esc(t("usr.openMail", { app: t("mail." + mailClient()) }))}</button>
+      <button type="button" class="secondary" data-copy>${esc(t("usr.copy"))}</button></div>
+    <div class="muted set-hint">${esc(t("usr.linkHint"))}</div>
+  </div>`;
+}
+
+function linkMail(l) {
+  const vars = { email: l.email, link: l.url, until: fmtTs(l.expires), role: roleName(l.role || "").toLowerCase(), name: S.user.name };
+  const kind = l.kind === "reset" ? "reset" : "invite";
+  return { to: l.email, subject: t(`mail.${kind}Subject`), body: t(`mail.${kind}Body`, vars), file: t(`mail.${kind}File`) };
+}
+
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "invite-form") return;
+  e.preventDefault();
+  const f = e.target, msg = $("#usr-msg");
+  try {
+    const r = await authCall("POST", "/auth/api/invites", { email: f.email.value, role: f.role.value });
+    lastLink = { kind: "invite", email: r.email, role: r.role, expires: r.expires, url: `${location.origin}/auth/register?t=${r.token}` };
+    await loadUsers();
+  } catch (err) { if (msg) { msg.textContent = authError(err); msg.classList.add("bad-text"); } }
+});
+
+document.addEventListener("change", async (e) => {
+  const sel = e.target.closest("[data-role]");
+  if (!sel || !$("#users")) return;
+  try { await authCall("POST", `/auth/api/users/${sel.dataset.role}`, { role: sel.value }); }
+  catch (err) { alert(authError(err)); }
+  loadUsers();
+});
+
+document.addEventListener("click", async (e) => {
+  if (!$("#users")) return;
+  const b = e.target.closest("[data-mail], [data-copy], [data-revoke], [data-status], [data-reset]");
+  if (!b) return;
+  try {
+    if (b.matches("[data-mail]")) return openMail(linkMail(lastLink));
+    if (b.matches("[data-copy]")) { await copyText(lastLink.url, $("#link-url")); b.textContent = t("usr.copied"); return; }
+    if (b.dataset.revoke) {
+      if (!confirm(t("usr.revokeAsk"))) return;
+      await authCall("POST", `/auth/api/invites/${b.dataset.revoke}/revoke`);
+    }
+    if (b.dataset.status) {
+      if (b.dataset.to === "disabled" && !confirm(t("usr.disableAsk"))) return;
+      await authCall("POST", `/auth/api/users/${b.dataset.status}`, { status: b.dataset.to });
+    }
+    if (b.dataset.reset) {
+      const r = await authCall("POST", `/auth/api/users/${b.dataset.reset}/reset`);
+      lastLink = { kind: "reset", email: r.email, expires: r.expires, url: `${location.origin}/auth/register?t=${r.token}` };
+    }
+    await loadUsers();
+  } catch (err) { alert(authError(err)); }
+});
 
 registerView("settings", renderSettings);

@@ -461,3 +461,30 @@ a.ref:hover { border-color: var(--accent); text-decoration: none; }
 .seg.rv-age button span { font-family: var(--font-mono); font-size: 11.5px; font-weight: 400; opacity: .85; }
 .rv-viewrow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .rv-note { font-size: 12.5px; }
+
+/* ---------- account menu (top bar) ---------- */
+.user-menu { position: relative; flex: none; }
+.user-btn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 999px; background: var(--surface); color: var(--text-2); border: 1px solid var(--border); }
+.user-btn:hover, .user-menu.open .user-btn { background: var(--surface-2); color: var(--text); }
+.user-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 230px; max-width: calc(100vw - 32px); padding: 12px 14px; display: grid; gap: 8px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .14); }
+.user-panel[hidden] { display: none; }
+.user-panel .link-btn { text-align: left; }
+.user-who { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.user-who .pill { justify-self: start; margin-top: 4px; background: var(--accent-soft); color: var(--accent); }
+
+/* ---------- settings: account, users ---------- */
+.grid-2.flat { gap: 12px 28px; align-items: start; }
+.pw-form { display: grid; gap: 8px; max-width: 360px; }
+.pw-form input, #acc-name, .set-form input[type=email] { border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; background: var(--surface); }
+.pw-form button { justify-self: start; }
+.set-form input[type=email] { flex: 1 1 240px; }
+.bad-text { color: var(--critical); }
+.link-box { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); display: grid; gap: 8px; }
+.link-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.link-row input { flex: 1 1 280px; min-width: 0; font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; background: var(--surface); }
+tr.dim td { color: var(--text-3); }
+.usr-log { margin-top: 16px; }
+.usr-log summary { cursor: pointer; font-weight: 600; }
+#users h3 { margin: 18px 0 6px; font-size: 14px; }
+.set-form select, #users td select { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--surface); }

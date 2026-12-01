@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>ProAlpha Monitor</title>
+  <script>
+    try { var th = localStorage.getItem("theme"); if (th === "light" || th === "dark") document.documentElement.dataset.theme = th; } catch (e) {}
+  </script>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .auth { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; box-sizing: border-box; }
+    .auth .card { width: 100%; max-width: 380px; box-sizing: border-box; padding: 28px; }
+    .auth .brand { margin-bottom: 18px; }
+    .auth h1 { font-family: var(--font-display); font-size: 22px; margin: 0 0 6px; }
+    .auth p { margin: 0 0 16px; color: var(--text-2); }
+    .auth label { display: block; font-weight: 600; margin: 12px 0 4px; }
+    .auth input { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+    .auth input[readonly] { background: var(--surface-2); color: var(--text-2); }
+    .auth button { width: 100%; margin-top: 18px; padding: 10px; }
+    .auth .notice { margin-top: 14px; }
+    .auth .hint { font-size: 12px; color: var(--text-3); margin-top: 4px; }
+    .auth .foot { margin-top: 16px; font-size: 12px; color: var(--text-3); text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="auth">
+    <section class="card" id="box" aria-live="polite">
+      <div class="brand"><span class="logo" aria-hidden="true"></span><span>ProAlpha Monitor</span></div>
+      <div id="content"></div>
+    </section>
+  </main>
+  <script>
+    "use strict";
+    /* Login and registration (from an invitation or a password reset link). Served by the
+       auth service; the dashboard itself is only reachable after signing in. */
+    var T = {
+      hu: {
+        login: "Bejelentkezés", loginSub: "Belső céges oldal, csak meghívott felhasználóknak.",
+        email: "E-mail-cím", password: "Jelszó", password2: "Jelszó még egyszer", name: "Név", enter: "Belépés",
+        register: "Regisztráció", registerSub: "Meghívást kaptál ({role}). Add meg a neved és egy jelszót.",
+        reset: "Új jelszó", resetSub: "Adj meg egy új jelszót. A régi jelszó és a belépések érvényüket vesztik.",
+        save: "Mentés és belépés", pwHint: "Legalább 8 karakter.", mismatch: "A két jelszó nem egyezik.",
+        noAccount: "Nincs fiókod? Kérj meghívót egy vezetőtől vagy adminisztrátortól.",
+        roles: { admin: "admin", vezeto: "vezető", ugyintezo: "ügyintéző" },
+        errors: {
+          bad_login: "Hibás e-mail-cím vagy jelszó.", locked: "Túl sok sikertelen próbálkozás. Próbáld újra 15 perc múlva.",
+          link_invalid: "Ez a link érvénytelen vagy visszavonták. Kérj újat.", link_used: "Ezt a linket már felhasználták. Jelentkezz be, vagy kérj újat.",
+          link_expired: "Ez a link lejárt. Kérj újat attól, aki küldte.", account_exists: "Ehhez az e-mail-címhez már van fiók. Jelentkezz be.",
+          password_length: "A jelszó legalább 8 karakter legyen.", bad_name: "Add meg a neved.",
+          server: "Hiba történt. Próbáld újra később.", network: "Nem érhető el a szerver."
+        }
+      },
+      en: {
+        login: "Sign in", loginSub: "Internal company site, for invited users only.",
+        email: "E-mail address", password: "Password", password2: "Password again", name: "Name", enter: "Sign in",
+        register: "Registration", registerSub: "You have been invited ({role}). Enter your name and a password.",
+        reset: "New password", resetSub: "Choose a new password. The old password and open sign-ins stop working.",
+        save: "Save and sign in", pwHint: "At least 8 characters.", mismatch: "The two passwords differ.",
+        noAccount: "No account? Ask a team lead or an administrator for an invitation.",
+        roles: { admin: "admin", vezeto: "team lead", ugyintezo: "account manager" },
+        errors: {
+          bad_login: "Wrong e-mail address or password.", locked: "Too many failed attempts. Try again in 15 minutes.",
+          link_invalid: "This link is not valid or was withdrawn. Ask for a new one.", link_used: "This link was already used. Sign in, or ask for a new one.",
+          link_expired: "This link has expired. Ask the sender for a new one.", account_exists: "This e-mail address already has an account. Sign in.",
+          password_length: "The password must be at least 8 characters.", bad_name: "Enter your name.",
+          server: "Something went wrong. Try again later.", network: "The server can't be reached."
+        }
+      }
+    };
+    var lang = "hu";
+    try { lang = localStorage.getItem("lang") || "hu"; } catch (e) {}   // as on the dashboard
+    if (!T[lang]) lang = "hu";
+    var L = T[lang];
+    document.documentElement.lang = lang;
+    var $ = function (s) { return document.querySelector(s); };
+    function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+    function errText(code) { return L.errors[code] || L.errors.server; }
+    function showError(code) {
+      var n = $("#msg");
+      n.textContent = errText(code);
+      n.hidden = false;
+    }
+    function call(method, url, body) {
+      return fetch(url, {
+        method: method, credentials: "same-origin",
+        headers: method === "POST" ? { "Content-Type": "application/json", "X-Requested-With": "pam" } : {},
+        body: body ? JSON.stringify(body) : undefined
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw j.error || "server"; return j; });
+      }, function () { throw "network"; });
+    }
+    // after signing in: back to the page that was asked for (the #part survives the redirect)
+    function goHome() { location.replace("/" + (location.hash || "")); }
+    function busy(form, on) { form.querySelector("button").disabled = on; }
+
+    function renderLogin() {
+      document.title = L.login + " – ProAlpha Monitor";
+      $("#content").innerHTML =
+        '<h1>' + esc(L.login) + '</h1><p>' + esc(L.loginSub) + '</p>' +
+        '<form id="f" novalidate><label for="email">' + esc(L.email) + '</label>' +
+        '<input id="email" name="email" type="email" autocomplete="username" required autofocus>' +
+        '<label for="pw">' + esc(L.password) + '</label>' +
+        '<input id="pw" name="password" type="password" autocomplete="current-password" required>' +
+        '<button type="submit">' + esc(L.enter) + '</button>' +
+        '<div id="msg" class="notice bad" role="alert" hidden></div></form>' +
+        '<div class="foot">' + esc(L.noAccount) + '</div>';
+      $("#f").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var f = e.target;
+        busy(f, true);
+        call("POST", "/auth/api/login", { email: f.email.value, password: f.password.value })
+          .then(goHome, function (code) { busy(f, false); f.password.value = ""; showError(code); f.password.focus(); });
+      });
+    }
+
+    function renderRegister(token) {
+      $("#content").innerHTML = '<p class="muted">…</p>';
+      call("GET", "/auth/api/link?t=" + encodeURIComponent(token)).then(function (link) {
+        var reset = link.kind === "reset";
+        document.title = (reset ? L.reset : L.register) + " – ProAlpha Monitor";
+        $("#content").innerHTML =
+          '<h1>' + esc(reset ? L.reset : L.register) + '</h1>' +
+          '<p>' + esc(reset ? L.resetSub : L.registerSub.replace("{role}", L.roles[link.role] || link.role)) + '</p>' +
+          '<form id="f" novalidate><label for="email">' + esc(L.email) + '</label>' +
+          '<input id="email" type="email" autocomplete="username" readonly value="' + esc(link.email) + '">' +
+          (reset ? "" : '<label for="name">' + esc(L.name) + '</label><input id="name" name="name" autocomplete="name" maxlength="80" required autofocus>') +
+          '<label for="pw">' + esc(L.password) + '</label>' +
+          '<input id="pw" name="password" type="password" autocomplete="new-password" minlength="8" required' + (reset ? " autofocus" : "") + '>' +
+          '<div class="hint">' + esc(L.pwHint) + '</div>' +
+          '<label for="pw2">' + esc(L.password2) + '</label>' +
+          '<input id="pw2" name="password2" type="password" autocomplete="new-password" required>' +
+          '<button type="submit">' + esc(L.save) + '</button>' +
+          '<div id="msg" class="notice bad" role="alert" hidden></div></form>';
+        $("#f").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var f = e.target;
+          if (!reset && !$("#name").value.trim()) return showError("bad_name");
+          if (f.password.value.length < 8) return showError("password_length");
+          if (f.password.value !== f.password2.value) { $("#msg").textContent = L.mismatch; $("#msg").hidden = false; return; }
+          busy(f, true);
+          call("POST", "/auth/api/register", { t: token, name: reset ? undefined : $("#name").value, password: f.password.value })
+            .then(function () { history.replaceState(null, "", "/auth/register"); goHome(); },
+                  function (code) { busy(f, false); showError(code); });
+        });
+      }, function (code) {
+        $("#content").innerHTML = '<div class="notice bad" role="alert">' + esc(errText(code)) + '</div>' +
+          '<div class="foot"><a href="/auth/login">' + esc(L.login) + '</a></div>';
+      });
+    }
+
+    var token = new URLSearchParams(location.search).get("t");
+    if (location.pathname === "/auth/register" && token) renderRegister(token);
+    else {
+      // already signed in? go straight to the dashboard
+      call("GET", "/auth/api/me").then(goHome, renderLogin);
+    }
+  </script>
+</body>
+</html>

@@ -12,12 +12,14 @@ const S = {
 
 async function fetchJson(url) {
   const res = await fetch(url, { cache: "no-cache" });
+  if (res.status === 401) toSignIn();   // the session ended: sign in again
   if (!res.ok) throw Object.assign(new Error(`${url}: HTTP ${res.status}`), { status: res.status });
   return res.json();
 }
 
 async function load() {
   try {
+    if (!S.userChecked) { await loadUser(); S.userChecked = true; renderUserMenu(); }
     const [meta, data] = await Promise.all([fetchJson("data/meta.json"), fetchJson("data/data.json")]);
     S.meta = meta;
     S.data = data;   // kept: a new period or setting re-indexes it
@@ -27,6 +29,7 @@ async function load() {
     renderPeriodSelect();
     route();
   } catch (e) {
+    if (e.status === 401) return;   // on the way to the sign-in form
     $("#freshness").textContent = t("nodata");
     // 404: the importer has not written anything yet (e.g. a new server waiting for the first export)
     if (e.status === 404) { showBanner(t("banner.noImport")); return; }

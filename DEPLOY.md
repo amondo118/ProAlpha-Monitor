@@ -150,6 +150,20 @@ Importer napló (itt látszik, ha egy CSV-t beolvasott, vagy ha valami hibás):
 sudo docker compose logs -f importer
 ```
 
+### Az első admin létrehozása (egyszer)
+
+Az oldal **csak belépés után** nyílik meg, és fiók csak meghívóval jön létre. Az első
+admin meghívóját a szerveren adja ki ez a parancs (a saját e-mail-címeddel):
+
+```bash
+sudo docker compose exec auth python auth.py create-admin te@ceg.hu
+```
+
+Kiír egy linket (`http://<a szerver címe>/auth/register?t=…`). A `<a szerver címe>` helyére
+írd azt a címet, amin az oldalt a böngészőben eléred (pl. `http://192.168.1.20`), nyisd
+meg, add meg a neved és egy jelszót (legalább 8 karakter). A link 48 óráig érvényes és
+egyszer használható. Utána a többieket a **Beállítások › Felhasználók** részből hívod meg.
+
 Az első exportig az oldal ezt írja: „Még nincs importált adat”. Amint egy CSV megjelenik
 az `EXPORTS_DIR`-ben, kb. 1–2 percen belül beolvassa (megvárja, hogy a fájl 60 másodpercig
 ne változzon, hogy félig írt fájlt ne olvasson be).
@@ -264,9 +278,22 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
 - **Ellenőrzés:** a ⚠ oldal alján a „Verzió: oldal v2.x · importer v2.x” sor (a két szám egyezzen). Ha a kettő
   eltér, valamelyik konténer nem épült újra.
 
+### Frissítés v3-ról v4-re (belépés)
+
+A v4-től az oldal és az adatok **csak belépés után** érhetők el. A szokásos frissítés
+(`git pull`, indító parancs `--build`-del) egy új konténert is elindít (`auth`).
+
+1. Frissítés után az oldal a belépő képernyőt mutatja, és **senki nem tud belépni**,
+   amíg nincs admin. Rögtön utána hozd létre az elsőt (lásd 4. pont, „Az első admin
+   létrehozása”).
+2. A többieket a Beállítások › Felhasználók részben hívd meg (vezető vagy admin):
+   a gomb megnyit egy kész levelet a saját leveleződben a linkkel.
+3. **Ellenőrzés:** belépés nélkül a `http://<szerver>/data/data.json` címre 401-et kell
+   kapni (`curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:100/data/data.json`).
+
 ## 7. Konfiguráció módosítása (`config/*.toml`)
 
-Az oszlopnevek, kódlisták, közös időszakok a `config/` mappában vannak, és **újraindítás
+Az oszlopnevek, kódlisták, időszakok a `config/` mappában vannak, és **újraindítás
 nélkül** érvényesek: az importer egy percen belül észleli a változást és újra beolvas.
 
 Ajánlott a módosítást a repóban végezni (commit + push), majd a szerveren `git pull`.
@@ -286,10 +313,43 @@ sudo git stash pop
 
 Hibás config esetén az importer a naplóba írja a hibát, és a legutóbbi jó adat marad fent.
 
+## 7b. Felhasználók és belépés
+
+- **Szerepkörök:** *ügyintéző* (mindent lát), *vezető* (ezen felül meghívót és
+  felszólítást küldhet), *admin* (ezen felül szerepkört vált, letilt, új jelszó linket
+  készít, látja a belépési naplót és a ⚠ állapotoldalt).
+- **Elfelejtett jelszó:** egy admin a Felhasználók táblában „Új jelszó link”-et készít,
+  és elküldi. Ha az egyetlen admin felejtette el, a szerveren:
+
+  ```bash
+  sudo docker compose exec auth python auth.py reset te@ceg.hu
+  ```
+
+- **Fiókok listája** a szerveren: `sudo docker compose exec auth python auth.py list`
+- **A fiókok** egy SQLite fájlban vannak az `auth-data` kötetben (jelszavak csak
+  hash-elve). Mentés:
+
+  ```bash
+  sudo docker compose exec auth python -c "import sqlite3; s=sqlite3.connect('/data/auth.db'); s.backup(sqlite3.connect('/data/auth-backup.db'))"
+  ```
+
+  ```bash
+  sudo docker compose cp auth:/data/auth-backup.db ./auth-backup.db
+  ```
+
+- **Biztonság:** 5 hibás jelszó után az adott fiók 15 percre zárolódik; 12 óra
+  tétlenség után, és legkésőbb 7 nap múlva újra be kell lépni (`.env`:
+  `SESSION_IDLE_HOURS`, `SESSION_MAX_DAYS`).
+- **HTTPS:** most nincs. Belső hálózaton elfogadható, de a jelszó titkosítás nélkül megy
+  át a hálózaton. Ha később lesz tanúsítvány (pl. a céges belső tanúsítványkiadótól), az
+  Apache-ba kerül, és a `.env`-ben `COOKIE_SECURE=1`.
+
 ## 8. Hasznos parancsok
 
 | Mit | Parancs |
 |---|---|
+| Első admin / új jelszó link | `sudo docker compose exec auth python auth.py create-admin EMAIL` / `… reset EMAIL` |
+| Napló, belépés | `sudo docker compose logs --tail 50 auth` |
 | Leállítás | `sudo docker compose -f compose.yaml -f compose.prod.yaml down` |
 | Újraindítás | `sudo docker compose -f compose.yaml -f compose.prod.yaml restart` |
 | Napló, web | `sudo docker compose logs --tail 50 web` |
