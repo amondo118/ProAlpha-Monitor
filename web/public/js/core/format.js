@@ -20,10 +20,11 @@ function buildFormatters() {
   F = {
     loc,
     money: (v, cur) => (v == null ? "" : curFmt(cur)?.format(v) ?? `${nf({ maximumFractionDigits: 2 }).format(v)} ${cur || ""}`.trim()),
-    /* "41,3 M Ft" split into number and unit, for the big KPI style */
+    /* "41,32 M Ft" split into number and unit, for the big KPI style. Two decimals, so a
+       shortened amount stays close to the exact one (2,96 Mrd, not 3 Mrd); chart axes keep one. */
     compactParts: (v, cur) => {
-      const f = curFmt(cur, { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 });
-      if (!f) return { num: nf({ notation: "compact", maximumFractionDigits: 1 }).format(v), unit: cur || "" };
+      const f = curFmt(cur, { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      if (!f) return { num: nf({ notation: "compact", maximumFractionDigits: 2 }).format(v), unit: cur || "" };
       let num = "", unit = [];
       for (const p of f.formatToParts(v)) {
         if (["integer", "group", "decimal", "fraction", "minusSign", "plusSign"].includes(p.type)) num += p.value;
