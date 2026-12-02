@@ -16,7 +16,7 @@
 
 const CONFIG = {
   pageSize: 50,
-  version: "4.2.1",             // shown on the ⚠ page; keep equal to the VERSION file
+  version: "4.2.2",             // shown on the ⚠ page; keep equal to the VERSION file
   pollMinutes: 10,            // how often the page checks for a new import
   staleHours: 30,             // warn when the export is older than this...
   exportsOnWeekends: false,   // ...not counting Saturdays and Sundays if SAP skips them

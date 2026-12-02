@@ -159,9 +159,10 @@ function index(data) {
     if (!c) continue;
     // rest: what is left after a linked credit with the same number (importer: link_credits)
     const rest = r.rest ?? r.open, rest_huf = r.rest_huf ?? r.open_huf;
-    const late = r.due && r.due < TODAY && rest > 0 ? daysBetween(r.due, TODAY) : 0;
+    // overdue: the due date has passed (negative items too); only a positive item can be dunned
+    const late = r.due && r.due < TODAY && rest !== 0 ? daysBetween(r.due, TODAY) : 0;
     const x = { ...r, c, cur: r.currency || c.currency || "HUF", rest, rest_huf, late, credit: r.open < 0,
-      dunnable: late > 0 && !!r.dunning_due && r.dunning_due < TODAY };
+      dunnable: late > 0 && rest > 0 && !!r.dunning_due && r.dunning_due < TODAY };
     S.receivables.push(x);
     c.recv.push(x);
   }

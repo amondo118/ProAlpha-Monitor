@@ -32,7 +32,7 @@ const I18N = {
     "rv.kpi.late": "Lejárt tartozás", "rv.kpi.lateSub": "{n} tétel · {c} partner", "rv.kpi.dun": "Felszólítható",
     "rv.kpi.dunSub": "{n} tétel; a felszólítási határidő is elmúlt", "rv.kpi.notDue": "Nem lejárt nyitott", "rv.kpi.notDueSub": "{n} tétel",
     "rv.kpi.oldest": "Legrégebbi késés",
-    "rv.age.all": "Összes nyitott", "rv.age.late": "Lejárt", "rv.age.dun": "Felszólítható", "rv.age.notDue": "Nem lejárt", "rv.age.credit": "Negatív tételek",
+    "rv.age.all": "Összes", "rv.age.late": "Lejárt", "rv.age.recent": "Éppen lejárt", "rv.age.dun": "Felszólítható", "rv.age.notDue": "Nem lejárt", "rv.age.credit": "Negatív tételek",
     "rv.view.items": "Tételesen", "rv.view.partners": "Partnerenként",
     "rv.note": "Állapot: {date} (export). Lejárt: az esedékesség elmúlt és van ki nem fizetett összeg; összeg: a nyitott maradék.",
     "rv.col.due": "Esedékes", "rv.col.late": "Késés", "rv.col.dun": "Felszólítható", "rv.col.open": "Nyitott", "rv.col.openHuf": "Maradék (Ft)",
@@ -425,7 +425,7 @@ const I18N = {
     "rv.kpi.late": "Overdue", "rv.kpi.lateSub": "{n} items · {c} partners", "rv.kpi.dun": "Can be dunned",
     "rv.kpi.dunSub": "{n} items; the dunning date has passed too", "rv.kpi.notDue": "Open, not due", "rv.kpi.notDueSub": "{n} items",
     "rv.kpi.oldest": "Longest overdue",
-    "rv.age.all": "All open", "rv.age.late": "Overdue", "rv.age.dun": "Can be dunned", "rv.age.notDue": "Not due", "rv.age.credit": "Negative items",
+    "rv.age.all": "All", "rv.age.late": "Overdue", "rv.age.recent": "Just overdue", "rv.age.dun": "Can be dunned", "rv.age.notDue": "Not due", "rv.age.credit": "Negative items",
     "rv.view.items": "Items", "rv.view.partners": "By partner",
     "rv.note": "As of {date} (export). Overdue: past the due date with something unpaid; amount: what is still open.",
     "rv.col.due": "Due", "rv.col.late": "Overdue", "rv.col.dun": "Dunnable", "rv.col.open": "Open", "rv.col.openHuf": "Left (HUF)",
@@ -817,8 +817,8 @@ const HELP = {
     ] },
     { title: "Kintlévőségek", items: [
       "A vevők mai tartozása a nyitott tételek exportjából. <b>Lejárt</b>: az esedékesség elmúlt és van ki nem fizetett összeg; <b>felszólítható</b>: a felszólítási határidő (esedékesség + 10 nap) is elmúlt.",
-      "A gombokkal késés szerint szűrhet (1–30 … 90+ nap); <b>Partnerenként</b>: vevőnkénti összesítés egyenleggel.",
-      "A negatív tételek a fajtájukkal látszanak: <b>helyesbítő számla</b> (ráállva: melyik számlát helyesbíti), <b>negatív számla</b> (pl. reklamáció), <b>átvett tétel</b> (a régi rendszerből, ráállva a régi szám), <b>egyéb</b> (befizetés, átvezetés). Az egyenlegben benne vannak, lejártnak nem számítanak.",
+      "Gombok: <b>Lejárt</b> (az esedékesség elmúlt, a negatív tételek is), <b>Éppen lejárt</b> (lejárt, de a felszólítási határidő még nem telt el), <b>Felszólítható</b>, <b>Nem lejárt</b>, <b>Negatív</b>. A késést a táblázat Késés oszlopa szerint is rendezheti; <b>Partnerenként</b>: vevőnkénti összesítés egyenleggel.",
+      "A negatív tételek a fajtájukkal látszanak: <b>helyesbítő számla</b> (ráállva: melyik számlát helyesbíti), <b>negatív számla</b> (pl. reklamáció), <b>átvett tétel</b> (a régi rendszerből, ráállva a régi szám), <b>egyéb</b> (befizetés, átvezetés). Az egyenlegben benne vannak; ha az esedékességük elmúlt, a Lejártban is.",
     ] },
     { title: "Táblázatok", items: [
       "Fejlécre kattintás: <b>rendezés</b>.",
@@ -864,8 +864,8 @@ const HELP = {
     ] },
     { title: "Receivables", items: [
       "What customers owe today, from the open-items export. <b>Overdue</b>: past the due date with something unpaid; <b>can be dunned</b>: the dunning date (due + 10 days) has passed too.",
-      "The buttons filter by days overdue (1–30 … 90+); <b>By partner</b>: one row per customer with the balance.",
-      "Negative items show their kind: <b>corrective invoice</b> (hover: which invoice it corrects), <b>negative invoice</b> (e.g. a claim), <b>migrated item</b> (from the old system, hover: its old number), <b>other</b> (payment, transfer). They count in the balance, never as overdue.",
+      "Buttons: <b>Overdue</b> (past the due date, negative items too), <b>Just overdue</b> (overdue, the dunning date not yet passed), <b>Can be dunned</b>, <b>Not due</b>, <b>Negative</b>. Sort by the Overdue column for days late; <b>By partner</b>: one row per customer with the balance.",
+      "Negative items show their kind: <b>corrective invoice</b> (hover: which invoice it corrects), <b>negative invoice</b> (e.g. a claim), <b>migrated item</b> (from the old system, hover: its old number), <b>other</b> (payment, transfer). They count in the balance, and as overdue once past their due date.",
     ] },
     { title: "Tables", items: [
       "Click a header: <b>sort</b>.",

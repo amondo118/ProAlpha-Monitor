@@ -9,18 +9,17 @@
    link_credits): both rows stay, side by side; the invoice shows the credited part
    and what is left ("Maradék"), and only what is left counts as overdue. */
 
+/* The buttons above the table (key in the URL: age=…) */
 const RV_AGES = [
-  ["", (r) => true],
-  ["late", (r) => r.late > 0],
-  ["1-30", (r) => r.late >= 1 && r.late <= 30],
-  ["31-60", (r) => r.late >= 31 && r.late <= 60],
-  ["61-90", (r) => r.late >= 61 && r.late <= 90],
-  ["90+", (r) => r.late > 90],
-  ["notdue", (r) => r.rest > 0 && r.late === 0],
-  ["dun", (r) => r.dunnable],
-  ["credit", (r) => r.rest < 0],
+  ["", (r) => true],                                          // Összes
+  ["late", (r) => r.late > 0],                                // Lejárt: the due date has passed (negative items too)
+  ["recent", (r) => r.late > 0 && r.rest > 0 && !r.dunnable], // Éppen lejárt: overdue, the dunning date not yet passed
+  ["dun", (r) => r.dunnable],                                 // Felszólítható
+  ["notdue", (r) => r.rest > 0 && r.late === 0],              // Nem lejárt
+  ["credit", (r) => r.rest < 0],                              // Negatív tételek
   ["linked", (r) => !!r.pair],
 ];
+const rvAge = (k) => (RV_AGES.find(([x]) => x === k) || RV_AGES[0])[1];
 /* what is owed (after linked credits), in HUF cents */
 const rvHuf = (rows) => rows.reduce((s, r) => s + cents(r.rest_huf), 0);
 const rvMoney = (c) => F.money(c / 100, "HUF");
@@ -32,7 +31,7 @@ function negPill(r) {
 }
 /* Days late as a coloured pill: up to 30 days amber, beyond red */
 const latePill = (r) => (r.pair && !r.credit && r.rest <= 0 ? `<span class="pill ok">${esc(t("rv.credited"))}</span>`
-  : r.credit ? negPill(r)
+  : r.credit ? negPill(r) + (r.late > 0 ? ` <span class="muted">${esc(t("rv.days", { n: F.num(r.late) }))}</span>` : "")
   : r.late > 0 ? `<span class="pill ${r.late > 30 ? "bad" : "warn"}">${esc(t("rv.days", { n: F.num(r.late) }))}</span>`
   : `<span class="muted">${esc(t("rv.notDue"))}</span>`);
 
@@ -65,8 +64,8 @@ function renderReceivables(main) {
     const age = RV_AGES.find(([k]) => k === (p.get("age") || "")) || RV_AGES[0];
     const rows = base.filter(age[1]);
     const late = base.filter((r) => r.late > 0), dun = base.filter((r) => r.dunnable);
-    const notDue = base.filter(RV_AGES[6][1]);
-    const oldest = late.reduce((a, r) => (!a || r.late > a.late ? r : a), null);
+    const notDue = base.filter(rvAge("notdue"));
+    const oldest = late.filter((r) => r.rest > 0).reduce((a, r) => (!a || r.late > a.late ? r : a), null);
     const tile = (label, value, sub, hl = false) => `<div class="kpi${hl ? " hl" : ""}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
     const big = (c, mixRows) => bigAmount(c / 100, "HUF", mixTip(recvMix(mixRows)));
     const ageBtn = ([k], label) => {
@@ -85,9 +84,9 @@ function renderReceivables(main) {
       </section>
       <section class="card rv-ages">
         <div class="seg rv-age" role="group">${[
-          [RV_AGES[0], t("rv.age.all")], [RV_AGES[1], t("rv.age.late")], [RV_AGES[2], "1–30"], [RV_AGES[3], "31–60"],
-          [RV_AGES[4], "61–90"], [RV_AGES[5], "90+"], [RV_AGES[7], t("rv.age.dun")], [RV_AGES[6], t("rv.age.notDue")], [RV_AGES[8], t("rv.age.credit")],
-          ...(base.some((r) => r.pair) ? [[RV_AGES[9], t("rv.age.linked")]] : []),
+          [RV_AGES[0], t("rv.age.all")], [RV_AGES[1], t("rv.age.late")], [RV_AGES[2], t("rv.age.recent")], [RV_AGES[3], t("rv.age.dun")],
+          [RV_AGES[4], t("rv.age.notDue")], [RV_AGES[5], t("rv.age.credit")],
+          ...(base.some((r) => r.pair) ? [[RV_AGES[6], t("rv.age.linked")]] : []),
         ].map(([a, l]) => ageBtn(a, l)).join("")}</div>
         <div class="row rv-viewrow">
           <div class="seg" role="group">${[["", t("rv.view.items")], ["partners", t("rv.view.partners")]].map(([v, l]) =>
@@ -105,8 +104,8 @@ function renderReceivables(main) {
       }
       const list = [...groups.values()].map((g) => {
         const lt = g.rows.filter((r) => r.late > 0);
-        return { ...g, lateN: lt.length, lateHuf: rvHuf(lt), oldest: Math.max(0, ...lt.map((r) => r.late)), dunHuf: rvHuf(g.rows.filter((r) => r.dunnable)),
-          notDueHuf: rvHuf(g.rows.filter(RV_AGES[6][1])), creditHuf: rvHuf(g.rows.filter(RV_AGES[8][1])), balance: rvHuf(g.rows) };
+        return { ...g, lateN: lt.length, lateHuf: rvHuf(lt), oldest: Math.max(0, ...lt.filter((r) => r.rest > 0).map((r) => r.late)), dunHuf: rvHuf(g.rows.filter((r) => r.dunnable)),
+          notDueHuf: rvHuf(g.rows.filter(rvAge("notdue"))), creditHuf: rvHuf(g.rows.filter(rvAge("credit"))), balance: rvHuf(g.rows) };
       });
       const m = (k) => (g) => (g[k] ? tipWrap(esc(rvMoney(g[k])), "") : `<span class="muted">–</span>`);
       shownCols = [
@@ -129,10 +128,10 @@ function renderReceivables(main) {
         { key: "id", label: t("col.invNumber"), value: (r) => r.id, html: (r) => refLink({ t: "inv", id: r.id, c: r.c.id, d: r.date, cur: r.cur }) },
         { key: "date", label: t("col.invDate"), value: (r) => r.date, html: (r) => esc(F.date(r.date)) },
         { key: "due", label: t("rv.col.due"), value: (r) => r.due, html: (r) => esc(F.date(r.due)) },
-        { key: "late", label: t("rv.col.late"), num: true, value: (r) => (r.pair ? r.pairLate : r.credit ? -1 : r.late), html: latePill },
+        { key: "late", label: t("rv.col.late"), num: true, value: (r) => (r.pair ? r.pairLate : r.credit && !r.late ? -1 : r.late), html: latePill },
         { key: "dun", label: t("rv.col.dun"), value: (r) => (r.dunnable ? 1 : 0),
           html: (r) => (r.dunnable ? `<span class="pill bad" title="${esc(t("rv.dunSince", { d: F.date(r.dunning_due) }))}">${esc(t("rv.dunShort"))}</span>`
-            : r.late > 0 && r.dunning_due ? `<span class="muted" title="${esc(t("rv.dunFrom", { d: F.date(r.dunning_due) }))}">${esc(F.date(r.dunning_due))}</span>` : "") },
+            : r.late > 0 && r.dunning_due && !r.credit ? `<span class="muted" title="${esc(t("rv.dunFrom", { d: F.date(r.dunning_due) }))}">${esc(F.date(r.dunning_due))}</span>` : "") },
         { key: "open", label: t("rv.col.open"), num: true, value: (r) => r.open_huf, html: (r) => fx(F.money(r.open, r.cur), r.cur, cents(r.open_huf)) },
         { key: "credited", label: t("rv.col.credited"), num: true, value: (r) => (r.pair ? r.credited : null), html: creditedCell },
         { key: "rest", label: t("rv.col.rest"), num: true, value: (r) => r.rest_huf, html: (r) => `<b>${fx(F.money(r.rest, r.cur), r.cur, cents(r.rest_huf))}</b>` },

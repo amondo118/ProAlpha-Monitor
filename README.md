@@ -185,7 +185,8 @@ when the dunning date has passed too (`Felszólítás-esed.`; when empty: due + 
 currency and in HUF straight from the export (`SP`, no conversion). Only accounts that
 are customers in the customer export are shown: suppliers (4000…) and other accounts
 (e.g. a currency clearing account) are left out. Negative items are shown with their
-kind (see below) and count in a customer's balance, never as overdue. Checked against proALPHA's own
+kind (see below) and count in a customer's balance; once past their due date they are in
+"Lejárt" too (only positive items can be dunned). Checked against proALPHA's own
 list for two customers (number of overdue items, amounts, due and dunning dates).
 
 **What each open item is** (`classify_items` in `receivables.py`, data only for now; the
@@ -211,8 +212,8 @@ item shows its kind (corrective invoice, negative invoice, migrated item, other;
 the invoice it corrects or its old number).
 
 The tab: overdue / dunnable / not due totals (HUF, split by currency on hover), the
-longest overdue item, age buttons (1–30, 31–60, 61–90, 90+ days, dunnable, not due,
-negative items), filters for Ügyintéző and partner, the items table (partner, Ügyintéző,
+longest overdue item, buttons (all, overdue, just overdue = overdue but the dunning date
+not yet passed, dunnable, not due, negative items), filters for Ügyintéző and partner, the items table (partner, Ügyintéző,
 invoice no., date, due, days overdue, dunnable, open amount, invoice amount, partly paid,
 dunning level, remark) or one row per partner (overdue, dunnable, not due, negative items,
 balance), CSV export. A customer's page lists its open items; an Ügyintéző's page
