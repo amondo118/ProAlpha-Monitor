@@ -30,24 +30,14 @@ A meghívásos belépés a v4.0-ban elkészült (README: „Sign-in and roles”
 
 ## Kintlévőségek: felszólítás – ami még hátravan
 
-A felszólító levél a v4.4-ben elkészült (README: `config/felszolitas.toml`). Később:
+Kész (v4.4–4.5): felszólítás ablak (tételek kiválasztása, nyelv HU/EN/DE, sablon, előnézet),
+mentett sablonok a Beállításokban (saját / közös, alapértelmezett nyelvenként), napló
+(„utoljára felszólítva”). Később, ha kell:
 
-- Választható a levél nyitásakor, hogy minden lejárt vagy csak a felszólítható tétel menjen
-  (most a config dönti el).
-- Céges levélsablon / arculat, aláírás, bankszámlaszám a szövegben (a config-ban írható).
-- Napló: ki, mikor, kinek nyitott felszólítást (most nincs nyoma).
 - HTML-táblázat a levélben (Outlook `.eml`); most sima szöveg, hogy a webes levelezők is vigyék.
-
-## Sablonok szerkesztése a Beállításokban
-
-A levélsablonok (meghívó, felszólítás magyarul és angolul) szövegét vezető és admin
-szerkesztheti a Beállításokban (most a felszólításé a `config/felszolitas.toml`-ban van).
-
-- **Presetek:** egy sablon lehet **saját** (csak a létrehozója látja és használja) vagy
-  **közös** (mindenkinek). Közöset vezető és admin hozhat létre és módosíthat.
-- **Küldéskor** választható a sablon; van egy alapértelmezett.
-- **Helyőrzők:** pl. `{vevő}`, `{tételek}`, `{összesen}`, `{ügyintéző}`, `{aláírás}`.
-- A sablonok a szerveren tárolódnak (az auth szolgáltatás adatbázisában), nem a böngészőben.
+- Céges arculat / aláírás / bankszámlaszám mint külön beállítás (most a sablon szövegébe írható).
+- Szűrő a Kintlévőségekben: „felszólítva” / „még nem felszólítva”, és a napló külön listája.
+- Másolat (CC) az ügyintézőnek.
 
 ## Könyvelési export bevezetése
 

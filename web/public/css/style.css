@@ -508,3 +508,40 @@ td.num .cell-sub { text-align: right; }
 .dun-btn { padding: 4px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--surface); color: var(--accent); border: 1px solid var(--accent); }
 .dun-btn:hover { background: var(--accent-soft); }
 .card-head .head-right { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+
+/* ---------- popups: dunning, template editor ---------- */
+dialog.modal { padding: 0; width: min(860px, calc(100vw - 24px)); }
+dialog.tpl-modal { width: min(1100px, calc(100vw - 24px)); }
+.modal-inner { padding: 18px 20px; display: grid; gap: 12px; }
+.modal-inner .dialog-head { margin-bottom: 0; }
+.modal-inner h2 { font-size: 17px; margin: 0; }
+.modal-x { background: none; border: 0; color: var(--text-3); font-size: 18px; padding: 2px 6px; }
+.modal-x:hover { background: var(--surface-2); color: var(--text); }
+.modal-body { display: grid; gap: 12px; }
+.modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; }
+.modal-foot .danger { margin-right: auto; }
+.dun-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; overflow-wrap: anywhere; }
+.dun-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.dun-pick .seg button { padding: 4px 10px; font-size: 12px; }
+.dun-items { max-height: 30vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.dun-items td { padding: 6px 10px; }
+.dun-items label { cursor: pointer; }
+.dun-check { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; cursor: pointer; }
+.dun-total { font-weight: 600; text-align: right; }
+.dun-opts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.dun-opts select, .tpl-form input, .tpl-form select, .tpl-form textarea { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--surface); margin-left: 6px; }
+.dun-preview { border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); padding: 10px 12px; max-height: 32vh; overflow: auto; font-size: 12px; }
+.dun-preview pre { margin: 6px 0 0; white-space: pre-wrap; font: inherit; }
+.dun-subject { font-weight: 600; }
+.dunned { color: var(--accent); }
+.tpl-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.tpl-grid .dun-preview { max-height: 60vh; }
+.tpl-form { display: grid; gap: 8px; }
+.tpl-form label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
+.tpl-form input, .tpl-form textarea, .tpl-form select { margin-left: 0; font-weight: 400; }
+.tpl-form textarea { font-family: var(--font-mono); font-size: 12px; resize: vertical; }
+.tpl-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; }
+.tpl-row .dun-check, .tpl-form label.dun-check { display: inline-flex; font-size: 13px; font-weight: 400; padding-bottom: 6px; }
+.ph { display: flex; flex-wrap: wrap; gap: 4px; }
+.ph button { padding: 2px 8px; font-size: 11px; font-family: var(--font-mono); background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 400; }
+@media (max-width: 760px) { .tpl-grid { grid-template-columns: 1fr; } }

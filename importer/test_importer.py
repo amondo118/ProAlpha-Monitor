@@ -653,7 +653,7 @@ class DunningConfigTest(unittest.TestCase):
 
     def test_the_repo_template_loads(self):
         d = datasets.load_dunning(Path(__file__).resolve().parent.parent / "config" / "felszolitas.toml")
-        self.assertEqual(d["settings"], {"tetelek": "lejart", "nyelv": "auto", "nemet_orszagok": ["DE", "AT", "CH", "LI"]})
+        self.assertEqual(d["settings"], {"tetelek": "felszolithato", "nyelv": "auto", "nemet_orszagok": ["DE", "AT", "CH", "LI"]})
         for lang in ("hu", "en", "de"):
             self.assertTrue({"targy", "tetel_sor", "szoveg"} <= set(d[lang]))
             self.assertIn("{tetelek}", d[lang]["szoveg"])

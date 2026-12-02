@@ -1,4 +1,6 @@
-# Felszólító levél sablonja (Kintlévőségek, vevő oldala: „Felszólítás” gomb).
+# Felszólító levél rendszersablonja (Kintlévőségek, vevő oldala: „Felszólítás” gomb).
+# Saját és közös sablonok a Beállítások › Levélsablonok részben készíthetők; ez a fájl
+# az „Alapértelmezett (rendszer)” sablon, nyelvenként.
 # Az oldal nem küld levelet: megnyit egy kész levelet a felhasználó levelezőjében
 # (Beállítások › Fiók és levelezés), címzett a vevő e-mail-címe a vevőtörzsből.
 # A változás egy percen belül érvényes, újraindítás nélkül.
@@ -13,10 +15,11 @@
 # A szövegben egy sortörés a levélben is sortörés: egy bekezdést egy sorba írj.
 
 [beallitasok]
-# Melyik tételek kerüljenek a levélbe:
-#   "lejart"         minden lejárt tétel (az esedékesség elmúlt)
-#   "felszolithato"  csak a felszólíthatók (az esedékesség + felszólítási határidő is elmúlt)
-tetelek = "lejart"
+# A felszólítás ablakban alapból bejelölt tételek (a többi lejárt tétel is kiválasztható):
+#   "felszolithato"  a felszólíthatók (az esedékesség + felszólítási határidő is elmúlt)
+#   "lejart"         minden lejárt tétel
+# (A Kintlévőségek egy sorából nyitva csak az az egy tétel van bejelölve.)
+tetelek = "felszolithato"
 # Nyelv: "auto" = magyar a magyar (HU) vevőknek, német a német nyelvű országok vevőinek
 # (lásd nemet_orszagok), angol a többieknek; vagy mindig "hu" / "en" / "de"
 nyelv = "auto"
@@ -28,6 +31,7 @@ targy = "Fizetési emlékeztető – {vevo} ({vevoszam})"
 tetel_sor = "• {szam} – kelt: {kelt}, esedékes: {esedekes} ({keses} nap késés): {osszeg}"
 negativ_sor = "• {szam} – {fajta}: {osszeg}"
 negativ = """
+
 
 Nyilvántartásunkban az alábbi, Önöket illető tételek is szerepelnek:
 {sorok}"""
@@ -51,6 +55,7 @@ tetel_sor = "• {szam} – dated {kelt}, due {esedekes} ({keses} days overdue):
 negativ_sor = "• {szam} – {fajta}: {osszeg}"
 negativ = """
 
+
 Our records also show the following items in your favour:
 {sorok}"""
 szoveg = """Dear Customer,
@@ -72,6 +77,7 @@ targy = "Zahlungserinnerung – {vevo} ({vevoszam})"
 tetel_sor = "• {szam} – vom {kelt}, fällig am {esedekes} ({keses} Tage überfällig): {osszeg}"
 negativ_sor = "• {szam} – {fajta}: {osszeg}"
 negativ = """
+
 
 Laut unseren Unterlagen bestehen außerdem folgende Posten zu Ihren Gunsten:
 {sorok}"""

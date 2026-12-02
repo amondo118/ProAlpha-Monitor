@@ -203,6 +203,37 @@ class AuthTest(unittest.TestCase):
         con.close()
         self.assertEqual(c.check(), 401)
 
+    def test_templates_and_dunning_log(self):
+        lead, _ = self.register(self.invite(self.admin, "tlead@example.com", "vezeto"), "Lead T")
+        clerk, _ = self.register(self.invite(self.admin, "tclerk@example.com", "ugyintezo"), "Clerk T")
+        t = {"name": "Határozott", "lang": "hu", "subject": "Tárgy {vevo}", "line": "• {szam}", "body": "Szöveg {tetelek}"}
+        self.assertEqual(clerk.call("POST", "/auth/api/templates", t)[0], 403)        # a clerk may not dun
+        self.assertEqual(lead.call("POST", "/auth/api/templates", {**t, "lang": "fr"})[0], 400)
+        status, own = lead.call("POST", "/auth/api/templates", t)
+        status, shared = lead.call("POST", "/auth/api/templates", {**t, "name": "Közös", "shared": True})
+        self.assertEqual(status, 200)
+        names = lambda c: sorted(x["name"] for x in c.call("GET", "/auth/api/templates")[1]["templates"])
+        self.assertIn("Határozott", names(lead))
+        self.assertNotIn("Határozott", names(self.admin))                              # private: only its owner
+        self.assertIn("Közös", names(self.admin))
+        # another lead/admin may edit a shared one, not delete it (only its owner or an admin)
+        self.assertEqual(self.admin.call("POST", f"/auth/api/templates/{own['id']}", t)[0], 404)
+        self.assertEqual(self.admin.call("POST", f"/auth/api/templates/{shared['id']}", {**t, "name": "Közös 2"})[0], 200)
+        self.assertIn("Közös 2", names(lead))
+        # the default template per language
+        self.assertEqual(lead.call("POST", "/auth/api/me", {"default_templates": {"hu": own["id"], "de": None}})[0], 200)
+        self.assertEqual(lead.call("GET", "/auth/api/me")[1]["default_templates"], {"hu": own["id"], "de": None})
+        self.assertEqual(lead.call("POST", "/auth/api/me", {"default_templates": {"xx": 1}})[0], 400)
+        self.assertEqual(lead.call("POST", f"/auth/api/templates/{own['id']}/delete")[0], 200)
+        # the dunning log: leads and admins write it, everyone reads it
+        self.assertEqual(clerk.call("POST", "/auth/api/dunning", {"customer": "3000077", "items": ["1"]})[0], 403)
+        self.assertEqual(lead.call("POST", "/auth/api/dunning", {"customer": "3000077", "items": []})[0], 400)
+        self.assertEqual(lead.call("POST", "/auth/api/dunning", {"customer": "3000077", "items": ["11500078", "11500075"],
+                                                                 "lang": "hu", "template": "Alapértelmezett", "to": "a@b.hu"})[0], 200)
+        status, d = clerk.call("GET", "/auth/api/dunning")
+        self.assertEqual((status, d["dunning"][0]["customer"], d["dunning"][0]["items"], d["dunning"][0]["user_name"]),
+                         (200, "3000077", ["11500078", "11500075"], "Lead T"))
+
     def test_pages(self):
         req = urllib.request.urlopen(self.base + "/auth/login")
         self.assertIn(b"ProAlpha Monitor", req.read())

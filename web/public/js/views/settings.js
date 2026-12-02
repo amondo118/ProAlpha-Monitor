@@ -43,9 +43,11 @@ function renderSettings(main) {
       </section>
     </div>
     ${safeCard("settings: account", accountCard)}
+    ${can("dunning") && S.user ? `<div id="tpl-box"></div>` : ""}
     ${can("invite") && S.user ? `<div id="users-box">${usersSkeleton()}</div>` : ""}`;
   wireAccount(main);
   if (can("invite") && S.user) loadUsers();
+  if (can("dunning") && S.user) drawTemplates();
   if (current.params.get("s") === "account") $("#account")?.scrollIntoView({ block: "start" });
 
   // the page may already be gone (e.g. a field's change event fires as you navigate away)
@@ -141,6 +143,44 @@ function wireAccount(main) {
     catch (err) { msg(authError(err), true); }
   });
 }
+
+/* ---------- letter templates (lead and admin; ui/dunning.js) ---------- */
+
+async function drawTemplates() {
+  const box = $("#tpl-box");
+  if (!box) return;
+  const list = await loadTemplates(true);
+  if (!$("#tpl-box")) return;   // left the page meanwhile
+  const def = (lang) => userDefault(lang);
+  const row = (x) => `<tr><td>${esc(x.name)}</td><td>${esc(langName(x.lang))}</td>
+    <td>${esc(x.id ? t(x.shared ? "tpl.shared" : "tpl.own") : t("tpl.system"))}</td><td>${esc(x.owner || "–")}</td>
+    <td><label class="dun-check"><input type="radio" name="tpl-def-${x.lang}" data-def="${x.lang}" value="${x.id || ""}"${(x.id || null) === def(x.lang) ? " checked" : ""}> ${esc(t("tpl.default"))}</label></td>
+    <td class="num">${x.id ? `<button type="button" class="link-btn" data-tpl-edit="${x.id}">${esc(t("tpl.editShort"))}</button>`
+      : `<button type="button" class="link-btn" data-tpl-copy="${x.lang}">${esc(t("tpl.copy"))}</button>`}</td></tr>`;
+  const rows = LANGS_DUN.flatMap((l) => [{ name: t("dun.tplSystem"), lang: l }, ...list.filter((x) => x.lang === l)]);
+  box.innerHTML = `<section class="card" id="templates">
+    <div class="card-head"><h2>${esc(t("tpl.title"))}</h2><span class="head-right"><span class="sub">${esc(t("tpl.sub"))}</span>
+      <button type="button" class="dun-btn" data-tpl-new>+ ${esc(t("tpl.new"))}</button></span></div>
+    <div class="table-wrap plain"><table>
+      <thead><tr><th>${esc(t("tpl.name"))}</th><th>${esc(t("dun.langLabel"))}</th><th>${esc(t("tpl.kind"))}</th><th>${esc(t("tpl.owner"))}</th><th>${esc(t("tpl.myDefault"))}</th><th></th></tr></thead>
+      <tbody>${rows.map(row).join("")}</tbody></table></div>
+    <div class="card-foot">${esc(t("tpl.foot"))}</div>
+  </section>`;
+}
+
+document.addEventListener("click", (e) => {
+  if (!$("#templates")) return;
+  const edit = e.target.closest("[data-tpl-edit]"), copy = e.target.closest("[data-tpl-copy]"), add = e.target.closest("[data-tpl-new]");
+  if (edit) openTemplateEditor(TEMPLATES.find((x) => String(x.id) === edit.dataset.tplEdit), drawTemplates);
+  if (copy) openTemplateEditor({ name: t("tpl.copyName", { lang: langName(copy.dataset.tplCopy) }), lang: copy.dataset.tplCopy, ...fromSystem(copy.dataset.tplCopy) }, drawTemplates);
+  if (add) openTemplateEditor({ name: "", lang: LANG === "en" ? "en" : "hu", ...fromSystem(LANG === "en" ? "en" : "hu") }, drawTemplates);
+});
+document.addEventListener("change", async (e) => {
+  const r = e.target.closest("[data-def]");
+  if (!r || !$("#templates")) return;
+  const defs = { ...(S.user.default_templates || {}), [r.dataset.def]: r.value ? +r.value : null };
+  try { await authCall("POST", "auth/api/me", { default_templates: defs }); S.user.default_templates = defs; } catch (err) { alert(authError(err)); }
+});
 
 /* ---------- users and invitations (lead and admin) ---------- */
 

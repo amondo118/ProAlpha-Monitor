@@ -52,7 +52,7 @@ function stateCell(r) {
   // a corrective invoice: the invoice it corrects; if that is no longer open, the amount is owed back
   const of = r.pair && r.credit ? `<span class="cell-sub">${creditedCell(r)}</span>`
     : r.credit && r.corrects ? `<span class="cell-sub" title="${esc(t("rv.origClosedHint"))}">↑ ${invoiceLink(r.c, r.corrects)} · ${esc(t("rv.origClosed"))}</span>` : "";
-  return `<span class="state">${latePill(r)}${dun}</span>${of}`;
+  return `<span class="state">${latePill(r)}${dun}</span>${of}${dunnedMark(r.c, r)}`;
 }
 
 /* "Helyesbítve": on the invoice the corrected part, on the corrective invoice the invoice it corrects */
@@ -168,7 +168,7 @@ function renderReceivables(main) {
         { key: "level", label: t("rv.col.level"), num: true, value: (r) => r.level || null, csvOnly: !rows.some((r) => r.level) },
         { key: "remark", label: t("rv.col.remark"), value: (r) => r.remark || r.external || "", wrap: true, csvOnly: !rows.some((r) => r.remark || r.external) },
         ...(can("dunning") ? [{ key: "dunAct", label: "", value: () => "", noCsv: true,
-          html: (r) => (r.rest > 0 && r.late > 0 ? dunButton(r.c) : "") }] : []),
+          html: (r) => (r.rest > 0 && r.late > 0 ? dunButton(r.c, t("dun.button"), r) : "") }] : []),
       ];
       shown = drawTable($("#rv-table", host), { id: "receivables-items", columns: shownCols, rows, defaultSort: "-late", pageSize: 50,
         group: (r) => r.pair, groupSort: rvPairSort, rowClass: (r) => (r.pair ? `rv-linked${r.credit ? " rv-linked-credit" : ""}` : ""),

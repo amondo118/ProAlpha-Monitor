@@ -77,8 +77,11 @@ the raw code without warnings.
 ### `config/felszolitas.toml` – the dunning letter
 
 "Felszólítás" (Kintlévőségek: every overdue row and every partner; customer page: the
-open items card; leads and admins only) opens a ready e-mail in the user's own mail
-program, like an invitation: To = the customer's e-mail address from the customer export
+open items card; leads and admins only) opens a popup: the customer's overdue items with
+tick boxes (the dunnable ones ticked; from one row of the table only that item), whether to
+list the items in their favour, the language (automatic or chosen) and the template (the
+system one or a saved one), with a small live preview. Then it opens a ready e-mail in the
+user's own mail program, like an invitation: To = the customer's e-mail address from the customer export
 (empty if there is none), the customer's overdue items with the total per currency, and
 the items in the customer's favour (negative items), if any. Nothing is sent by the server.
 This file holds the subject and text in Hungarian, English and German (placeholders `{vevo}`,
@@ -87,7 +90,11 @@ in (`tetelek = "lejart"` all overdue, or `"felszolithato"` only dunnable) and th
 (`nyelv = "auto"`: Hungarian for HU customers, German for the countries in
 `nemet_orszagok` (DE, AT, CH, LI), English otherwise; or always `"hu"` / `"en"` / `"de"`).
 Only the letter is German; the page itself stays Hungarian / English. Changes apply within a
-minute. Editing it in Settings: TODO.md.
+minute. This is the "system" template; **saved templates** are made in Settings › Letter
+templates (popup editor with placeholder buttons and a live preview; one language each;
+own or shared; each user picks a default per language) and stored by the auth service.
+**Opening a letter is logged** (who, when, which customer and items): the items show
+"✉ date" (hover: who), the popup shows "last dunned"; the admin's sign-in log lists it too.
 
 ### `config/funkciok.toml` – parts of the page on/off
 

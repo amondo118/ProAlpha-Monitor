@@ -306,6 +306,9 @@ A szokásos frissítés elég (`git pull`, indító parancs `--build`-del). Amir
   Nélkülük az importer működik, csak a helyesbítő számlák és az átvett tételek nem
   ismerhetők fel.
 - **A `web` és az `auth` konténert is újra kell építeni** (az indító parancs `--build`-del ezt teszi).
+- **v4.5:** a levélsablonok és a felszólítási napló az `auth` adatbázisába kerülnek (az
+  `auth-data` kötetbe, a fiókok mellé). Az új táblákat az `auth` induláskor magától
+  létrehozza, a meglévő fiókokhoz nem nyúl. Mentéskor ez is benne van (lásd 7b).
 - **Ellenőrzés:** a ⚠ oldal alján „Verzió: oldal v4.x · importer v4.x”, a kettő egyezzen;
   belépés nélkül a `data/data.json` 401-et ad (lásd fent).
 

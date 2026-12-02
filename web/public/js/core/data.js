@@ -20,6 +20,7 @@ async function fetchJson(url) {
 async function load() {
   try {
     if (!S.userChecked) { await loadUser(); S.userChecked = true; renderUserMenu(); }
+    await loadDunningLog();   // "utoljára felszólítva" (ui/dunning.js)
     const [meta, data] = await Promise.all([fetchJson("data/meta.json"), fetchJson("data/data.json")]);
     S.meta = meta;
     S.data = data;   // kept: a new period or setting re-indexes it

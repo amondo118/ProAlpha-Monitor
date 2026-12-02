@@ -64,7 +64,17 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS fails (email TEXT NOT NULL, ts INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS log (
   id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, actor TEXT, action TEXT NOT NULL, target TEXT, ip TEXT);
+CREATE TABLE IF NOT EXISTS templates (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, lang TEXT NOT NULL, subject TEXT NOT NULL, line TEXT NOT NULL,
+  body TEXT NOT NULL, shared INTEGER NOT NULL DEFAULT 0, owner_id INTEGER NOT NULL, owner TEXT NOT NULL,
+  created INTEGER NOT NULL, updated INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS dunning (
+  id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, user TEXT NOT NULL, user_name TEXT, customer TEXT NOT NULL,
+  items TEXT NOT NULL, lang TEXT, template TEXT, recipient TEXT);
+CREATE INDEX IF NOT EXISTS dunning_customer ON dunning(customer);
 """
+LANGS = ("hu", "en", "de")          # dunning letter languages (config/felszolitas.toml)
+CAN_DUN = ("admin", "vezeto")       # who may dun and edit letter templates
 
 
 class ApiError(Exception):
@@ -87,6 +97,9 @@ def init_db():
     con = db()
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMA)
+    # added in v4.5: the user's default letter template per language ({"hu": 3, "en": null, ...})
+    if "default_templates" not in {r[1] for r in con.execute("PRAGMA table_info(users)")}:
+        con.execute("ALTER TABLE users ADD COLUMN default_templates TEXT NOT NULL DEFAULT '{}'")
     if DEV_USERS:   # development only (compose.override.yaml): one account per role
         for role, email in (("admin", "admin@minta.hu"), ("vezeto", "vezeto@minta.hu"), ("ugyintezo", "ugyintezo@minta.hu")):
             if not con.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
@@ -211,7 +224,8 @@ def api(con, method, path, body, user, ip):
     who = user["email"] if user else None
     if method == "GET" and path == "/auth/api/me":
         u = require(user)
-        return 200, {**public_user(u), "mail_client": u["mail_client"], "can_invite": list(CAN_INVITE[u["role"]])}, None
+        return 200, {**public_user(u), "mail_client": u["mail_client"], "can_invite": list(CAN_INVITE[u["role"]]),
+                     "default_templates": json.loads(u["default_templates"] or "{}")}, None
 
     if method == "POST" and path == "/auth/api/login":
         email = (body.get("email") or "").strip().lower() if isinstance(body.get("email"), str) else ""
@@ -288,6 +302,11 @@ def api(con, method, path, body, user, ip):
             if not (1 <= len(name) <= 80):
                 raise ApiError(400, "bad_name")
             con.execute("UPDATE users SET name=? WHERE id=?", (name, u["id"]))
+        if "default_templates" in body:   # {lang: template id or null}
+            d = body["default_templates"]
+            if not isinstance(d, dict) or any(k not in LANGS or (v is not None and not isinstance(v, int)) for k, v in d.items()):
+                raise ApiError(400, "bad_value")
+            con.execute("UPDATE users SET default_templates=? WHERE id=?", (json.dumps(d), u["id"]))
         return 200, {"ok": True}, None
 
     if method == "POST" and path == "/auth/api/password":
@@ -358,6 +377,64 @@ def api(con, method, path, body, user, ip):
             log(con, who, "disabled" if body["status"] == "disabled" else "enabled", target["email"], ip)
         return 200, {"ok": True}, None
 
+    # ---- letter templates (one language each): own ones and the shared ones ----
+    if method == "GET" and path == "/auth/api/templates":
+        u = require(user, *CAN_DUN)
+        rows = con.execute("SELECT * FROM templates WHERE shared=1 OR owner_id=? ORDER BY lang, name COLLATE NOCASE", (u["id"],))
+        return 200, {"templates": [{**dict(r), "shared": bool(r["shared"]), "mine": r["owner_id"] == u["id"]} for r in rows]}, None
+
+    m = re.fullmatch(r"/auth/api/templates(?:/(\d+)(/delete)?)?", path)
+    if method == "POST" and m:
+        u = require(user, *CAN_DUN)
+        old = None
+        if m[1]:
+            old = con.execute("SELECT * FROM templates WHERE id=?", (int(m[1]),)).fetchone()
+            if old is None or (not old["shared"] and old["owner_id"] != u["id"]):
+                raise ApiError(404, "not_found")
+            if m[2]:   # delete: its owner or an admin
+                if old["owner_id"] != u["id"] and u["role"] != "admin":
+                    raise ApiError(403, "forbidden")
+                con.execute("DELETE FROM templates WHERE id=?", (old["id"],))
+                log(con, who, "template_deleted", f"{old['name']} ({old['lang']})", ip)
+                return 200, {"ok": True}, None
+        text = lambda k, n: body.get(k).strip() if isinstance(body.get(k), str) and 0 < len(body.get(k).strip()) <= n else None
+        t = {"name": text("name", 80), "lang": body.get("lang") if body.get("lang") in LANGS else None,
+             "subject": text("subject", 300), "line": text("line", 500), "body": text("body", 8000)}
+        if None in t.values():
+            raise ApiError(400, "bad_template")
+        shared = 1 if body.get("shared") else 0
+        if old and old["owner_id"] != u["id"]:
+            shared = old["shared"]   # someone else's shared template stays shared
+        t_now = now()
+        if old:
+            con.execute("UPDATE templates SET name=?, lang=?, subject=?, line=?, body=?, shared=?, updated=? WHERE id=?",
+                        (*t.values(), shared, t_now, old["id"]))
+            tid = old["id"]
+            log(con, who, "template_changed", f"{t['name']} ({t['lang']})", ip)
+        else:
+            tid = con.execute("INSERT INTO templates(name,lang,subject,line,body,shared,owner_id,owner,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                              (*t.values(), shared, u["id"], u["name"], t_now, t_now)).lastrowid
+            log(con, who, "template_created", f"{t['name']} ({t['lang']})", ip)
+        return 200, {"id": tid}, None
+
+    # ---- dunning log: who opened a dunning letter, to whom, about which items ----
+    if method == "POST" and path == "/auth/api/dunning":
+        u = require(user, *CAN_DUN)
+        cust = body.get("customer") if isinstance(body.get("customer"), str) and 0 < len(body.get("customer")) <= 40 else None
+        items = body.get("items")
+        if not cust or not isinstance(items, list) or not items or len(items) > 500 or not all(isinstance(i, str) and len(i) <= 40 for i in items):
+            raise ApiError(400, "bad_value")
+        short = lambda k, n: str(body.get(k) or "")[:n]
+        con.execute("INSERT INTO dunning(ts,user,user_name,customer,items,lang,template,recipient) VALUES(?,?,?,?,?,?,?,?)",
+                    (now(), who, u["name"], cust, json.dumps(items), short("lang", 5), short("template", 80), short("to", 300)))
+        log(con, who, "dunning", f"{cust} ({len(items)})", ip)
+        return 200, {"ok": True}, None
+
+    if method == "GET" and path == "/auth/api/dunning":
+        require(user)
+        rows = con.execute("SELECT ts, user, user_name, customer, items, lang, template FROM dunning ORDER BY id DESC LIMIT 5000")
+        return 200, {"dunning": [{**dict(r), "items": json.loads(r["items"])} for r in rows]}, None
+
     if method == "GET" and path == "/auth/api/log":
         require(user, "admin")
         rows = con.execute("SELECT ts, actor, action, target, ip FROM log ORDER BY id DESC LIMIT 300").fetchall()
@@ -420,7 +497,7 @@ class Handler(BaseHTTPRequestHandler):
                 if self.headers.get("X-Requested-With") != "pam":
                     raise ApiError(403, "bad_request")
                 n = int(self.headers.get("Content-Length") or 0)
-                if n > 10000:
+                if n > 50000:
                     raise ApiError(413, "too_large")
                 try:
                     body = json.loads(self.rfile.read(n) or b"{}")
