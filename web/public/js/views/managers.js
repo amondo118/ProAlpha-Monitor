@@ -58,7 +58,7 @@ function renderManagers(main) {
   main.insertAdjacentHTML("afterbegin", `
     <section class="kpis kpis-compact">
       ${tile(t("mgr.kpi.count"), esc(F.num(named.length)), esc(t("mgr.kpi.countSub", { n: F.num(S.customers.length) })))}
-      ${S.hasInvoices ? tile(t("kpi.salesYtd", { p: P.short }), bigAmount(totalYtd, "HUF", mixTip(totalMix)), changeHtml(totalYtd, totalPrev, "HUF", 1) + " " + esc(t("mgr.kpi.vsPrev")), true) : ""}
+      ${S.hasInvoices ? tile(t("kpi.salesYtd", { p: P.short }), bigAmount(totalYtd, "HUF", mixTip(totalMix)), changeHtml(totalYtd, totalPrev, "HUF", 1), true) : ""}
       ${S.hasOffers ? tile(t("off.kpi", { p: P.short }), esc(F.num(managers.reduce((s, m) => s + m.offersYtd, 0))), esc(t("off.kpiSub", { n: F.num(managers.reduce((s, m) => s + m.offersPrev, 0)) }))) : ""}
       ${tile(t("kpi.noManager"), esc(F.num(none?.count || 0)), S.hasInvoices && none ? esc(t("mgr.kpi.noneSales", { amount: compactMoney(none.hufCur / 100, "HUF") })) : esc(t("kpi.noManagerSub")))}
     </section>
