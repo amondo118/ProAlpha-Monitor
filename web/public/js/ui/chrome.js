@@ -43,6 +43,7 @@ function renderUserMenu() {
       aria-label="${esc(t("user.menu"))}">${USER_ICON}</button>
     <div class="user-panel" role="menu"${open ? "" : " hidden"}>
       <div class="user-who"><b>${esc(u.name)}</b><span class="muted">${esc(u.email)}</span><span class="pill">${esc(roleName(u.role))}</span></div>
+      <div class="user-look">${themeButtons()}${accentButtons()}</div>
       <a href="#settings?s=account" role="menuitem">${esc(t("user.account"))}</a>
       <button type="button" class="link-btn" data-signout role="menuitem">${esc(t("user.signOut"))}</button>
     </div>`;

@@ -90,14 +90,37 @@ function applyPeriod(key) {
   route();
 }
 
-/* Theme: "auto" follows the OS setting (the default); light/dark override it.
-   The colours are CSS variables, so no re-render is needed. */
-document.addEventListener("change", (e) => {
-  if (e.target.id !== "theme") return;
-  const v = e.target.value;
-  if (v === "light" || v === "grey" || v === "dark") document.documentElement.dataset.theme = v;
-  else delete document.documentElement.dataset.theme;
-  try { if (v === "auto") localStorage.removeItem("theme"); else localStorage.setItem("theme", v); } catch { /* not saved */ }
+/* Theme (auto / light / grey / dark) and colour (accent: green / purple / yellow / blue / pink):
+   two attributes on <html>, the colours are CSS variables, so nothing is redrawn.
+   Remembered in this browser; applied before the page draws (index.html). */
+const THEMES = ["auto", "light", "grey", "dark"];
+const ACCENTS = ["green", "purple", "yellow", "blue", "pink"];
+const currentTheme = () => document.documentElement.dataset.theme || "auto";
+const currentAccent = () => document.documentElement.dataset.accent || "green";
+function themeButtons() {
+  return `<div class="seg theme-pick" role="group" aria-label="${esc(t("theme"))}">${THEMES.map((v) =>
+    `<button type="button" data-set-theme="${v}" aria-pressed="${v === currentTheme()}">${esc(t("theme." + v))}</button>`).join("")}</div>`;
+}
+function accentButtons() {
+  return `<div class="accent-pick" role="group" aria-label="${esc(t("accent"))}">${ACCENTS.map((v) =>
+    `<button type="button" class="swatch sw-${v}" data-set-accent="${v}" aria-pressed="${v === currentAccent()}" title="${esc(t("accent." + v))}"
+      aria-label="${esc(t("accent." + v))}"></button>`).join("")}</div>`;
+}
+document.addEventListener("click", (e) => {
+  const th = e.target.closest("[data-set-theme]"), ac = e.target.closest("[data-set-accent]");
+  if (!th && !ac) return;
+  const root = document.documentElement;
+  if (th) {
+    const v = th.dataset.setTheme;
+    if (v === "auto") delete root.dataset.theme; else root.dataset.theme = v;
+    try { if (v === "auto") localStorage.removeItem("theme"); else localStorage.setItem("theme", v); } catch { /* not saved */ }
+  } else {
+    const v = ac.dataset.setAccent;
+    if (v === "green") delete root.dataset.accent; else root.dataset.accent = v;
+    try { if (v === "green") localStorage.removeItem("accent"); else localStorage.setItem("accent", v); } catch { /* not saved */ }
+  }
+  document.querySelectorAll("[data-set-theme]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.setTheme === currentTheme()));
+  document.querySelectorAll("[data-set-accent]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.setAccent === currentAccent()));
 });
 
 document.addEventListener("change", (e) => {

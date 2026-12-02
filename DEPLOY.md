@@ -312,6 +312,43 @@ A szokásos frissítés elég (`git pull`, indító parancs `--build`-del). Amir
 - **Ellenőrzés:** a ⚠ oldal alján „Verzió: oldal v4.x · importer v4.x”, a kettő egyezzen;
   belépés nélkül a `data/data.json` 401-et ad (lásd fent).
 
+### Frissítés, ha már vannak felhasználók
+
+A fiókok, jelszavak, belépések, sablonok és a felszólítási napló az `auth-data` Docker-kötetben
+vannak (`/data/auth.db`), **nem a kódban**: a `git pull` és az újraépítés nem nyúl hozzájuk.
+
+1. **Mentés előtte** (biztonság kedvéért):
+
+   ```bash
+   sudo docker compose exec auth python -c "import sqlite3; s=sqlite3.connect('/data/auth.db'); s.backup(sqlite3.connect('/data/auth-backup.db'))"
+   ```
+
+   ```bash
+   sudo docker compose cp auth:/data/auth-backup.db ./auth-backup-$(date +%F).db
+   ```
+
+2. **Frissítés:** `sudo git pull`, majd az indító parancs `--build`-del (6. pont).
+3. **Az adatbázis-migráció magától fut** az `auth` indulásakor: az új táblákat
+   (`CREATE TABLE IF NOT EXISTS`) és oszlopokat (`ALTER TABLE … ADD COLUMN`, ha hiányzik)
+   hozzáadja, a meglévő sorokhoz nem nyúl. A bejelentkezett felhasználók bent maradnak.
+4. **Ellenőrzés:** `sudo docker compose exec auth python auth.py list` (megvannak-e a fiókok),
+   és belépés a böngészőben.
+
+**Soha ne futtasd a `docker compose down -v`-t:** a `-v` a köteteket (a fiókokat is) törli.
+Sima `down` / `restart` / `up -d --build` biztonságos.
+
+**Visszaállás egy régebbi verzióra** (`git checkout <verzió>` + indítás): a régebbi `auth` a
+neki ismeretlen új táblákat és oszlopot egyszerűen nem használja, a fiókok működnek.
+Ha mégis a mentésből kell visszaállni:
+
+```bash
+sudo docker compose cp ./auth-backup-ÉÉÉÉ-HH-NN.db auth:/data/auth.db
+```
+
+```bash
+sudo docker compose -f compose.yaml -f compose.prod.yaml restart auth
+```
+
 ## 7. Konfiguráció módosítása (`config/*.toml`)
 
 Az oszlopnevek, kódlisták, időszakok, a felszólító levél szövege (`felszolitas.toml`) a `config/` mappában vannak, és **újraindítás

@@ -30,8 +30,8 @@ function renderSettings(main) {
         ${row(t("set.fiscal"), `<b>${esc(new Intl.DateTimeFormat(F.loc, { month: "long" }).format(new Date(2026, fiscalStart(), 1)))}</b>`, t("set.fiscalHint"))}
         ${row(t("set.period"), `<span class="muted">${esc(periodOptionLabel(P.key))}</span>`, t("set.periodHint"))}
         ${row(t("set.newDays"), `<input type="number" id="new-days" min="1" max="365" value="${esc(CONFIG.newDays)}"> <span class="muted">${esc(t("set.days"))}</span>`, t("set.newDaysHint"))}
-        ${row(t("theme"), `<select id="theme"><option value="auto">${esc(t("theme.auto"))}</option><option value="light">${esc(t("theme.light"))}</option>
-          <option value="grey">${esc(t("theme.grey"))}</option><option value="dark">${esc(t("theme.dark"))}</option></select>`)}
+        ${row(t("theme"), themeButtons())}
+        ${row(t("accent"), accentButtons())}
         ${row(t("lang"), `<select id="lang"><option value="hu">Magyar</option><option value="en">English</option></select>`)}
         <h3>${esc(t("set.reset"))}</h3>
         <div class="set-actions">
@@ -52,7 +52,6 @@ function renderSettings(main) {
 
   // the page may already be gone (e.g. a field's change event fires as you navigate away)
   const msg = (id, text) => { const el = $(id); if (el) el.textContent = text; };
-  $("#theme").value = document.documentElement.dataset.theme || "auto";
   $("#lang").value = LANG;
   $("#period-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -78,7 +77,7 @@ function renderSettings(main) {
       if (act === "cols") Object.keys(localStorage).filter((k) => k.startsWith("cols:")).forEach((k) => localStorage.removeItem(k));
       if (act === "welcome") localStorage.removeItem("welcomed");
       if (act === "all") {
-        ["settings", "customPeriods", "period", "welcomed", "theme", "lang"].forEach((k) => localStorage.removeItem(k));
+        ["settings", "customPeriods", "period", "welcomed", "theme", "accent", "lang"].forEach((k) => localStorage.removeItem(k));
         Object.keys(localStorage).filter((k) => k.startsWith("cols:")).forEach((k) => localStorage.removeItem(k));
         location.reload();
         return;
