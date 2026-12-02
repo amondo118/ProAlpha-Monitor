@@ -38,7 +38,7 @@ INTERVAL = int(os.environ.get("IMPORT_INTERVAL", "60"))
 STABLE_SECONDS = int(os.environ.get("STABLE_SECONDS", "60"))
 FAKE = os.environ.get("FAKE_DATA", "0") == "1"
 SCHEMA_VERSION = 5
-VERSION = "4.5.0"  # keep equal to the VERSION file
+VERSION = "4.5.1"  # keep equal to the VERSION file
 
 
 def log(msg):

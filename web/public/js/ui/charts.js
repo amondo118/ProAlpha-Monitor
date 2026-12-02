@@ -83,7 +83,10 @@ const CUST_GRANS = ["year", "half", "quarter", "month"];
 
 const CUST_PERIODS = { year: 5, half: 8, quarter: 12, month: 24 };
 
-const custGran = () => (CUST_GRANS.includes(current.params.get("g")) ? current.params.get("g") : "year");
+/* Breakdown of the sales chart (customer and Ügyintéző page): from the link, else the last
+   one chosen (remembered in this browser), else by month */
+const custGran = () => (CUST_GRANS.includes(current.params.get("g")) ? current.params.get("g")
+  : CUST_GRANS.includes(SETTINGS.chartGran) ? SETTINGS.chartGran : "month");
 
 function granSwitch(active, grans) {
   return `<div class="seg" role="group" aria-label="${esc(t("sales.gran"))}">${grans.map((g) =>
@@ -115,6 +118,8 @@ function onGranSwitch(root, redraw) {
     const b = e.target.closest("button[data-gran]");
     if (!b) return;
     setParams({ g: b.dataset.gran });
+    SETTINGS.chartGran = b.dataset.gran;   // the next customer opens the same way
+    saveJson("settings", SETTINGS);
     b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
     redraw();
   });
