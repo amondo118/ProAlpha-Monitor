@@ -73,10 +73,11 @@ kapcsoló, ellenőrzések a ⚠ fülön).
 
 ## Kintlévőségek: negatív tételek megjelenítése (pénzügyi vezetői nézet)
 
-Az importer már besorol minden nyitott tételt (v4.2, README: „What each open item is”):
-számla, negatív számla, helyesbítő számla (az eredeti számlához kötve, ha az még nyitott),
-átvett tétel (régi rendszer, `Külső bizonylat`), egyéb. Semmi nem marad ki, az összeg
-egyezik a proALPHA-val. A felület ezt még nem használja; terv:
+Kész (v4.2–4.3): minden nyitott tétel besorolva (számla, negatív számla, helyesbítő számla,
+átvett tétel, egyéb), semmi nem marad ki; a helyesbítő számla az eredeti alatt, az azonos
+számú, pontosan ellentétes tételek ellentételezve; a táblában a fajta, a kifizetett eredeti
+számla linkje; szűrők: Összes, Lejárt, Éppen lejárt, Felszólítható, Nem lejárt, Negatív,
+Összekapcsolt. Még hátravan:
 
 - Partnerenként korosítás: nem lejárt, 1–30 … 90+, **párosítatlan negatív**, **egyenleg**.
 - Felszólítható: jelzés, ha a párosítatlan negatív fedezi a lejártat.
