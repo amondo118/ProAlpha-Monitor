@@ -208,7 +208,9 @@ invoice is still open (same customer and currency), both get `link` and `correct
 part applied). The same document number alone is never a link. Counts and HUF totals
 per kind are in the source info (`sources.receivables.kinds`). On the page a negative
 item shows its kind (corrective invoice, negative invoice, migrated item, other; hover:
-the invoice it corrects or its old number). A linked corrective invoice stays right below
+the invoice it corrects or its old number); days overdue come first. A corrective
+invoice whose original is no longer open says so ("a számla már nincs nyitva": the amount
+is owed back or to be offset). A linked corrective invoice stays right below
 its invoice (a coloured bar on the left), with the columns **Nyitott · Helyesbítve ·
 Maradék**; only what is left counts as overdue or dunnable. The button "Helyesbítő
 számlával" lists these pairs.

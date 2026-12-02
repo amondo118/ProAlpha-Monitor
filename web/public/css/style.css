@@ -502,3 +502,4 @@ tr.rv-linked-credit > td:nth-child(-n+2) a { color: var(--text-3); }
 .cell-sub { display: block; font-size: 12px; color: var(--text-3); font-weight: 400; white-space: nowrap; }
 td.num .cell-sub { text-align: right; }
 .state { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.cell-sub.long { white-space: normal; max-width: 230px; }

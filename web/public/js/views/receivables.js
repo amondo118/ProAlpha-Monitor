@@ -31,7 +31,7 @@ function negPill(r) {
 }
 /* Days late as a coloured pill: up to 30 days amber, beyond red */
 const latePill = (r) => (r.pair && !r.credit && r.rest <= 0 ? `<span class="pill ok">${esc(t("rv.credited"))}</span>`
-  : r.credit ? negPill(r) + (r.late > 0 ? ` <span class="muted">${esc(t("rv.days", { n: F.num(r.late) }))}</span>` : "")
+  : r.credit ? (r.late > 0 ? `<span class="muted">${esc(t("rv.days", { n: F.num(r.late) }))}</span> ` : "") + negPill(r)
   : r.late > 0 ? `<span class="pill ${r.late > 30 ? "bad" : "warn"}">${esc(t("rv.days", { n: F.num(r.late) }))}</span>`
   : `<span class="muted">${esc(t("rv.notDue"))}</span>`);
 
@@ -39,7 +39,9 @@ const latePill = (r) => (r.pair && !r.credit && r.rest <= 0 ? `<span class="pill
 function stateCell(r) {
   const dun = r.dunnable ? ` <span class="pill bad" title="${esc(t("rv.dunSince", { d: F.date(r.dunning_due) }))}">${esc(t("rv.dunShort"))}</span>`
     : r.late > 0 && r.dunning_due && !r.credit ? `<span class="cell-sub" title="${esc(t("rv.dunFrom", { d: F.date(r.dunning_due) }))}">${esc(t("rv.dunFromShort", { d: F.date(r.dunning_due) }))}</span>` : "";
-  const of = r.pair && r.credit ? `<span class="cell-sub">${creditedCell(r)}</span>` : "";
+  // a corrective invoice: the invoice it corrects; if that is no longer open, the amount is owed back
+  const of = r.pair && r.credit ? `<span class="cell-sub">${creditedCell(r)}</span>`
+    : r.credit && r.corrects ? `<span class="cell-sub long" title="${esc(t("rv.origClosedHint"))}">↑ ${esc(r.corrects)} · ${esc(t("rv.origClosed"))}</span>` : "";
   return `<span class="state">${latePill(r)}${dun}</span>${of}`;
 }
 
@@ -187,7 +189,7 @@ function customerReceivablesCard(c) {
       <thead><tr><th>${esc(t("col.invNumber"))}</th><th>${esc(t("rv.col.due"))}</th><th>${esc(t("rv.col.late"))}</th><th class="num">${esc(t("rv.col.open"))}</th>
         ${anyLinked ? `<th class="num">${esc(t("rv.col.credited"))}</th><th class="num">${esc(t("rv.col.rest"))}</th>` : ""}</tr></thead>
       <tbody>${rows.map((r) => `<tr${r.pair ? ` class="rv-linked${r.credit ? " rv-linked-credit" : ""}"` : ""}><td class="mono">${esc(r.id)}</td><td>${esc(F.date(r.due))}</td>
-        <td>${latePill(r)}${r.dunnable ? ` <span class="pill bad">${esc(t("rv.dunShort"))}</span>` : ""}</td>
+        <td>${stateCell(r)}</td>
         <td class="num">${fx(F.money(r.open, r.cur), r.cur, cents(r.open_huf))}</td>
         ${anyLinked ? `<td class="num">${creditedCell(r)}</td><td class="num"><b>${fx(F.money(r.rest, r.cur), r.cur, cents(r.rest_huf))}</b></td>` : ""}</tr>`).join("")}</tbody></table></div>
     <div class="card-foot"><a href="#receivables?q=${encodeURIComponent(c.id)}">${esc(t("rv.toTab"))}</a></div>
