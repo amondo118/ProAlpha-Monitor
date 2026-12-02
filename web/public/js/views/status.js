@@ -5,7 +5,8 @@
 function renderStatus(main) {
   const m = S.meta;
   const st = importStatus();
-  const exported = new Date(m.exported_at || m.generated_at), imported = new Date(m.generated_at);
+  const imported = new Date(m.generated_at);
+  const times = exportTimes(), oldest = st.oldest || { key: "customers", at: new Date(m.exported_at || m.generated_at) };
   const src = m.sources || {};
   const blocked = src.customers?.skipped_blocked || 0, blockedInv = src.invoices?.skipped_blocked || 0;
   const stateText = st.failed ? t("chk.failed", { n: st.failed }) : st.stale ? t("status.stale") : st.count ? t("status.warnings", { n: F.num(st.count) }) : t("status.okShort");
@@ -21,7 +22,7 @@ function renderStatus(main) {
   main.innerHTML = `
     <section class="kpis">
       ${tile(t("status.state"), `<span class="${stateCls}">${esc(stateText)}</span>`, st.failed ? t("chk.failedSub") : st.stale ? t("banner.stale", { n: Math.round(st.hours) }) : "", true)}
-      ${tile(t("status.exported"), esc(F.date(isoDate(exported))), `${F.dateTime(exported)} · ${agoText(Date.now() - exported)}`)}
+      ${tile(t("status.exportedOldest"), esc(F.date(isoDate(oldest.at))), `${t("status.ds." + oldest.key)} · ${F.dateTime(oldest.at)} · ${agoText(Date.now() - oldest.at)}`)}
       ${tile(t("status.imported"), esc(F.date(isoDate(imported))), `${F.dateTime(imported)} · ${agoText(Date.now() - imported)}`)}
       ${tile(t("status.blocked"), esc(F.num(blocked)), blockedInv ? t("status.blockedInv", { n: F.num(blockedInv) }) : "")}
     </section>
@@ -34,6 +35,9 @@ function renderStatus(main) {
         <div class="card-head"><h2>${esc(t("status.warningsTitle"))} (${esc(F.num(st.count))})</h2>
           ${shown.length > 8 ? `<input type="search" id="warn-filter" class="mono" placeholder="${esc(t("status.filter"))}" style="border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--surface)">` : ""}</div>
         ${st.stale ? `<div class="notice bad" style="margin-bottom:12px">${esc(t("banner.stale", { n: Math.round(st.hours) }))}</div>` : ""}
+        <dl class="rows export-times">${times.map((x) => `<div><dt>${esc(t("status.ds." + x.key))}<br><span class="mono muted">${esc(x.file)}</span></dt>
+          <dd class="${x.stale ? "delta-down" : ""}">${esc(F.dateTime(x.at))}<br><span class="muted" style="font-weight:400">${esc(agoText(Date.now() - x.at))}${
+            x.stale ? ` · ${esc(t("status.exportOld"))}` : ""}</span></dd></div>`).join("")}</dl>
         ${shown.length ? `<ul class="warn-list" id="warn-list">${shown.map((w) => `<li>${esc(warnTitle(w))}${refList(warnRefs(w))}</li>`).join("")}</ul>
           ${st.count > shown.length ? `<div class="card-foot">${esc(t("status.more", { n: F.num(st.count - shown.length) }))}</div>` : ""}`
           : `<div class="empty-state">${esc(t("status.noWarnings"))}</div>`}

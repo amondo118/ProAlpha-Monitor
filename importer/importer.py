@@ -38,7 +38,7 @@ INTERVAL = int(os.environ.get("IMPORT_INTERVAL", "60"))
 STABLE_SECONDS = int(os.environ.get("STABLE_SECONDS", "60"))
 FAKE = os.environ.get("FAKE_DATA", "0") == "1"
 SCHEMA_VERSION = 5
-VERSION = "4.3.5"  # keep equal to the VERSION file
+VERSION = "4.3.6"  # keep equal to the VERSION file
 
 
 def log(msg):
@@ -122,7 +122,9 @@ def build(files, cfg):
             part, source, w = receivables.build_receivables(found["nyitott_tetelek"], found["fizetesi_hataridok"], cfg, by_id, refs)
             warnings += w
             data.update(part)
-            sources["receivables"] = {**source, "exported_at": stamp(found["nyitott_tetelek"])}
+            sources["receivables"] = {**source, "exported_at": stamp(found["nyitott_tetelek"]),
+                                      "items_file": found["nyitott_tetelek"].name, "terms_file": found["fizetesi_hataridok"].name,
+                                      "terms_exported_at": stamp(found["fizetesi_hataridok"])}
         except Exception as e:  # everything else still updates
             warnings.insert(0, f"OPEN ITEMS EXPORT FAILED, previous open items kept: {e}")
             failed.append("receivables")

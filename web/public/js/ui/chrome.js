@@ -142,16 +142,35 @@ function computeChecks() {
   return checks;
 }
 
-/* Import health: warning count, failed checks, and whether the export is overdue. */
+/* Every export with its file time (shown on the ⚠ page). Each one is out of date after
+   CONFIG.staleHours (not counting weekends if SAP skips them); one is enough to warn. */
+function exportTimes() {
+  const m = S.meta, src = m?.sources || {}, list = [];
+  const add = (key, file, at) => { if (at) list.push({ key, file: file || "", at: new Date(at) }); };
+  add("customers", src.customers?.file, src.customers?.exported_at);
+  add("invoices", src.invoices?.file, src.invoices?.exported_at);
+  if (src.receivables) {
+    add("items", src.receivables.items_file || src.receivables.file, src.receivables.exported_at);
+    add("terms", src.receivables.terms_file, src.receivables.terms_exported_at);
+  }
+  if (!list.length && m) add("customers", "", m.exported_at || m.generated_at);
+  for (const x of list) {
+    x.hours = (Date.now() - x.at) / 3600000;
+    x.stale = !m.fake && x.hours > CONFIG.staleHours + (CONFIG.exportsOnWeekends ? 0 : 24 * weekendDaysBetween(x.at, new Date()));
+  }
+  return list;
+}
+
+/* Import health: warning count, failed checks, and whether an export is overdue. */
 function importStatus() {
   const m = S.meta;
   if (!m) return { count: 0, stale: false, hours: 0, failed: 0 };
-  const exported = new Date(m.exported_at || m.generated_at);
-  const hours = (Date.now() - exported) / 3600000;
-  const allowed = CONFIG.staleHours + (CONFIG.exportsOnWeekends ? 0 : 24 * weekendDaysBetween(exported, new Date()));
+  const times = exportTimes();
+  const oldest = times.reduce((a, x) => (!a || x.at < a.at ? x : a), null);
+  const hours = oldest ? oldest.hours : 0;
   if (!S.checks) S.checks = computeChecks();
   const failed = S.checks.filter((c) => !c.ok).length;
-  return { count: (m.warning_count || 0) + UI_ERRORS.length, stale: (!m.fake && hours > allowed) || failed > 0, hours, failed };
+  return { count: (m.warning_count || 0) + UI_ERRORS.length, stale: times.some((x) => x.stale) || failed > 0, hours, failed, oldest };
 }
 
 function agoText(ms) {
