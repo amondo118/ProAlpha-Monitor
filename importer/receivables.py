@@ -8,12 +8,20 @@ One output row per payment term that is still open:
     overdue = the due date (FizHatIdő) has passed; the page counts the days.
 Only the accounts that are customers in the customer export are kept: suppliers
 (4000…) and other accounts (e.g. a currency clearing account) are left out.
-Credit items (negative open amount) stay in, marked, so a customer's balance is right.
 
-An invoice and its credit note can both stay open in proALPHA with the same document
-number (e.g. +536 296 and −536 296). Such items are linked (link_credits): every row
-stays, the invoice shows what was credited and what is left ("rest"), and only the
-rest counts as overdue.
+Every open item stays (the total is what proALPHA's books say) and gets its kind
+("doc", classify_items), from the invoice export where it can be told:
+    invoice           an invoice (positive)
+    negative_invoice  an invoice with a negative amount (e.g. after a customer claim)
+    corrective        a corrective invoice ("helyesbítő számla", proALPHA type "Jóváírás");
+                      "corrects" = the original invoice, named on the original's row of the
+                      invoice export ("Helyesb. infó": "Helyesbítette: … bizonylatszám: 12000012")
+    migrated          taken over from the old system ("Külső bizonylat" = its old number,
+                      e.g. V-DEV-…, MOD-…; document number 20251231 is shared by all of them)
+    other             not in the invoice export: payments, transfers, manual postings
+    unknown           no invoice export to tell
+A corrective invoice whose original invoice is still open is linked to it ("link" on
+both, "corrected" = the part applied). The same document number alone is never a link.
 """
 
 from datetime import date, timedelta
@@ -23,8 +31,11 @@ import datasets
 from customers import id_key
 
 
-def build_receivables(items_path, terms_path, cfg, by_id):
-    """-> ({"receivables": [...]}, source meta, warnings)"""
+def build_receivables(items_path, terms_path, cfg, by_id, refs=None):
+    """refs: from the invoice export (invoices.build_invoices), None without it:
+        {"corrections": {(customer, corrective no.): original no.},
+         "kinds": {(customer, invoice no.): "invoice" | "fix"}}
+    -> ({"receivables": [...]}, source meta, warnings)"""
     warnings = []
     items, w = datasets.parse(items_path, "nyitott_tetelek", cfg)
     warnings += w
@@ -70,18 +81,14 @@ def build_receivables(items_path, terms_path, cfg, by_id):
             "dunning_due": dunning, "currency": item.get("currency") or item.get("currency_code"),
             "amount": item.get("amount"), "amount_huf": item.get("amount_huf"),
             "open": num(rest), "open_huf": num(rest_huf),
-            "partly": rest != D(t.get("amount")) or None,      # partly paid (or partly credited)
+            "partly": rest != D(t.get("amount")) or None,      # partly paid (or partly corrected)
             "level": t.get("dunning_level") or None, "blocked": t.get("blocked") or None,
-            "remark": item.get("remark"),
+            "remark": item.get("remark"), "external": item.get("external") or None,
         })
         if not due:
             mismatched.append({**ref, "note": "no due date"})
 
-    linked, unlinked = link_credits(out)
-    # not a warning: the page shows the linked items side by side (count in the source info)
-    # credits with their own document number (the usual credit note) can't be tied to an
-    # invoice from these exports: they stay credits and reduce the customer's balance
-    source_unlinked = len(unlinked)
+    kinds = classify_items(out, refs)
     if orphans:
         warnings.append(datasets.Warn(f"{terms_path.name}: {orphans} payment terms have no open item in {items_path.name} (FO_OP_Obj), skipped"))
     if closed_with_rest:
@@ -92,47 +99,65 @@ def build_receivables(items_path, terms_path, cfg, by_id):
                                       f"{datasets.id_list(x['id'] for x in mismatched)}", mismatched))
     source = {"file": f"{items_path.name} + {terms_path.name}", "rows": len(out), "items": len(items), "terms": len(terms),
               "other_accounts": len(other_accounts), "other_account_terms": sum(other_accounts.values()), "grace_days": grace,
-              "linked": len(linked), "credits_unlinked": source_unlinked}
+              "kinds": kinds}
     return {"receivables": out}, source, warnings
 
 
-def link_credits(rows):
-    """Link open invoices and open credits of the same customer, document number and
-    currency. The credits are applied to the invoices (oldest due date first); each
-    linked row gets:
-        pair      the link key (customer:document number), the same on both sides
-        credited  invoice: the part credited (positive, item currency); credit: the part used
-        rest      what is left: invoice >= 0, credit <= 0 (rest_huf: the same in HUF)
-    Rows keep their own open amounts, so the balance and the control totals don't change.
-    -> (refs of the linked rows, refs of credits left without an invoice)"""
+def classify_items(rows, refs):
+    """Set each row's "doc" (see the module doc) and link corrective invoices to their
+    still open original invoice (same customer and currency; several open terms of the
+    invoice: oldest due first):
+        both rows      link = "customer:original invoice no."
+        corrective     corrects = original invoice no. (also when the original is not open)
+        both rows      corrected = the part applied (item currency, positive)
+    Nothing is left out and no amount changes, so the totals still match proALPHA.
+    -> {doc: {"n": count, "huf": open HUF, "negative": count of negative rows}}"""
     from collections import defaultdict
     D = lambda v: Decimal(str(v or 0))
     num = lambda d: int(d) if d == d.to_integral_value() else float(d)
+    corrections = (refs or {}).get("corrections", {})
+    doc_kinds = (refs or {}).get("kinds", {})
+    for r in rows:
+        key = (r["customer_id"], r["id"])
+        negative = D(r["open"]) < 0
+        if refs is None:
+            r["doc"] = "unknown"
+        elif doc_kinds.get(key) == "fix" or key in corrections:
+            r["doc"] = "corrective"
+            if key in corrections:
+                r["corrects"] = corrections[key]
+        elif doc_kinds.get(key) == "invoice":
+            r["doc"] = "negative_invoice" if negative else "invoice"
+        elif r.get("external"):
+            r["doc"] = "migrated"
+        else:
+            r["doc"] = "other"
+    # link corrective invoices to their open original invoice
+    invoices = defaultdict(list)
+    for r in rows:
+        if r["doc"] == "invoice":
+            invoices[(r["customer_id"], r["id"], r["currency"])].append(r)
     groups = defaultdict(list)
     for r in rows:
-        groups[(r["customer_id"], r["id"], r["currency"])].append(r)
-    ref = lambda r: {"t": "inv", "id": r["id"], "c": r["customer_id"], "d": r["date"], "cur": r["currency"],
-                     "note": f"open {r['open']} {r['currency'] or ''}".strip()}
-    linked, unlinked = [], []
-    for (cust, doc, _), g in groups.items():
-        pos = sorted((r for r in g if D(r["open"]) > 0), key=lambda r: (r["due"] or "", r["date"] or ""))
-        neg = sorted((r for r in g if D(r["open"]) < 0), key=lambda r: (r["due"] or "", r["date"] or ""))
-        if not neg:
-            continue
-        if not pos:
-            unlinked += [ref(r) for r in neg]
-            continue
-        for side, other in ((pos, sum(-D(r["open"]) for r in neg)), (neg, sum(D(r["open"]) for r in pos))):
-            left = other   # what the other side can absorb
-            for r in side:
-                o = D(r["open"])
-                used = min(abs(o), left)
-                left -= used
-                rest = o - used if o > 0 else o + used
-                rest_huf = (D(r["open_huf"]) * rest / o).quantize(Decimal("0.01")) if o else Decimal(0)
-                r.update({"pair": f"{cust}:{doc}", "credited": num(used), "rest": num(rest), "rest_huf": num(rest_huf)})
-                linked.append(ref(r))
-    return linked, unlinked
+        if r["doc"] == "corrective" and r.get("corrects") and D(r["open"]) < 0:
+            if invoices.get((r["customer_id"], r["corrects"], r["currency"])):
+                groups[(r["customer_id"], r["corrects"], r["currency"])].append(r)
+    by_due = lambda x: (x["due"] or "", x["date"] or "")
+    for key, fixes in groups.items():
+        originals = invoices[key]
+        link = f"{key[0]}:{key[1]}"
+        for side, available in ((originals, sum(-D(f["open"]) for f in fixes)), (fixes, sum(D(o["open"]) for o in originals))):
+            for r in sorted(side, key=by_due):
+                used = min(abs(D(r["open"])), available)
+                available -= used
+                r.update({"link": link, "corrected": num(used)})
+    summary = {}
+    for r in rows:
+        x = summary.setdefault(r["doc"], {"n": 0, "huf": Decimal(0), "negative": 0})
+        x["n"] += 1
+        x["huf"] += D(r["open_huf"])
+        x["negative"] += D(r["open"]) < 0
+    return {k: {**v, "huf": float(v["huf"])} for k, v in sorted(summary.items())}
 
 
 def control_totals(rows):

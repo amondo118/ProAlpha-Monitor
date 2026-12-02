@@ -80,7 +80,8 @@ felismeres = ["id", "customer_id", "date", "net"]
 szamla_bf  = ["R"]
 ajanlat_bf = ["A"]
 
-# Ezek a számlatípusok (SzlT) negatív előjellel számítanak (jóváírás).
+# Ezek a számlatípusok (SzlT) negatív előjellel számítanak: a helyesbítő számlák
+# (proALPHA-ban a típus neve "Jóváírás"; az oldalon "helyesbítő számla").
 # Az Import állapota fülön látszik, milyen típusok érkeztek az exportban.
 negativ_tipusok = ["Jóváírás"]
 
@@ -100,6 +101,8 @@ clerk           = "Ügyintéző"          # a bizonylatot kiállító felhaszná
 net_check       = "Végösszeg"          # ellenőrzés: egyeznie kell a nettó összeggel; ha az üres, ez helyettesíti
 gross_check     = "Br. végösszeg"      # ugyanez a bruttóhoz
 rate            = "Valutaárf."         # árfolyam: 1 deviza hány forint (HUF számlán 1); ebből lesz a forintra átváltott összeg
+corrected_by    = "Helyesb. infó"      # az eredeti számla sorában: "Helyesbítette: … bizonylatszám: 12000012";
+                                       # ebből kötődik a helyesbítő számla a Kintlévőségekben a számlához
 # Ha az export egyszer saját forint-összeget ad (pl. "Végösszeg IP" kitöltve), az árfolyam helyett az is használható:
 # net_local     = "Végösszeg IP"
 # Fizetési adat (kiegyenlítés dátuma) nincs a számlafej-exportban, ezért a
@@ -129,6 +132,7 @@ amount_huf = "NyT-össz SP"          # ugyanez forintban
 currency   = "Pn"
 settled    = "Kiegyenl."            # teljes kiegyenlítés dátuma
 remark     = "Észrevétel1"
+external   = "Külső bizonylat"      # pl. a régi rendszer száma az átvett tételeknél (MOD-…, V-DEV-…)
 
 [fizetesi_hataridok]
 felismeres = ["op_id", "term_id", "due", "amount"]

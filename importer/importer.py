@@ -38,7 +38,7 @@ INTERVAL = int(os.environ.get("IMPORT_INTERVAL", "60"))
 STABLE_SECONDS = int(os.environ.get("STABLE_SECONDS", "60"))
 FAKE = os.environ.get("FAKE_DATA", "0") == "1"
 SCHEMA_VERSION = 5
-VERSION = "4.1.0"  # keep equal to the VERSION file
+VERSION = "4.2.0"  # keep equal to the VERSION file
 
 
 def log(msg):
@@ -92,7 +92,7 @@ def build(files, cfg):
     - Ügyintéző names that differ only in case/spacing are one person
       (shown with the most frequent spelling)
     - an invoice repeated on identical rows is counted once
-    - credit notes (configured invoice types) count negative
+    - corrective invoices (configured invoice types, "Jóváírás" in proALPHA) count negative
     """
     found, warnings = find_exports(files, cfg)
     if "vevok" not in found:
@@ -101,10 +101,11 @@ def build(files, cfg):
     warnings += w
     data = {"customers": customers_}
     sources = {"customers": {**source, "exported_at": stamp(found["vevok"])}}
-    failed = []
+    failed, refs = [], None
     if "szamlak" in found:
         try:
             part, source, w = invoices.build_invoices(found["szamlak"], cfg, by_id, blocked)
+            refs = part.pop("refs", None)
             warnings += w
             data.update(part)
             sources["invoices"] = {**source, "exported_at": stamp(found["szamlak"])}
@@ -118,7 +119,7 @@ def build(files, cfg):
         warnings.append(f"{found[pair[0]].name}: the open items need both exports; {missing} was not found, so open items are not shown")
     elif pair:
         try:
-            part, source, w = receivables.build_receivables(found["nyitott_tetelek"], found["fizetesi_hataridok"], cfg, by_id)
+            part, source, w = receivables.build_receivables(found["nyitott_tetelek"], found["fizetesi_hataridok"], cfg, by_id, refs)
             warnings += w
             data.update(part)
             sources["receivables"] = {**source, "exported_at": stamp(found["nyitott_tetelek"])}

@@ -46,6 +46,7 @@ FIELDS = {
         "gross_check": "amount",  # Bruttó telj.összeg: the same for Br. végösszeg
         "net_local": "amount",  # optional: net in HUF from the export; else net x rate
         "gross_local": "amount",
+        "corrected_by": "text",  # Helyesb. infó: "Helyesbítette: … bizonylatszám: 12000012" (the corrective invoice)
     },
     # Open items (proALPHA FO_OP): one row per booked item of a customer or supplier
     "nyitott_tetelek": {
@@ -58,6 +59,7 @@ FIELDS = {
         "currency": "currency",
         "settled": "date",       # Kiegyenl.: fully paid on
         "remark": "text",        # Észrevétel1 (e.g. "Stornózva")
+        "external": "text",      # Külső bizonylat: e.g. the old system's number of a migrated item (MOD-…, V-DEV-…)
     },
     # Payment terms of the open items (proALPHA FO_ZahlZiel): one or more per item
     "fizetesi_hataridok": {
@@ -74,7 +76,8 @@ FIELDS = {
 }
 # Columns that may legitimately be empty in every row (no "wrong column?" warning)
 MAY_BE_EMPTY = {
-    "nyitott_tetelek": {"settled", "remark"},
+    "szamlak": {"corrected_by"},
+    "nyitott_tetelek": {"settled", "remark", "external"},
     "fizetesi_hataridok": {"settled", "dunning_level", "dunning_due", "blocked", "discount", "discount_huf", "paid", "paid_huf"},
 }
 # The data.json key for each export

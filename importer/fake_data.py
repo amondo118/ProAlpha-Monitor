@@ -171,18 +171,21 @@ def write_customers(path, count=1800, seed=11):
     return out
 
 
-def write_invoices(path, customers, columns, seed=12):
+def write_invoices(path, customers, columns, seed=12, extra=()):
     """Fake document export in the real proALPHA format: comma-separated, quoted
     Hungarian amounts, UTF-8, the column titles configured in [szamlak.oszlopok]
     (a "#3" title gets 3 columns of that name, only the 3rd filled).
 
     Mixed document types in the BF column, as in the real export:
-      R   invoices (most of them); ~3% credit notes (SzlT = "Jóváírás")
+      R   invoices (most of them); ~3% corrective invoices (SzlT = "Jóváírás" in proALPHA)
       VFP a few (skipped with the default config: only R counts as sales)
       L   delivery notes: a copy of ~40% of the invoices (same amount) - must be skipped
       A   offers: several per customer and year, by the customer's Ügyintéző
       U   a few, skipped
-    About 10% of the documents appear twice (identical rows)."""
+    About 10% of the documents appear twice (identical rows).
+    extra: the invoices behind the open-items sample (invoices, negative invoices and
+    corrective invoices); an invoice that was corrected names its corrective invoice in
+    "Helyesb. infó", as proALPHA does."""
     import csv
     import math
     r = random.Random(seed)
@@ -200,15 +203,17 @@ def write_invoices(path, customers, columns, seed=12):
     rows = []
     number = {"R": 11000000, "VFP": 0, "L": 0, "A": 0, "U": 0}
 
-    def emit(bf, d, cid, cur, net, gross, clerk, kind="Számla"):
-        number[bf] += r.randint(1, 3) if bf == "R" else 1
+    def emit(bf, d, cid, cur, net, gross, clerk, kind="Számla", no=None, corrected_by=""):
+        if no is None:
+            number[bf] += r.randint(1, 3) if bf == "R" else 1
         rate = 1 if cur == "HUF" else round(RATE[cur] * r.uniform(0.92, 1.04), 2)
         values = {
-            "doc_id": f"PA1106:z:{r.getrandbits(128):032x}", "id": str(number[bf]), "customer_id": cid,
+            "doc_id": f"PA1106:z:{r.getrandbits(128):032x}", "id": no or str(number[bf]), "customer_id": cid,
             "date": d.strftime("%Y.%m.%d"), "tax_date": d.strftime("%Y.%m.%d"),
             "net": hu_amount(net), "gross": hu_amount(gross), "currency": iso_to_pn[cur],
             "net_check": hu_amount(net), "gross_check": hu_amount(gross),  # as in the real export: the same amounts
             "kind": kind, "cancelled": "Nem", "origin": bf, "clerk": clerk, "rate": hu_amount(rate),
+            "corrected_by": corrected_by,
         }
         row = [""] * len(header)
         for field, i in slot.items():
@@ -249,6 +254,14 @@ def write_invoices(path, customers, columns, seed=12):
             if r.random() < 0.01:
                 emit("U", d, cid, cur, net, net, clerk)
             d += timedelta(days=max(1, int(r.expovariate(per_year / 365))))
+    for x in extra:   # the open items' invoices (see write_open_items)
+        clerk = r.choice(CLERKS).lower()
+        note = ""
+        if x.get("fix_id"):
+            stamp = (x["date"] + timedelta(days=2)).strftime("%Y.%m.%d")
+            note = f"Helyesbítette: szamlazas ({stamp}, 10:15), bizonylatszám: {x['fix_id']}"
+        gross = x["amount"] if x["kind"] == "Számla" else abs(x["amount"])   # a corrective invoice is stored positive
+        emit("R", x["date"], x["customer"], x["cur"], round(gross / 1.27, 2), gross, clerk, kind=x["kind"], no=x["id"], corrected_by=note)
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, quoting=csv.QUOTE_MINIMAL)
         w.writerow(header)
@@ -258,8 +271,9 @@ def write_invoices(path, customers, columns, seed=12):
 def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, seed=13):
     """Fake open-items and payment-terms exports (;-separated, as the real ones),
     joined by FO_OP_Obj like proALPHA: open, overdue, partly paid and fully paid
-    invoices, small credit notes, plus rows of a supplier and a clearing account
-    that the importer must leave out."""
+    invoices, negative items (left out by the importer), invoices with an open
+    corrective invoice, plus rows of a supplier and a clearing account that the
+    importer must leave out. -> the corrective cases, for the invoice export."""
     import csv
     r = random.Random(seed)
     today = date.today()
@@ -274,20 +288,19 @@ def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, 
         return head, slot
     ih, islot = header(items_cols)
     th, tslot = header(terms_cols)
-    items, terms, number = [], [], 11500000
+    items, terms, number, docs = [], [], 11500000, []   # docs: the invoices behind the items
     d = lambda x: x.strftime("%Y.%m.%d") if x else ""
 
-    def add(account, cur, doc_date, amount, days, paid_share, settled=None, credit=False, same_number=False):
+    def add(account, cur, doc_date, amount, days, paid_share, settled=None, credit=False, number_from=12):
         nonlocal number
-        if not same_number:
-            number += r.randint(1, 4)
+        number += r.randint(1, 4)
         op, zz = f"PA1266:z:{r.getrandbits(128):032x}", f"PA1277:z:{r.getrandbits(128):032x}"
         rate = 1 if cur == "HUF" else RATE[cur] * r.uniform(0.95, 1.03)
         amount = -amount if credit else amount
         huf = round(amount * rate, 0 if cur == "HUF" else 2)
         due = doc_date + timedelta(days=days)
         paid = round(amount * paid_share, 2)
-        values_i = {"op_id": op, "account": account, "id": str(number if not credit or same_number else number + 900000), "date": d(doc_date),
+        values_i = {"op_id": op, "account": account, "id": str(number if not credit else number + 100000 if number_from == 11 else number - 11500000 + number_from * 1000000), "date": d(doc_date),
                     "amount": hu_amount(amount), "amount_huf": hu_amount(huf), "currency": iso_to_pn[cur],
                     "settled": d(settled), "remark": ""}
         values_t = {"op_id": op, "term_id": zz, "due": d(due), "dunning_due": d(due + timedelta(days=10)),
@@ -302,6 +315,7 @@ def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, 
         for f, i in tslot.items():
             row[i] = values_t.get(f, "")
         terms.append(row)
+        return values_i["id"]
 
     for cid, created, cur, terms_days, manager in customers:
         if r.random() > 0.35:
@@ -311,17 +325,30 @@ def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, 
             doc = today - timedelta(days=r.randint(5, 170))
             amount = round(r.lognormvariate(13.6, 0.9) / RATE[cur], 0 if cur == "HUF" else 2)
             kind = r.random()
+            invoice = lambda no, amt, kind="Számla", **k: docs.append({"customer": cid, "id": no, "date": doc, "cur": cur,
+                                                                       "amount": amt, "kind": kind, **k})
+            small = round(amount * 0.05, 0 if cur == "HUF" else 2)
             if kind < 0.25:      # already paid: in the export, but closed
-                add(cid, cur, doc, amount, days, 1, settled=doc + timedelta(days=days + r.randint(-5, 20)))
+                invoice(add(cid, cur, doc, amount, days, 1, settled=doc + timedelta(days=days + r.randint(-5, 20))), amount)
             elif kind < 0.40:    # partly paid
-                add(cid, cur, doc, amount, days, r.uniform(0.2, 0.8))
-            elif kind < 0.45:    # small credit note
-                add(cid, cur, doc, round(amount * 0.05, 2), days, 0, credit=True)
-            elif kind < 0.47:    # invoice and its credit with the same number, both still open (fully or partly credited)
-                add(cid, cur, doc, amount, days, 0)
-                add(cid, cur, doc, amount if r.random() < 0.6 else round(amount * 0.3, 2), days, 0, credit=True, same_number=True)
+                invoice(add(cid, cur, doc, amount, days, r.uniform(0.2, 0.8)), amount)
+            elif kind < 0.42:    # a negative invoice (e.g. after a claim)
+                invoice(add(cid, cur, doc, small, days, 0, credit=True, number_from=11), -small)
+            elif kind < 0.44:    # a corrective invoice whose invoice is already paid
+                paid_no = add(cid, cur, doc, amount, days, 1, settled=doc + timedelta(days=days))
+                fix_id = add(cid, cur, doc + timedelta(days=2), small, days, 0, credit=True)
+                invoice(paid_no, amount, fix_id=fix_id)
+                invoice(fix_id, -small, "Jóváírás")
+            elif kind < 0.45:    # a payment on account / manual posting: not in the invoice export
+                add(cid, cur, doc, small, days, 0, credit=True, number_from=20)
+            elif kind < 0.48:    # an open invoice and its open corrective invoice
+                no = add(cid, cur, doc, amount, days, 0)
+                fix = amount if r.random() < 0.3 else round(amount * r.uniform(0.05, 0.4), 0 if cur == "HUF" else 2)
+                fix_id = add(cid, cur, doc + timedelta(days=2), fix, days, 0, credit=True)
+                invoice(no, amount, fix_id=fix_id)
+                invoice(fix_id, -fix, "Jóváírás")
             else:
-                add(cid, cur, doc, amount, days, 0)
+                invoice(add(cid, cur, doc, amount, days, 0), amount)
     for _ in range(5):           # a supplier and a currency clearing account: must be left out
         add("4001327", "EUR", today - timedelta(days=40), 1500, 30, 0)
         add("389999", "EUR", today - timedelta(days=200), 5000, 0, 0)
@@ -330,21 +357,23 @@ def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, 
             w = csv.writer(f, delimiter=";")
             w.writerow(head)
             w.writerows(rows)
+    return docs
 
 
 def write_all(folder, cfg):
     folder = Path(folder)
     customers = write_customers(folder / "vevok_minta.csv")
     files = [folder / "vevok_minta.csv"]
-    inv = cfg["columns"].get("szamlak", {}).get("oszlopok")
-    if inv:
-        write_invoices(folder / "szamlak_minta.csv", customers, inv)
-        files.append(folder / "szamlak_minta.csv")
     items = cfg["columns"].get("nyitott_tetelek", {}).get("oszlopok")
     terms = cfg["columns"].get("fizetesi_hataridok", {}).get("oszlopok")
+    docs = []
     if items and terms:
-        write_open_items(folder / "nyitott_minta.csv", folder / "fizhat_minta.csv", customers, items, terms)
+        docs = write_open_items(folder / "nyitott_minta.csv", folder / "fizhat_minta.csv", customers, items, terms)
         files += [folder / "nyitott_minta.csv", folder / "fizhat_minta.csv"]
+    inv = cfg["columns"].get("szamlak", {}).get("oszlopok")
+    if inv:
+        write_invoices(folder / "szamlak_minta.csv", customers, inv, extra=docs)
+        files.append(folder / "szamlak_minta.csv")
     return files
 
 

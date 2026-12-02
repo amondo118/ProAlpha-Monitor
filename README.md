@@ -188,22 +188,30 @@ are customers in the customer export are shown: suppliers (4000…) and other ac
 and count in a customer's balance, never as overdue. Checked against proALPHA's own
 list for two customers (number of overdue items, amounts, due and dunning dates).
 
-**An invoice and its credit with the same number.** proALPHA can keep both open (e.g.
-NORSI 20251231: +536 296 and −536 296). Open items of the same customer, document number
-and currency with opposite signs are **linked** (`link_credits` in `receivables.py`):
-both rows stay (the balance and the control totals don't change), the credit is applied
-to the invoice(s), oldest due date first, and each row gets the credited part and what
-is **left** (`rest`). Only what is left counts as overdue or dunnable: a fully credited
-invoice is "jóváírva", not late. On the tab and on the customer page the two rows stay
-together (the credit right below its invoice, a coloured bar on the left), with the
-columns **Nyitott · Jóváírva · Maradék**; the "Jóváírva" link (hover: the other item)
-shows the pair alone. A credit with its own number (the usual credit note) can't be tied
-to an invoice from these exports: it stays a credit in the customer's balance.
+**What each open item is** (`classify_items` in `receivables.py`, data only for now; the
+page doesn't show it yet). Every item stays, negative ones too, so the total matches
+proALPHA. Each gets a `doc` kind, told from the invoice export:
+
+| `doc` | What | How it is recognised |
+|---|---|---|
+| `invoice` | invoice | in the invoice export, positive |
+| `negative_invoice` | invoice with a negative amount (e.g. after a claim, 11001667) | in the invoice export as "Számla", negative |
+| `corrective` | corrective invoice (helyesbítő számla, proALPHA type "Jóváírás", e.g. 12000012) | type in `negativ_tipusok`, or named by an invoice's `Helyesb. infó` |
+| `migrated` | taken over from the old system (number 20251231, shared by hundreds) | `Külső bizonylat` filled (old number: `V-DEV-…`, `MOD-…`) |
+| `other` | payment, transfer, manual posting | not in the invoice export |
+| `unknown` | – | no invoice export |
+
+A corrective invoice names its original through the **original's** row of the invoice
+export: `Helyesb. infó` = "Helyesbítette: … bizonylatszám: 12000012" (column
+`corrected_by`). The corrective item gets `corrects` = the original invoice no.; if that
+invoice is still open (same customer and currency), both get `link` and `corrected` (the
+part applied). The same document number alone is never a link. Counts and HUF totals
+per kind are in the source info (`sources.receivables.kinds`).
 
 The tab: overdue / dunnable / not due totals (HUF, split by currency on hover), the
 longest overdue item, age buttons (1–30, 31–60, 61–90, 90+ days, dunnable, not due,
-credits, linked with a credit), filters for Ügyintéző and partner, the items table (partner, Ügyintéző,
-invoice no., date, due, days overdue, dunnable, open, credited, left, invoice amount, partly paid,
+credits), filters for Ügyintéző and partner, the items table (partner, Ügyintéző,
+invoice no., date, due, days overdue, dunnable, open amount, invoice amount, partly paid,
 dunning level, remark) or one row per partner (overdue, dunnable, not due, credits,
 balance), CSV export. A customer's page lists its open items; an Ügyintéző's page
 shows the overdue total of their customers. The tab only appears when both exports are
@@ -239,7 +247,8 @@ Other columns used (see `[szamlak.oszlopok]`):
 | Nettó telj.összeg / Bruttó telj.összeg | `net` / `gross` | the amounts used for sales |
 | Végösszeg / Br. végösszeg | `net_check` / `gross_check` | checks: must equal the amounts above; stand in when those are empty |
 | Pn | `currency` | same code list as the customer export |
-| SzlT | `kind` | types listed in `negativ_tipusok` (default "Jóváírás") count negative |
+| SzlT | `kind` | types listed in `negativ_tipusok` (default "Jóváírás" = corrective invoice) count negative |
+| Helyesb. infó | `corrected_by` | on an invoice that was corrected: the corrective invoice's number (links it in the open items) |
 | Ügyintéző | `clerk` | the user who issued the document (e.g. `csikos.tamas`). Offers go to this Ügyintéző; pair user names with the customer export's names in `[ugyintezok]` of `config/kodlistak.toml` if they differ |
 
 - Currencies are never added together; every total is per currency.

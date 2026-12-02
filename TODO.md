@@ -71,56 +71,40 @@ kapcsoló, ellenőrzések a ⚠ fülön).
 - **Összekötés:** a meglévő adatokkal bizonylatszám, vevőszám és főkönyvi szám szerint.
 - **Megjelenés:** külön fül vagy az Áttekintés / Értékesítés kiegészítése, a céltól függően.
 
-## Kintlévőségek: negatív tételek kihagyása
+## Kintlévőségek: negatív tételek megjelenítése (pénzügyi vezetői nézet)
 
-A negatív nyitott tételek (eddig „jóváírás”-ként mutatva: 12… jóváírók, régi rendszerből
-átvett `MOD-…` módosítók a 20251231 gyűjtőszámon, 11… negatívok, befizetések, kézi
-könyvelések) **teljesen maradjanak ki** a Kintlévőségekből: se a táblában, se az
-összegekben, se a vevő egyenlegében.
+Az importer már besorol minden nyitott tételt (v4.2, README: „What each open item is”):
+számla, negatív számla, helyesbítő számla (az eredeti számlához kötve, ha az még nyitott),
+átvett tétel (régi rendszer, `Külső bizonylat`), egyéb. Semmi nem marad ki, az összeg
+egyezik a proALPHA-val. A felület ezt még nem használja; terv:
 
-- **Kivétel:** ha a negatív tétel biztosan hozzá van kötve egy számlához (a számlaexport
-  hivatkozása alapján, lásd lent), akkor a számla mellett jelenjen meg, és csökkentse azt.
-- A kihagyott tételek száma és összege a ⚠ oldalon a forrásnál látszódjon (nem
-  figyelmeztetésként).
-- Ezzel együtt a v4.1-es azonos számú párosítás kikapcsolandó: a 20251231 nem egyedi szám
-  (210 tételnél szerepel), így egy vevőn belül nem összetartozó tételeket is összevonhat.
-- A gyűjtőszámú (20251231) tételeknél a `Külső bizonylat` (a régi számlaszám) legyen a
-  megjelenített szám.
+- Partnerenként korosítás: nem lejárt, 1–30 … 90+, **párosítatlan negatív**, **egyenleg**.
+- Felszólítható: jelzés, ha a párosítatlan negatív fedezi a lejártat.
+- Tételesen a valódi megnevezés (helyesbítő számla / negatív számla / átvett tétel /
+  egyéb), a helyesbítő számla az eredeti alatt, Helyesbítve / Maradék oszloppal.
+- „Párosítatlan negatív tételek” lista a könyvelésnek, kor szerint.
+- ⚠ oldal: egyeztető sor (összes nyitott = pozitív + negatív), fajtánként.
+- A v4.1-es „jóváírás” feliratok és a „Jóváírással párosítva” gomb helyett a fenti.
+- Kérdések: mik a 20…, 70… és rövid számú negatív tételek (befizetés, pénztár, kézi)?
+  Felszólítás fedezett lejártnál? Lejárt bruttó vagy nettó a csempéken?
 
-### Negatív tételek felismerése (a számlaexport alapján)
+### Az igazolt példák (a besorolás alapja)
 
-A nyitott tétel `BizSz`-e a számlaexport `BizSz`-ével párosítható (11…, 12… számok).
+- **12000012** (3000319, −54 661 Ft, nyitott) helyesbítő számla: a **11000742** számlát
+  helyesbíti. A hivatkozás az eredeti számla sorában van: `Helyesb. infó` = „Helyesbítette:
+  szamlazas (2026.09.24, 12:23), bizonylatszám: 12000012”. Megnézendő még a 12000012
+  saját sora (`SzlT` = Jóváírás? van-e visszahivatkozás, pl. `HelysbSzla`).
+- **11001667** (3000368, −745,65 EUR, nyitott) negatív számla: `SzlT` = Számla, `Hely` =
+  Nem, semmi nem hivatkozik rá; fejszöveg „Claim number: …” (reklamáció).
+- **20251231**: 210 nyitott tétel közös száma, a régi rendszerből átvett tételek; a régi
+  szám a `Külső bizonylat`-ban (`V-DEV-…`, `V-EU-…` számla, `MOD-…` módosító).
 
-| Negatív nyitott tétel | Felismerés | Mi legyen vele |
-|---|---|---|
-| Jóváírás, eredeti számlával | a számlaexportban az **eredeti számla** sorában: `Helyesb. infó` = „Helyesbítette: … bizonylatszám: <jóváírás száma>” (és `Hely` = Igen) | a számla mellett, csökkenti azt (ha a számla még nyitott) |
-| Jóváírás, nyitott számla nélkül | az eredeti számla már ki van egyenlítve vagy nincs meg | kimarad |
-| Negatív számla (pl. 11001667, EUR, spanyol vevő) | `SzlT` = Számla, negatív | kimarad |
-| Nem számla (befizetés, átvezetés, régi `MOD-…`) | nincs a számlaexportban | kimarad |
+### Még hátravan
 
-Igazolt példa (2026-12-02): a 12000012 jóváírás (3000319, −54 661 Ft, nyitott) a
-**11000742** számlát helyesbíti: a 11000742 sorában `Helyesb. infó` = „Helyesbítette:
-szamlazas (2026.09.24, 12:23), bizonylatszám: 12000012”. A hivatkozás tehát az eredeti
-számla soránál van, nem a jóváírásénál. Még megnézendő: a 12000012 saját sora a
-számlaexportban (`SzlT` = Jóváírás? van-e benne visszahivatkozás, pl. `HelysbSzla`).
-Igazolt példa a negatív számlára: a **11001667** (3000368, −745,65 EUR, nyitott) a
-számlaexportban `BF` = R, `SzlT` = Számla, `Hely` = Nem, `Helyesb. infó` üres, és egyetlen
-számla sem hivatkozik rá. Fejszövege: „Claim number: …” – reklamáció miatti negatív
-számla (bizonylatdátum 2026.07.16, rögzítve 2026.11.19). Kimarad.
-Ha a számlaexport hiányzik: tartalékként a számsor (12… jóváírás) az `oszlopok.toml`-ból.
-
-## Jóváírások: ami még hátravan
-
-A Kintlévőségekben az azonos számú, egyszerre nyitott számla és jóváírás össze van
-kapcsolva (v4.1, README: „An invoice and its credit with the same number”). Később:
-
-- Saját számú jóváírás (a szokásos 12… jóváíró számla) összekötése a számlájával a
-  számlaexport hivatkozása alapján: a 11001096-os számlánál a `Helyesb. infó` ezt írja:
-  „Helyesbítette: … bizonylatszám: 12000066”; esélyes még a `HelysbSzla` és a `StoSzámla`.
-  Mintakészítő: `tools/jovairas_minta.py` (a kimenetét kell megnézni).
 - A régi rendszerből átvett `MOD-…` módosítók összekötése a `V-…` számlákkal, ha a régi
   hivatkozás valahol megvan.
-- Ugyanez az Értékesítés számlalistájában.
+- A helyesbítő számla és az eredetije az Értékesítés számlalistájában is.
+- Mintakészítő a valódi adatok ellenőrzéséhez: `tools/jovairas_minta.py`.
 
 ## Nyitott kérdések
 
