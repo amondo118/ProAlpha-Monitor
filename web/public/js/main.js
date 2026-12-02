@@ -95,7 +95,7 @@ function applyPeriod(key) {
 document.addEventListener("change", (e) => {
   if (e.target.id !== "theme") return;
   const v = e.target.value;
-  if (v === "light" || v === "dark") document.documentElement.dataset.theme = v;
+  if (v === "light" || v === "grey" || v === "dark") document.documentElement.dataset.theme = v;
   else delete document.documentElement.dataset.theme;
   try { if (v === "auto") localStorage.removeItem("theme"); else localStorage.setItem("theme", v); } catch { /* not saved */ }
 });

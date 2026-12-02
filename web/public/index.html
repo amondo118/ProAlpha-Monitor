@@ -6,7 +6,7 @@
   <title>ProAlpha Monitor</title>
   <script>
     /* Apply the saved theme before the page draws (no flash). No saved choice = follow the OS. */
-    try { var th = localStorage.getItem("theme"); if (th === "light" || th === "dark") document.documentElement.dataset.theme = th; } catch (e) {}
+    try { var th = localStorage.getItem("theme"); if (th === "light" || th === "grey" || th === "dark") document.documentElement.dataset.theme = th; } catch (e) {}
   </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
