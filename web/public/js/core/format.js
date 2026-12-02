@@ -22,21 +22,26 @@ function buildFormatters() {
     money: (v, cur) => (v == null ? "" : curFmt(cur)?.format(v) ?? `${nf({ maximumFractionDigits: 2 }).format(v)} ${cur || ""}`.trim()),
     /* "41,3 M Ft" split into number and unit, for the big KPI style. One decimal, but
        never rounded to a whole number: 2,96 Mrd stays 2,96 (not 3); 22,09 Mrd is 22,1. */
+    // Shortened amount for tiles and buttons: always two decimals once shortened
+    // (21,20 Mrd Ft, 5,07 M EUR, 162,50 E Ft); a small amount (under a thousand) as it is.
     compactParts: (v, cur) => {
-      const parts = (digits) => {
-        const f = curFmt(cur, { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: digits });
-        if (!f) return { num: nf({ notation: "compact", maximumFractionDigits: digits }).format(v), unit: cur || "", whole: false };
-        let num = "", unit = [], whole = true;
-        for (const p of f.formatToParts(v)) {
-          if (p.type === "fraction") whole = false;
+      const opts = { notation: "compact", minimumFractionDigits: 2, maximumFractionDigits: 2 };
+      const f = curFmt(cur, opts);
+      if (!f) return { num: nf(opts).format(v), unit: cur || "" };
+      let num = "", unit = [], short = false;
+      for (const p of f.formatToParts(v)) {
+        if (["integer", "group", "decimal", "fraction", "minusSign", "plusSign"].includes(p.type)) num += p.value;
+        else if (p.type === "compact") { short = true; unit.push(p.value); }
+        else if (p.type === "currency") unit.push(p.value);
+      }
+      if (!short) {   // not shortened: the plain amount, as everywhere else
+        num = ""; unit = [];
+        for (const p of curFmt(cur, {}).formatToParts(v)) {
           if (["integer", "group", "decimal", "fraction", "minusSign", "plusSign"].includes(p.type)) num += p.value;
-          else if (p.type === "compact" || p.type === "currency") unit.push(p.value);
+          else if (p.type === "currency") unit.push(p.value);
         }
-        return { num, unit: unit.join(" "), whole };
-      };
-      let r = parts(1);
-      if (r.whole) r = parts(2);   // one decimal would round to a whole number: keep two
-      return { num: r.num, unit: r.unit };
+      }
+      return { num, unit: unit.join(" ") };
     },
     axis: (v) => nf({ notation: "compact", maximumFractionDigits: 1 }).format(v),
     num: (v) => (v == null ? "" : nf({ maximumFractionDigits: 2 }).format(v)),
