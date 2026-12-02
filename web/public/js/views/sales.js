@@ -197,7 +197,7 @@ function drawSales(host, currencies) {
   const partOf = (mix, c) => mix?.get(c) || { v: 0, h: 0 };
   const partHtml = (mix, c) => { const x = partOf(mix, c);
     return x.v ? (c === "HUF" ? esc(F.money(x.v / 100, "HUF")) : fx(F.money(x.v / 100, c), c, x.h)) : `<span class="muted">–</span>`; };
-  const change = (a, b) => (b ? `<span class="${a >= b ? "delta-up" : "delta-down"}">${esc(F.signedPct((a - b) / Math.abs(b)))}</span>` : "–");
+  const change = (a, b) => changeHtml(a, b, unit);   // in the shown currency (SUM: HUF); hover: how much
   const rangeText = `${F.date(range.from)} – ${F.date(range.to)}`;
   const prevText = pFrom ? `${F.date(pFrom)} – ${F.date(pTo)}` : t("sales.noCompare");
 

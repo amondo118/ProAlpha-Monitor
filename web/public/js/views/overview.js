@@ -14,8 +14,8 @@ function renderOverview(main) {
 
   const tile = (href, label, value, sub, hl = false) =>
     `<a class="kpi${hl ? " hl" : ""}" href="${href}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></a>`;
-  const deltaHtml = (now, prev, key = "cust.vsPrev") => (prev
-    ? `<span class="${now >= prev ? "delta-up" : "delta-down"}">${esc(t(key, { pct: F.signedPct((now - prev) / Math.abs(prev)) }))}</span>` : "");
+  const deltaHtml = (now, prev, key = "cust.vsPrev", cur = "HUF") => (prev
+    ? `<span ${deltaAttrs(now, prev, cur, 100)}>${esc(t(key, { pct: F.signedPct((now - prev) / Math.abs(prev)) }))}</span>` : "");
   const pmItems = [...S.managers.values()].filter((m) => m.key !== NONE).sort((a, b) => b.count - a.count).map((m) => ({
     label: pmLink(m.key), value: m.count,
     tip: `${pmName(m.key)}\n${t("chart.customersN", { n: F.num(m.count) })}\n${t("kpi.newYtd", { p: P.short })}: ${m.newYtd}`,
@@ -116,7 +116,7 @@ function renderOverview(main) {
     const now = curMix.get(cur) || { v: 0, h: 0 }, before = prevMix.get(cur) || { v: 0, h: 0 };
     const huf = cur === "HUF" ? "" : `≈ ${compactMoney(now.h / 100, "HUF")}`;
     return tile(`#sales?cur=${cur}`, t("kpi.salesCur", { p: P.short, cur }), bigAmount(now.v / 100, cur, cur === "HUF" ? "" : `≈ ${F.money(now.h / 100, "HUF")}`),
-      [deltaHtml(now.v, before.v), huf ? `<span class="muted">${esc(huf)}</span>` : ""].filter(Boolean).join("<br>"));
+      [deltaHtml(now.v, before.v, "cust.vsPrev", cur), huf ? `<span class="muted">${esc(huf)}</span>` : ""].filter(Boolean).join("<br>"));
   };
   main.innerHTML = `
     <section class="kpis">
@@ -175,7 +175,7 @@ function periodTableCard(keys, g, per, prevKeys) {
       <td class="num muted">${oth ? tipWrap(esc(F.money(oth / 100, "HUF")), otherTip) : "–"}</td>
       <td class="num"><b>${tipWrap(esc(F.money(total / 100, "HUF")), mixTip(mix))}</b></td>
       ${P.prevFrom ? `<td class="num muted" title="${esc(prevKeys?.[i] ? periodLabel(prevKeys[i], g) : "")}">${esc(F.money(prev / 100, "HUF"))}</td>
-      <td class="num">${changeHtml(total, prev)}</td>` : ""}</tr>`;
+      <td class="num">${changeHtml(total, prev, "HUF")}</td>` : ""}</tr>`;
   });
   return `<section class="card">
     <div class="card-head"><h2>${esc(t("ov.table"))}</h2><span class="sub">${esc(`${amtWord()}, ${P.short} (${F.date(P.from)} – ${F.date(P.to)})`)}</span></div>
@@ -187,7 +187,7 @@ function periodTableCard(keys, g, per, prevKeys) {
       <tfoot><tr><th>${esc(t("ov.t.total"))}</th>${cell(sum.hufV, "HUF")}${cell(sum.eurV, "EUR")}${cell(sum.eurH, "HUF", "muted")}
         <td class="num muted">${sum.otherH ? esc(F.money(sum.otherH / 100, "HUF")) : "–"}</td>
         <td class="num"><b>${tipWrap(esc(F.money(sum.total / 100, "HUF")), mixTip(sum.mix))}</b></td>
-        ${P.prevFrom ? `<td class="num muted">${esc(F.money(sum.prev / 100, "HUF"))}</td><td class="num">${changeHtml(sum.total, sum.prev)}</td>` : ""}</tr></tfoot>
+        ${P.prevFrom ? `<td class="num muted">${esc(F.money(sum.prev / 100, "HUF"))}</td><td class="num">${changeHtml(sum.total, sum.prev, "HUF")}</td>` : ""}</tr></tfoot>
     </table></div>
     <div class="card-foot">${esc(t("ov.t.note"))}</div>
   </section>`;

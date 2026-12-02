@@ -12,7 +12,7 @@ function renderManager(main) {
   const name = pmName(key);
   document.title = `${name} – ${t("app.title")}`;
   const tile = (label, value, sub, hl = false) => `<div class="kpi${hl ? " hl" : ""}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
-  const deltaText = (a, b, k = "cust.vsPrev") => (b ? `<span class="${a >= b ? "delta-up" : "delta-down"}">${esc(t(k, { pct: F.signedPct((a - b) / Math.abs(b)) }))}</span>` : "");
+  const deltaText = (a, b, k = "cust.vsPrev") => (b ? `<span ${deltaAttrs(a, b, "HUF", 100)}>${esc(t(k, { pct: F.signedPct((a - b) / Math.abs(b)) }))}</span>` : "");
 
   // last month (HUF), active customers, industries, top customer
   const lmKey = periodKey(isoDate(new Date(YEAR, NOW.getMonth() - 1, 1)), "month"), lmPrevKey = periodKey(isoDate(new Date(YEAR, NOW.getMonth() - 2, 1)), "month");

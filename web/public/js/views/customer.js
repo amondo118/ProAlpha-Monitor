@@ -35,7 +35,7 @@ function renderCustomer(main) {
     const yearsSpan = st.firstYear ? (st.firstYear === st.lastYear ? `${st.firstYear}` : `${st.firstYear}–${st.lastYear}`) : "";
     kpis = [
       kpiTile(t("cust.revenueYtd", { p: P.short }), bigMoney(ytd, st.cur, st.cur === "HUF" ? "" : `≈ ${F.money((st.mixCur.get(st.cur)?.h || 0) / 100, "HUF")}`),
-        (delta == null ? esc(t("cust.noPrev")) : `<span class="${delta >= 0 ? "delta-up" : "delta-down"}">${esc(t("cust.vsPrev", { pct: F.signedPct(delta) }))}</span>`) + others(st.ytd) + hufLine(st.mixCur), true),
+        (delta == null ? esc(t("cust.noPrev")) : `<span ${deltaAttrs(ytd, prev, st.cur, 1)}>${esc(t("cust.vsPrev", { pct: F.signedPct(delta) }))}</span>`) + others(st.ytd) + hufLine(st.mixCur), true),
       S.hasPayments
         ? kpiTile(t("cust.openInvoices"), bigMoney(st.main(st.open), st.cur),
           esc(st.overdueN ? t("cust.overdueCount", { n: st.openN, o: st.overdueN }) : t("cust.openCount", { n: st.openN })) + others(st.open))

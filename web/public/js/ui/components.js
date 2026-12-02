@@ -352,7 +352,12 @@ function salesColumns(mixOf, { prev = null } = {}) {
   ];
 }
 
-const changeHtml = (a, b) => (b ? `<span class="${a >= b ? "delta-up" : "delta-down"}">${esc(F.signedPct((a - b) / Math.abs(b)))}</span>` : "–");
+/* A change against the previous period. With a currency, hovering shows how much it is:
+   the difference and the previous amount (a, b in cents by default: scale 100). */
+const changeTip = (a, b, cur, scale = 100) => (cur && b ? t("chg.tip", {
+  diff: `${a >= b ? "+" : ""}${F.money((a - b) / scale, cur)}`, prev: F.money(b / scale, cur) }) : "");
+const deltaAttrs = (a, b, cur, scale) => `class="${a >= b ? "delta-up" : "delta-down"}${cur ? " fx" : ""}"${cur ? ` data-tip="${esc(changeTip(a, b, cur, scale))}"` : ""}`;
+const changeHtml = (a, b, cur = "", scale = 100) => (b ? `<span ${deltaAttrs(a, b, cur, scale)}>${esc(F.signedPct((a - b) / Math.abs(b)))}</span>` : "–");
 
 /* A sensible time breakdown for the length of the range */
 function autoGran(from, to) {
