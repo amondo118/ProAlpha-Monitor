@@ -157,13 +157,15 @@ def load_dunning(path):
     settings = cfg.get("beallitasok", {})
     if settings.get("tetelek", "lejart") not in ("lejart", "felszolithato"):
         raise ConfigError('felszolitas.toml [beallitasok] tetelek: "lejart" or "felszolithato"')
-    if settings.get("nyelv", "auto") not in ("auto", "hu", "en"):
-        raise ConfigError('felszolitas.toml [beallitasok] nyelv: "auto", "hu" or "en"')
-    for lang in ("hu", "en"):
+    if settings.get("nyelv", "auto") not in ("auto", "hu", "en", "de"):
+        raise ConfigError('felszolitas.toml [beallitasok] nyelv: "auto", "hu", "en" or "de"')
+    if not all(isinstance(c, str) for c in settings.get("nemet_orszagok", [])):
+        raise ConfigError("felszolitas.toml [beallitasok] nemet_orszagok: a list of country codes")
+    for lang in ("hu", "en", "de"):
         for key, value in cfg.get(lang, {}).items():
             if not isinstance(value, str):
                 raise ConfigError(f"felszolitas.toml [{lang}] {key}: must be text")
-    return {"settings": settings, "hu": cfg.get("hu", {}), "en": cfg.get("en", {})}
+    return {"settings": settings, "hu": cfg.get("hu", {}), "en": cfg.get("en", {}), "de": cfg.get("de", {})}
 
 
 def load_features(path):

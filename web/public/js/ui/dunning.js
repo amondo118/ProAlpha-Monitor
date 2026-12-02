@@ -4,8 +4,8 @@
    The site sends nothing: "Felszólítás" opens a ready e-mail in the user's own mail
    program (Beállítások › Fiók és levelezés), like an invitation. To: the customer's
    e-mail address from the customer export (empty if there is none). The text comes
-   from config/felszolitas.toml (meta.json "dunning"); the built-in text below is used
-   when that file is missing. Only leads and admins may dun (core/session.js). */
+   from config/felszolitas.toml (meta.json "dunning"), in Hungarian, English or German;
+   the built-in text below is used when that file is missing. Only leads and admins may dun (core/session.js). */
 
 const DUNNING_TEXT = {
   hu: {
@@ -25,15 +25,32 @@ const DUNNING_TEXT = {
     szoveg: "Dear Customer,\n\nAccording to our records, the following invoices are overdue:\n\n{tetelek}\n\nTotal overdue: {osszesen}{negativ}\n\n" +
       "We kindly ask you to settle the above amount at your earliest convenience. If you have already paid, please disregard this message.\n\nKind regards,\n{kuldo}\n{datum}",
   },
+  de: {
+    targy: "Zahlungserinnerung – {vevo} ({vevoszam})",
+    tetel_sor: "• {szam} – vom {kelt}, fällig am {esedekes} ({keses} Tage überfällig): {osszeg}",
+    negativ_sor: "• {szam} – {fajta}: {osszeg}",
+    negativ: "\n\nLaut unseren Unterlagen bestehen außerdem folgende Posten zu Ihren Gunsten:\n{sorok}",
+    szoveg: "Sehr geehrte Damen und Herren,\n\nlaut unseren Unterlagen sind die folgenden Rechnungen überfällig:\n\n{tetelek}\n\n" +
+      "Überfälliger Betrag insgesamt: {osszesen}{negativ}\n\nWir bitten Sie, den obigen Betrag baldmöglichst zu überweisen. " +
+      "Sollten Sie die Zahlung bereits veranlasst haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.\n\nMit freundlichen Grüßen\n{kuldo}\n{datum}",
+  },
+};
+const DUNNING_LOCALE = { hu: "hu-HU", en: "en-GB", de: "de-DE" };
+/* what a negative item is, in the letter's language (the page has no German texts) */
+const DUNNING_KIND = {
+  de: { corrective: "Korrekturrechnung", negative_invoice: "Rechnung mit negativem Betrag", migrated: "übernommener Posten", other: "sonstiger Posten" },
 };
 
-const dunningSettings = () => ({ tetelek: "lejart", nyelv: "auto", ...(S.meta?.dunning?.settings || {}) });
+const dunningSettings = () => ({ tetelek: "lejart", nyelv: "auto", nemet_orszagok: ["DE", "AT", "CH", "LI"], ...(S.meta?.dunning?.settings || {}) });
 
-/* The letter's language: as set, or Hungarian for Hungarian customers, English otherwise */
+/* The letter's language: as set, or by the customer's country: Hungarian (HU), German
+   (German-speaking countries, nemet_orszagok), English for everyone else */
 function dunningLang(c) {
-  const set = dunningSettings().nyelv;
-  if (set === "hu" || set === "en") return set;
-  return (c.country ? c.country === CONFIG.homeCountry : (c.currency || "HUF") === "HUF") ? "hu" : "en";
+  const set = dunningSettings();
+  if (DUNNING_TEXT[set.nyelv]) return set.nyelv;
+  const country = String(c.country || "").toUpperCase();
+  if (country ? country === CONFIG.homeCountry : (c.currency || "HUF") === "HUF") return "hu";
+  return set.nemet_orszagok.map((x) => String(x).toUpperCase()).includes(country) ? "de" : "en";
 }
 
 /* The items the letter is about: overdue (or only dunnable) items still owed, most overdue first */
@@ -44,7 +61,7 @@ function dunningItems(c) {
 const canDun = (c) => !!c && can("dunning") && feature("kintlevosegek") && dunningItems(c).length > 0;
 
 function dunningMail(c) {
-  const lang = dunningLang(c), loc = lang === "hu" ? "hu-HU" : "en-GB";
+  const lang = dunningLang(c), loc = DUNNING_LOCALE[lang];
   const text = { ...DUNNING_TEXT[lang], ...(S.meta?.dunning?.[lang] || {}) };
   const fill = (s, vars) => String(s || "").replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
   const money = (v, cur) => { try { return new Intl.NumberFormat(loc, { style: "currency", currency: cur }).format(v); } catch { return `${v} ${cur}`; } };
@@ -54,7 +71,7 @@ function dunningMail(c) {
   for (const r of items) addTo(totals, r.cur, cents(r.rest));
   const lines = items.map((r) => fill(text.tetel_sor, { szam: r.id, kelt: date(r.date), esedekes: date(r.due), keses: r.late, osszeg: money(r.rest, r.cur) }));
   // items in the customer's favour (negative, not tied to an invoice above), so the letter is fair
-  const kind = (r) => I18N[lang]?.["rv.doc." + r.doc] || I18N[lang]?.["rv.credit"] || "";
+  const kind = (r) => DUNNING_KIND[lang]?.[r.doc] || DUNNING_KIND[lang]?.other || I18N[lang]?.["rv.doc." + r.doc] || I18N[lang]?.["rv.credit"] || "";
   const negatives = (c.recv || []).filter((r) => r.rest < 0)
     .map((r) => fill(text.negativ_sor, { szam: r.id, fajta: kind(r), osszeg: money(r.rest, r.cur), kelt: date(r.date) }));
   const vars = {

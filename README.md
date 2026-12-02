@@ -81,10 +81,12 @@ open items card; leads and admins only) opens a ready e-mail in the user's own m
 program, like an invitation: To = the customer's e-mail address from the customer export
 (empty if there is none), the customer's overdue items with the total per currency, and
 the items in the customer's favour (negative items), if any. Nothing is sent by the server.
-This file holds the subject and text in Hungarian and English (placeholders `{vevo}`,
+This file holds the subject and text in Hungarian, English and German (placeholders `{vevo}`,
 `{vevoszam}`, `{tetelek}`, `{osszesen}`, `{negativ}`, `{kuldo}`, `{datum}`), which items go
 in (`tetelek = "lejart"` all overdue, or `"felszolithato"` only dunnable) and the language
-(`nyelv = "auto"`: Hungarian for HU customers, English otherwise). Changes apply within a
+(`nyelv = "auto"`: Hungarian for HU customers, German for the countries in
+`nemet_orszagok` (DE, AT, CH, LI), English otherwise; or always `"hu"` / `"en"` / `"de"`).
+Only the letter is German; the page itself stays Hungarian / English. Changes apply within a
 minute. Editing it in Settings: TODO.md.
 
 ### `config/funkciok.toml` – parts of the page on/off

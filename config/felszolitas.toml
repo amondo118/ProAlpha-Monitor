@@ -17,8 +17,11 @@
 #   "lejart"         minden lejárt tétel (az esedékesség elmúlt)
 #   "felszolithato"  csak a felszólíthatók (az esedékesség + felszólítási határidő is elmúlt)
 tetelek = "lejart"
-# Nyelv: "auto" = magyar a magyar (HU) vevőknek, angol a külföldieknek; vagy "hu" / "en"
+# Nyelv: "auto" = magyar a magyar (HU) vevőknek, német a német nyelvű országok vevőinek
+# (lásd nemet_orszagok), angol a többieknek; vagy mindig "hu" / "en" / "de"
 nyelv = "auto"
+# Ezekből az országokból (ISO kód a vevőtörzsből) német levelet kap a vevő
+nemet_orszagok = ["DE", "AT", "CH", "LI"]
 
 [hu]
 targy = "Fizetési emlékeztető – {vevo} ({vevoszam})"
@@ -61,5 +64,27 @@ Total overdue: {osszesen}{negativ}
 We kindly ask you to settle the above amount at your earliest convenience. If you have already paid, please disregard this message.
 
 Kind regards,
+{kuldo}
+{datum}"""
+
+[de]
+targy = "Zahlungserinnerung – {vevo} ({vevoszam})"
+tetel_sor = "• {szam} – vom {kelt}, fällig am {esedekes} ({keses} Tage überfällig): {osszeg}"
+negativ_sor = "• {szam} – {fajta}: {osszeg}"
+negativ = """
+
+Laut unseren Unterlagen bestehen außerdem folgende Posten zu Ihren Gunsten:
+{sorok}"""
+szoveg = """Sehr geehrte Damen und Herren,
+
+laut unseren Unterlagen sind die folgenden Rechnungen überfällig:
+
+{tetelek}
+
+Überfälliger Betrag insgesamt: {osszesen}{negativ}
+
+Wir bitten Sie, den obigen Betrag baldmöglichst zu überweisen. Sollten Sie die Zahlung bereits veranlasst haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.
+
+Mit freundlichen Grüßen
 {kuldo}
 {datum}"""
