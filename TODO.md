@@ -87,6 +87,24 @@ könyvelések) **teljesen maradjanak ki** a Kintlévőségekből: se a táblába
 - A gyűjtőszámú (20251231) tételeknél a `Külső bizonylat` (a régi számlaszám) legyen a
   megjelenített szám.
 
+### Negatív tételek felismerése (a számlaexport alapján)
+
+A nyitott tétel `BizSz`-e a számlaexport `BizSz`-ével párosítható (11…, 12… számok).
+
+| Negatív nyitott tétel | Felismerés | Mi legyen vele |
+|---|---|---|
+| Jóváírás, eredeti számlával | a számlaexportban az **eredeti számla** sorában: `Helyesb. infó` = „Helyesbítette: … bizonylatszám: <jóváírás száma>” (és `Hely` = Igen) | a számla mellett, csökkenti azt (ha a számla még nyitott) |
+| Jóváírás, nyitott számla nélkül | az eredeti számla már ki van egyenlítve vagy nincs meg | kimarad |
+| Negatív számla (pl. 11001667, EUR, spanyol vevő) | `SzlT` = Számla, negatív | kimarad |
+| Nem számla (befizetés, átvezetés, régi `MOD-…`) | nincs a számlaexportban | kimarad |
+
+Igazolt példa (2026-12-02): a 12000012 jóváírás (3000319, −54 661 Ft, nyitott) a
+**11000742** számlát helyesbíti: a 11000742 sorában `Helyesb. infó` = „Helyesbítette:
+szamlazas (2026.09.24, 12:23), bizonylatszám: 12000012”. A hivatkozás tehát az eredeti
+számla soránál van, nem a jóváírásénál. Még megnézendő: a 12000012 saját sora a
+számlaexportban (`SzlT` = Jóváírás? van-e benne visszahivatkozás, pl. `HelysbSzla`).
+Ha a számlaexport hiányzik: tartalékként a számsor (12… jóváírás) az `oszlopok.toml`-ból.
+
 ## Jóváírások: ami még hátravan
 
 A Kintlévőségekben az azonos számú, egyszerre nyitott számla és jóváírás össze van
