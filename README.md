@@ -216,8 +216,10 @@ számlával" lists these pairs.
 The tab: overdue / dunnable / not due totals (HUF, split by currency on hover), the
 longest overdue item, buttons (all, overdue, just overdue = overdue but the dunning date
 not yet passed, dunnable, not due, negative items), filters for Ügyintéző and partner, the items table (partner, Ügyintéző,
-invoice no., date, due, days overdue, dunnable, open amount, invoice amount, partly paid,
-dunning level, remark) or one row per partner (overdue, dunnable, not due, negative items,
+document no. with its date, due, status (days overdue, dunnable or from when, and for a
+corrective invoice the invoice it corrects), open (with the corrected part or, if partly paid,
+the invoice amount), left (foreign currency: HUF below); level and remark only when any;
+the CSV export has every detail) or one row per partner (overdue, dunnable, not due, negative items,
 balance), CSV export. A customer's page lists its open items; an Ügyintéző's page
 shows the overdue total of their customers. The tab only appears when both exports are
 there (and `kintlevosegek = true` in `funkciok.toml`); if one of them fails, the rest of

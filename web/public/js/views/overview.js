@@ -24,7 +24,7 @@ function renderOverview(main) {
   const latestCard = `<section class="card">
       <div class="card-head"><h2>${esc(t("chart.latest"))}</h2><a class="sub" href="#customers?from=${PERIOD.new}">${esc(t("ov.allNew"))}</a></div>
       <div class="table-wrap plain"><table><thead><tr><th>${esc(t("col.name"))}</th><th>${esc(t("col.manager"))}</th><th>${esc(t("col.created"))}</th></tr></thead>
-      <tbody>${latest.map((c) => `<tr><td class="wrap">${custLink(c)}</td><td>${pmLink(pmKey(c))}</td><td>${newBadge(c)}</td></tr>`).join("")}</tbody></table></div>
+      <tbody>${latest.map((c) => `<tr><td class="cell-wrap">${custLink(c)}</td><td>${pmLink(pmKey(c))}</td><td>${newBadge(c)}</td></tr>`).join("")}</tbody></table></div>
     </section>`;
   const newChartCard = `<section class="card chart">
       <div class="card-head"><h2>${esc(t("chart.newMonthly"))}</h2><span class="sub">${esc(t("chart.newMonthlySub"))}</span></div>
@@ -201,7 +201,7 @@ function moversCard() {
   const up = diffs.filter((x) => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 5);
   const down = diffs.filter((x) => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 5);
   const money = (c) => compactMoney(c / 100, "HUF");
-  const row = (x) => `<tr><td class="wrap">${custLink(x.c)}</td><td class="num">${tipWrap(esc(money(x.v)), mixTip(x.c.st.mixCur))}</td>
+  const row = (x) => `<tr><td class="cell-wrap">${custLink(x.c)}</td><td class="num">${tipWrap(esc(money(x.v)), mixTip(x.c.st.mixCur))}</td>
     <td class="num muted">${tipWrap(esc(money(x.p)), mixTip(x.c.st.mixPrev))}</td>
     <td class="num"><span class="${x.d >= 0 ? "delta-up" : "delta-down"}">${esc((x.d > 0 ? "+" : "") + money(x.d))}</span></td></tr>`;
   const group = (label, list) => `<tr class="group-row"><th colspan="4">${esc(label)}</th></tr>${list.map(row).join("") || `<tr class="empty-row"><td colspan="4">${esc(t("t.empty"))}</td></tr>`}`;
@@ -222,7 +222,7 @@ function lostCard() {
   return `<section class="card">${head(lost.length)}
     ${lost.length ? `<div class="table-wrap plain" style="max-height:420px;overflow:auto"><table>
       <thead><tr><th>${esc(t("off.customer"))}</th><th>${esc(t("col.manager"))}</th><th class="num">${esc(t("sales.prevYear"))}</th><th>${esc(t("ov.lastInvoice"))}</th></tr></thead>
-      <tbody>${lost.map((x) => `<tr><td class="wrap">${custLink(x.c)}</td><td>${pmLink(pmKey(x.c))}</td>
+      <tbody>${lost.map((x) => `<tr><td class="cell-wrap">${custLink(x.c)}</td><td>${pmLink(pmKey(x.c))}</td>
         <td class="num">${tipWrap(esc(compactMoney(x.p / 100, "HUF")), mixTip(x.c.st.mixPrev))}</td><td>${esc(F.date(x.last))}</td></tr>`).join("")}</tbody></table></div>`
       : `<div class="empty-state">${esc(t("ov.lostNone"))}</div>`}
     <div class="card-foot">${esc(t("ov.lostNote"))}</div></section>`;

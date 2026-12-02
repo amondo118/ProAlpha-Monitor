@@ -82,14 +82,14 @@ function layoutColumns(id, columns) {
   return [...columns].sort((a, b) => pos(a) - pos(b));
 }
 
-/* Sortable, paged table. Columns: {key, label, value(r), html?(r), num?, wrap?, csv?(r)}
+/* Sortable, paged table. Columns: {key, label, value(r), html?(r), num?, wrap?, csv?(r), csvOnly?}
    Click a header to sort, drag a header to move the column, drag its right edge
    to resize (double-click the edge: automatic widths again). */
 let dragKey = null, suppressSortClick = false;
 function drawTable(host, opts) {
   const { rows, defaultSort, total = rows.length, totals = "", id = current.view, pageSize = CONFIG.pageSize, sortParam = "sort" } = opts;
   const layout = loadLayout(id);
-  const columns = layoutColumns(id, opts.columns);
+  const columns = layoutColumns(id, opts.columns.filter((c) => !c.csvOnly));   // csvOnly: only in the CSV export
   const widths = layout.widths || {};
   const fixed = Object.keys(widths).length > 0;
   const sp = current.params.get(sortParam) || defaultSort;
@@ -126,7 +126,7 @@ function drawTable(host, opts) {
       <thead><tr>${columns.map((c) => `<th class="sortable${c.num ? " num" : ""}" data-key="${c.key}" draggable="true" title="${esc(t("t.colHint"))}"
         aria-sort="${c === col ? (desc ? "descending" : "ascending") : "none"}">${esc(c.label)}<span class="col-resize" data-key="${c.key}" aria-hidden="true"></span></th>`).join("")}</tr></thead>
       <tbody>${slice.length ? slice.map((r) => `<tr${opts.rowClass?.(r) ? ` class="${opts.rowClass(r)}"` : ""}>${columns.map((c) =>
-        `<td class="${c.num ? "num" : ""}${c.wrap ? " wrap" : ""}">${c.html ? c.html(r) : esc(c.value(r))}</td>`).join("")}</tr>`).join("")
+        `<td class="${c.num ? "num" : ""}${c.wrap ? " cell-wrap" : ""}">${c.html ? c.html(r) : esc(c.value(r))}</td>`).join("")}</tr>`).join("")
         : `<tr class="empty-row"><td colspan="${columns.length}">${esc(t("t.empty"))}</td></tr>`}</tbody>
     </table></div>
     ${pages > 1 ? `<div class="pager"><button type="button" class="secondary" data-page="-1"${page === 0 ? " disabled" : ""}>${esc(t("t.prev"))}</button>
@@ -245,7 +245,7 @@ function exportCsv(name, columns, rows) {
     v = String(v);
     return /[";,\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
   };
-  const lines = [columns.map((c) => cell(c.label)).join(sep)];
+  const lines = [columns.map((c) => cell(c.csvLabel || c.label)).join(sep)];
   for (const r of rows) lines.push(columns.map((c) => cell(c.csv ? c.csv(r) : c.value(r))).join(sep));
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");

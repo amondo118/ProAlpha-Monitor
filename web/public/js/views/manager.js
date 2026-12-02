@@ -136,11 +136,11 @@ function offersCard(m) {
     `<button type="button" data-value="${v}" aria-pressed="${v === mode}">${esc(l)}</button>`).join("")}</div>`;
   const partnerTable = `<table>
       <thead><tr><th>${esc(t("off.customer"))}</th><th class="num">${esc(t("off.countCol"))}</th><th>${esc(t("off.last"))}</th><th class="num">${esc(t("off.value"))}</th></tr></thead>
-      <tbody>${partners.map((r) => `<tr><td class="wrap">${custLink(r.c)}</td><td class="num"><b>${esc(t("off.pcs", { n: F.num(r.n) }))}</b></td>
+      <tbody>${partners.map((r) => `<tr><td class="cell-wrap">${custLink(r.c)}</td><td class="num"><b>${esc(t("off.pcs", { n: F.num(r.n) }))}</b></td>
         <td>${esc(F.date(r.last))}</td><td class="num muted">${mixHuf(r.mix) ? tipWrap(esc(F.money(mixHuf(r.mix) / 100, "HUF")), mixTip(r.mix)) : "–"}</td></tr>`).join("")}</tbody></table>`;
   const itemTable = `<table>
       <thead><tr><th>${esc(t("col.invDate"))}</th><th>${esc(t("off.number"))}</th><th>${esc(t("off.customer"))}</th><th class="num">${esc(t("off.amount"))}</th></tr></thead>
-      <tbody>${shown.map((o) => `<tr><td>${esc(F.date(o.date))}</td><td class="mono">${esc(o.id)}</td><td class="wrap">${custLink(o.c)}</td>
+      <tbody>${shown.map((o) => `<tr><td>${esc(F.date(o.date))}</td><td class="mono">${esc(o.id)}</td><td class="cell-wrap">${custLink(o.c)}</td>
         <td class="num muted">${amtOf(o) ? fxInv(o) : "–"}</td></tr>`).join("")}</tbody></table>
       ${list.length > shown.length ? `<div class="card-foot">+${esc(F.num(list.length - shown.length))}</div>` : ""}`;
   return `<section class="card" id="offers">

@@ -35,13 +35,21 @@ const latePill = (r) => (r.pair && !r.credit && r.rest <= 0 ? `<span class="pill
   : r.late > 0 ? `<span class="pill ${r.late > 30 ? "bad" : "warn"}">${esc(t("rv.days", { n: F.num(r.late) }))}</span>`
   : `<span class="muted">${esc(t("rv.notDue"))}</span>`);
 
+/* "Állapot": days overdue, and whether it can be dunned (or from when) */
+function stateCell(r) {
+  const dun = r.dunnable ? ` <span class="pill bad" title="${esc(t("rv.dunSince", { d: F.date(r.dunning_due) }))}">${esc(t("rv.dunShort"))}</span>`
+    : r.late > 0 && r.dunning_due && !r.credit ? `<span class="cell-sub" title="${esc(t("rv.dunFrom", { d: F.date(r.dunning_due) }))}">${esc(t("rv.dunFromShort", { d: F.date(r.dunning_due) }))}</span>` : "";
+  const of = r.pair && r.credit ? `<span class="cell-sub">${creditedCell(r)}</span>` : "";
+  return `<span class="state">${latePill(r)}${dun}</span>${of}`;
+}
+
 /* "Helyesbítve": on the invoice the corrected part, on the corrective invoice the invoice it corrects */
 function creditedCell(r) {
   if (!r.pair) return "";
   const to = `#receivables?q=${encodeURIComponent(r.pair.split(":")[1])}&age=linked`;
   const tip = r.partners.map((p) => `${t(p.credit ? "rv.doc.corrective" : "rv.invoice")} ${p.id} · ${F.date(p.date)} · ${F.money(p.open, p.cur)}`).join("\n");
   return r.credit
-    ? `<a href="${to}" class="rv-link" data-tip="${esc(tip)}">↑ ${esc(t("rv.creditFor", { id: r.corrects || r.id }))}</a>`
+    ? `<a href="${to}" class="rv-link" data-tip="${esc(t("rv.creditFor", { id: r.corrects || r.id }) + "\n" + tip)}">↑ ${esc(r.corrects || r.id)}</a>`
     : `<a href="${to}" class="rv-link" data-tip="${esc(tip)}">${esc(F.money(-r.credited, r.cur))}</a>`;
 }
 
@@ -123,23 +131,29 @@ function renderReceivables(main) {
         totals: esc(t("rv.total", { n: F.num(rows.length), amount: rvMoney(rvHuf(rows)) })) });
     } else {
       shownCols = [
+        // what the screen shows; the CSV has every detail (csvOnly columns)
         { key: "name", label: t("off.customer"), value: (r) => r.c.name, html: (r) => custLink(r.c), wrap: true },
         { key: "pm", label: t("col.manager"), value: (r) => pmName(pmKey(r.c)), html: (r) => pmLink(pmKey(r.c)) },
-        { key: "id", label: t("col.invNumber"), value: (r) => r.id, html: (r) => refLink({ t: "inv", id: r.id, c: r.c.id, d: r.date, cur: r.cur }) },
-        { key: "date", label: t("col.invDate"), value: (r) => r.date, html: (r) => esc(F.date(r.date)) },
+        { key: "id", label: t("rv.col.doc"), value: (r) => r.id,
+          html: (r) => `${refLink({ t: "inv", id: r.id, c: r.c.id, d: r.date, cur: r.cur })}<span class="cell-sub">${esc(F.date(r.date))}</span>` },
+        { key: "date", label: t("col.invDate"), value: (r) => r.date, csvOnly: true },
         { key: "due", label: t("rv.col.due"), value: (r) => r.due, html: (r) => esc(F.date(r.due)) },
-        { key: "late", label: t("rv.col.late"), num: true, value: (r) => (r.pair ? r.pairLate : r.credit && !r.late ? -1 : r.late), html: latePill },
-        { key: "dun", label: t("rv.col.dun"), value: (r) => (r.dunnable ? 1 : 0),
-          html: (r) => (r.dunnable ? `<span class="pill bad" title="${esc(t("rv.dunSince", { d: F.date(r.dunning_due) }))}">${esc(t("rv.dunShort"))}</span>`
-            : r.late > 0 && r.dunning_due && !r.credit ? `<span class="muted" title="${esc(t("rv.dunFrom", { d: F.date(r.dunning_due) }))}">${esc(F.date(r.dunning_due))}</span>` : "") },
-        { key: "open", label: t("rv.col.open"), num: true, value: (r) => r.open_huf, html: (r) => fx(F.money(r.open, r.cur), r.cur, cents(r.open_huf)) },
-        { key: "credited", label: t("rv.col.credited"), num: true, value: (r) => (r.pair ? r.credited : null), html: creditedCell },
-        { key: "rest", label: t("rv.col.rest"), num: true, value: (r) => r.rest_huf, html: (r) => `<b>${fx(F.money(r.rest, r.cur), r.cur, cents(r.rest_huf))}</b>` },
-        { key: "openHuf", label: t("rv.col.openHuf"), num: true, value: (r) => r.rest_huf, html: (r) => esc(F.money(r.rest_huf, "HUF")) },
-        { key: "amount", label: t("rv.col.amount"), num: true, value: (r) => r.amount_huf,
-          html: (r) => `<span class="muted">${fx(F.money(r.amount, r.cur), r.cur, cents(r.amount_huf))}</span>${r.partly && !r.credit ? ` <span class="pill warn">${esc(t("rv.partly"))}</span>` : ""}` },
-        { key: "level", label: t("rv.col.level"), num: true, value: (r) => r.level || null },
-        { key: "remark", label: t("rv.col.remark"), value: (r) => r.remark || "", wrap: true },
+        { key: "late", label: t("rv.col.state"), value: (r) => (r.pair ? r.pairLate : r.credit && !r.late ? -1 : r.late), html: stateCell,
+          csv: (r) => r.late || 0, csvLabel: t("rv.col.lateDays") },
+        { key: "dun", label: t("rv.col.dun"), value: (r) => (r.dunnable ? F.date(r.dunning_due) : ""), csvOnly: true },
+        { key: "open", label: t("rv.col.open"), num: true, value: (r) => r.open_huf, csv: (r) => r.open,
+          html: (r) => `${fx(F.money(r.open, r.cur), r.cur, cents(r.open_huf))}${r.pair && !r.credit
+            ? `<span class="cell-sub">${esc(t("rv.correctedBy"))} ${creditedCell(r)}</span>`
+            : r.partly && !r.credit ? `<span class="cell-sub" title="${esc(t("rv.partly"))}">${esc(t("rv.ofAmount", { a: F.money(r.amount, r.cur) }))}</span>` : ""}` },
+        { key: "credited", label: t("rv.col.credited"), num: true, value: (r) => (r.pair ? r.credited : null), csvOnly: true },
+        { key: "rest", label: t("rv.col.rest"), num: true, value: (r) => r.rest_huf, csv: (r) => r.rest,
+          html: (r) => `<b>${esc(F.money(r.rest, r.cur))}</b>${r.cur !== "HUF" ? `<span class="cell-sub">${esc(F.money(r.rest_huf, "HUF"))}</span>` : ""}` },
+        { key: "cur", label: t("col.currency"), value: (r) => r.cur, csvOnly: true },
+        { key: "openHuf", label: t("rv.col.openHuf"), num: true, value: (r) => r.rest_huf, csvOnly: true },
+        { key: "amount", label: t("rv.col.amount"), num: true, value: (r) => r.amount, csvOnly: true },
+        { key: "kind", label: t("rv.col.kind"), value: (r) => (r.credit ? t("rv.doc." + (r.doc && r.doc !== "unknown" && r.doc !== "invoice" ? r.doc : "other")) : t("rv.invoice")), csvOnly: true },
+        { key: "level", label: t("rv.col.level"), num: true, value: (r) => r.level || null, csvOnly: !rows.some((r) => r.level) },
+        { key: "remark", label: t("rv.col.remark"), value: (r) => r.remark || r.external || "", wrap: true, csvOnly: !rows.some((r) => r.remark || r.external) },
       ];
       shown = drawTable($("#rv-table", host), { id: "receivables-items", columns: shownCols, rows, defaultSort: "-late", pageSize: 50,
         group: (r) => r.pair, groupSort: rvPairSort, rowClass: (r) => (r.pair ? `rv-linked${r.credit ? " rv-linked-credit" : ""}` : ""),

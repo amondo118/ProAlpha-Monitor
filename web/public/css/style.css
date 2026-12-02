@@ -258,7 +258,7 @@ th.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
 th.drop-after { box-shadow: inset -3px 0 0 var(--accent); }
 table.fixed { table-layout: fixed; }
 table.fixed th, table.fixed td { overflow: hidden; text-overflow: ellipsis; }
-table.fixed td.wrap { min-width: 0; }
+table.fixed td.cell-wrap { min-width: 0; }
 .link-btn { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 400; cursor: pointer; }
 .link-btn:hover { background: none; text-decoration: underline; }
 th[aria-sort="ascending"]::after { content: " ▲"; }
@@ -267,7 +267,8 @@ th.num { text-align: right; }
 tbody tr:hover { background: var(--surface-2); }
 tbody tr:last-child td { border-bottom: 0; }
 .empty-row td { text-align: center; color: var(--text-3); padding: 24px; }
-td.wrap { white-space: normal; min-width: 200px; }
+/* not ".wrap": that is the page width container */
+td.cell-wrap { white-space: normal; min-width: 200px; }
 .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; color: var(--text-2); }
 
 /* borderless table inside a card (mockup style) */
@@ -493,4 +494,11 @@ tr.dim td { color: var(--text-3); }
 tr.rv-linked > td:first-child { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
 tr.rv-linked:not(.rv-linked-credit) > td { border-bottom-color: transparent; }
 tr.rv-linked-credit > td { background: var(--surface-2); }
+/* the corrective invoice row repeats the partner: quieter */
+tr.rv-linked-credit > td:nth-child(-n+2) a { color: var(--text-3); }
 .rv-link { white-space: nowrap; }
+
+/* a second, smaller line in a table cell (e.g. the date under a document number) */
+.cell-sub { display: block; font-size: 12px; color: var(--text-3); font-weight: 400; white-space: nowrap; }
+td.num .cell-sub { text-align: right; }
+.state { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
