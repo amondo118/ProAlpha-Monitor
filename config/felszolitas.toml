@@ -1,0 +1,65 @@
+# Felszólító levél sablonja (Kintlévőségek, vevő oldala: „Felszólítás” gomb).
+# Az oldal nem küld levelet: megnyit egy kész levelet a felhasználó levelezőjében
+# (Beállítások › Fiók és levelezés), címzett a vevő e-mail-címe a vevőtörzsből.
+# A változás egy percen belül érvényes, újraindítás nélkül.
+#
+# Helyőrzők a tárgyban és a szövegben:
+#   {vevo}        a vevő neve              {vevoszam}  a vevőszám
+#   {tetelek}     a lejárt tételek listája  {osszesen}  a lejárt összeg pénznemenként
+#   {negativ}     a vevő negatív tételei (helyesbítő számla stb.), ha vannak; különben üres
+#   {kuldo}       a bejelentkezett felhasználó neve
+#   {datum}       a mai dátum
+# Egy tétel sora: {szam} {kelt} {esedekes} {keses} {osszeg} (lásd tetel_sor).
+# A szövegben egy sortörés a levélben is sortörés: egy bekezdést egy sorba írj.
+
+[beallitasok]
+# Melyik tételek kerüljenek a levélbe:
+#   "lejart"         minden lejárt tétel (az esedékesség elmúlt)
+#   "felszolithato"  csak a felszólíthatók (az esedékesség + felszólítási határidő is elmúlt)
+tetelek = "lejart"
+# Nyelv: "auto" = magyar a magyar (HU) vevőknek, angol a külföldieknek; vagy "hu" / "en"
+nyelv = "auto"
+
+[hu]
+targy = "Fizetési emlékeztető – {vevo} ({vevoszam})"
+tetel_sor = "• {szam} – kelt: {kelt}, esedékes: {esedekes} ({keses} nap késés): {osszeg}"
+negativ_sor = "• {szam} – {fajta}: {osszeg}"
+negativ = """
+
+Nyilvántartásunkban az alábbi, Önöket illető tételek is szerepelnek:
+{sorok}"""
+szoveg = """Tisztelt Partnerünk!
+
+Nyilvántartásunk szerint az alábbi számlák fizetési határideje lejárt:
+
+{tetelek}
+
+Lejárt tartozás összesen: {osszesen}{negativ}
+
+Kérjük, szíveskedjenek a fenti összeget mielőbb átutalni. Amennyiben a kiegyenlítés időközben megtörtént, kérjük, levelünket tekintsék tárgytalannak.
+
+Üdvözlettel:
+{kuldo}
+{datum}"""
+
+[en]
+targy = "Payment reminder – {vevo} ({vevoszam})"
+tetel_sor = "• {szam} – dated {kelt}, due {esedekes} ({keses} days overdue): {osszeg}"
+negativ_sor = "• {szam} – {fajta}: {osszeg}"
+negativ = """
+
+Our records also show the following items in your favour:
+{sorok}"""
+szoveg = """Dear Customer,
+
+According to our records, the following invoices are overdue:
+
+{tetelek}
+
+Total overdue: {osszesen}{negativ}
+
+We kindly ask you to settle the above amount at your earliest convenience. If you have already paid, please disregard this message.
+
+Kind regards,
+{kuldo}
+{datum}"""

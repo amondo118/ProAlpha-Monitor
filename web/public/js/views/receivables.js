@@ -138,6 +138,7 @@ function renderReceivables(main) {
         { key: "notDueHuf", label: t("rv.col.notDueHuf"), num: true, value: (g) => g.notDueHuf / 100, html: m("notDueHuf") },
         { key: "creditHuf", label: t("rv.col.creditHuf"), num: true, value: (g) => g.creditHuf / 100, html: m("creditHuf") },
         { key: "balance", label: t("rv.col.balance"), num: true, value: (g) => g.balance / 100, html: (g) => tipWrap(esc(rvMoney(g.balance)), mixTip(recvMix(g.rows))) },
+        ...(can("dunning") ? [{ key: "dunAct", label: "", value: () => "", noCsv: true, html: (g) => dunButton(g.c) }] : []),
       ];
       shown = drawTable($("#rv-table", host), { id: "receivables-partners", sortParam: "psort", columns: shownCols, rows: list, defaultSort: "-lateHuf", pageSize: 50,
         totals: esc(t("rv.total", { n: F.num(rows.length), amount: rvMoney(rvHuf(rows)) })) });
@@ -166,6 +167,8 @@ function renderReceivables(main) {
         { key: "kind", label: t("rv.col.kind"), value: (r) => (r.credit ? t("rv.doc." + (r.doc && r.doc !== "unknown" && r.doc !== "invoice" ? r.doc : "other")) : t("rv.invoice")), csvOnly: true },
         { key: "level", label: t("rv.col.level"), num: true, value: (r) => r.level || null, csvOnly: !rows.some((r) => r.level) },
         { key: "remark", label: t("rv.col.remark"), value: (r) => r.remark || r.external || "", wrap: true, csvOnly: !rows.some((r) => r.remark || r.external) },
+        ...(can("dunning") ? [{ key: "dunAct", label: "", value: () => "", noCsv: true,
+          html: (r) => (r.rest > 0 && r.late > 0 ? dunButton(r.c) : "") }] : []),
       ];
       shown = drawTable($("#rv-table", host), { id: "receivables-items", columns: shownCols, rows, defaultSort: "-late", pageSize: 50,
         group: (r) => r.pair, groupSort: rvPairSort, rowClass: (r) => (r.pair ? `rv-linked${r.credit ? " rv-linked-credit" : ""}` : ""),
@@ -194,7 +197,8 @@ function customerReceivablesCard(c) {
   const anyLinked = rows.some((r) => r.pair);
   return `<section class="card">
     <div class="card-head"><h2>${esc(t("rv.custTitle"))}</h2>
-      <span class="sub">${esc(t("rv.custSub", { late: rvMoney(rvHuf(late)), n: F.num(late.length), all: rvMoney(rvHuf(rows)) }))}</span></div>
+      <span class="head-right"><span class="sub">${esc(t("rv.custSub", { late: rvMoney(rvHuf(late)), n: F.num(late.length), all: rvMoney(rvHuf(rows)) }))}</span>
+      ${dunButton(c, t("dun.buttonLong"))}</span></div>
     <div class="table-wrap plain" style="max-height:360px;overflow:auto"><table>
       <thead><tr><th>${esc(t("col.invNumber"))}</th><th>${esc(t("rv.col.due"))}</th><th>${esc(t("rv.col.late"))}</th><th class="num">${esc(t("rv.col.open"))}</th>
         ${anyLinked ? `<th class="num">${esc(t("rv.col.credited"))}</th><th class="num">${esc(t("rv.col.rest"))}</th>` : ""}</tr></thead>

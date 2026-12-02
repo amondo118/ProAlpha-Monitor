@@ -38,7 +38,7 @@ INTERVAL = int(os.environ.get("IMPORT_INTERVAL", "60"))
 STABLE_SECONDS = int(os.environ.get("STABLE_SECONDS", "60"))
 FAKE = os.environ.get("FAKE_DATA", "0") == "1"
 SCHEMA_VERSION = 5
-VERSION = "4.3.6"  # keep equal to the VERSION file
+VERSION = "4.4.0"  # keep equal to the VERSION file
 
 
 def log(msg):
@@ -206,6 +206,7 @@ def run_import(files):
         "checks": control_totals(data),
         "periods": cfg["periods"],   # fiscal year start + shared periods (config/idoszakok.toml)
         "features": cfg["features"],  # parts of the page switched on/off (config/funkciok.toml)
+        "dunning": cfg.get("dunning"),  # dunning letter template (config/felszolitas.toml)
         # a warning about specific records carries them, so the page can link to them
         "warnings": [{"text": str(w), "refs": w.refs[:200]} if getattr(w, "refs", None) else str(w) for w in warnings[:500]],
         "warning_count": len(warnings),

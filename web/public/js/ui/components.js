@@ -245,6 +245,7 @@ function exportCsv(name, columns, rows) {
     v = String(v);
     return /[";,\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
   };
+  columns = columns.filter((c) => !c.noCsv);   // e.g. a button column
   const lines = [columns.map((c) => cell(c.csvLabel || c.label)).join(sep)];
   for (const r of rows) lines.push(columns.map((c) => cell(c.csv ? c.csv(r) : c.value(r))).join(sep));
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });

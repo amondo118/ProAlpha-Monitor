@@ -140,7 +140,30 @@ def load_config(config_dir):
     markers = [fold(m) for m in cols.get("zarolt", {}).get("jelzok", []) if str(m).strip()]
     periods = load_periods(config_dir / "idoszakok.toml")
     features = load_features(config_dir / "funkciok.toml")
-    return {"columns": cols, "codes": lists, "blocked_markers": markers, "periods": periods, "features": features}
+    dunning = load_dunning(config_dir / "felszolitas.toml")
+    return {"columns": cols, "codes": lists, "blocked_markers": markers, "periods": periods, "features": features,
+            "dunning": dunning}
+
+
+def load_dunning(path):
+    """config/felszolitas.toml (optional): the dunning letter template, passed to the page
+    as is (meta.json "dunning"). Missing file: the page uses its built-in text."""
+    if not path.is_file():
+        return None
+    try:
+        cfg = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigError(f"felszolitas.toml syntax error: {e}")
+    settings = cfg.get("beallitasok", {})
+    if settings.get("tetelek", "lejart") not in ("lejart", "felszolithato"):
+        raise ConfigError('felszolitas.toml [beallitasok] tetelek: "lejart" or "felszolithato"')
+    if settings.get("nyelv", "auto") not in ("auto", "hu", "en"):
+        raise ConfigError('felszolitas.toml [beallitasok] nyelv: "auto", "hu" or "en"')
+    for lang in ("hu", "en"):
+        for key, value in cfg.get(lang, {}).items():
+            if not isinstance(value, str):
+                raise ConfigError(f"felszolitas.toml [{lang}] {key}: must be text")
+    return {"settings": settings, "hu": cfg.get("hu", {}), "en": cfg.get("en", {})}
 
 
 def load_features(path):

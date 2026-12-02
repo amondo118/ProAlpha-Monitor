@@ -311,7 +311,7 @@ A szokásos frissítés elég (`git pull`, indító parancs `--build`-del). Amir
 
 ## 7. Konfiguráció módosítása (`config/*.toml`)
 
-Az oszlopnevek, kódlisták, időszakok a `config/` mappában vannak, és **újraindítás
+Az oszlopnevek, kódlisták, időszakok, a felszólító levél szövege (`felszolitas.toml`) a `config/` mappában vannak, és **újraindítás
 nélkül** érvényesek: az importer egy percen belül észleli a változást és újra beolvas.
 
 Ajánlott a módosítást a repóban végezni (commit + push), majd a szerveren `git pull`.

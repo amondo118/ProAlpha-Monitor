@@ -74,6 +74,19 @@ Leading zeros don't matter ("05" = "5"). An unknown code is shown as the code
 (dashed underline) and reported once per code. An empty list (FizM for now) shows
 the raw code without warnings.
 
+### `config/felszolitas.toml` – the dunning letter
+
+"Felszólítás" (Kintlévőségek: every overdue row and every partner; customer page: the
+open items card; leads and admins only) opens a ready e-mail in the user's own mail
+program, like an invitation: To = the customer's e-mail address from the customer export
+(empty if there is none), the customer's overdue items with the total per currency, and
+the items in the customer's favour (negative items), if any. Nothing is sent by the server.
+This file holds the subject and text in Hungarian and English (placeholders `{vevo}`,
+`{vevoszam}`, `{tetelek}`, `{osszesen}`, `{negativ}`, `{kuldo}`, `{datum}`), which items go
+in (`tetelek = "lejart"` all overdue, or `"felszolithato"` only dunnable) and the language
+(`nyelv = "auto"`: Hungarian for HU customers, English otherwise). Changes apply within a
+minute. Editing it in Settings: TODO.md.
+
 ### `config/funkciok.toml` – parts of the page on/off
 
 `true` = shown, `false` = hidden; anything not listed is on. Applies within a minute,

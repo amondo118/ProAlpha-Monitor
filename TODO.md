@@ -28,28 +28,20 @@ A meghívásos belépés a v4.0-ban elkészült (README: „Sign-in and roles”
 - **HTTPS**, ha lesz belső tanúsítvány (Apache), utána `COOKIE_SECURE=1`.
 - Esetleg második faktor (authenticator app vagy passkey); a passkeyhez HTTPS kell.
 
-## Kintlévőségek: Outlook felszólítás sablon
+## Kintlévőségek: felszólítás – ami még hátravan
 
-A Kintlévőségek fülről egy kattintással felszólító e-mail egy partnernek.
+A felszólító levél a v4.4-ben elkészült (README: `config/felszolitas.toml`). Később:
 
-- **Hogyan nyílik:** `mailto:` link vagy letölthető `.eml` / `.oft` fájl, ami Outlookban
-  kész levélként nyílik meg (címzett, tárgy, szöveg); elküldeni az ügyintéző maga
-  küldi el.
-- **Címzett:** a vevő e-mail címe a vevőtörzsből.
-- **Tartalom:** a partner lejárt tételei táblázatban (számlaszám, kelt, esedékesség,
-  késés napokban, nyitott összeg pénznemenként), végösszeg.
-- **Sablon:** magyar és angol (devizás / külföldi vevőknek), a szöveg egy
-  config fájlban szerkeszthető (megszólítás, aláírás, bankszámlaszám).
-- **Levelező:** felhasználónként a Beállításokban (Outlook asztali `.eml` – alap, Outlook web,
-  Gmail, alapértelmezett `mailto:`).
-- **Mely tételek:** csak a felszólíthatók (FSz), vagy minden lejárt – választható.
-- **Ki küldheti:** vezető és admin (a belépés szerepkörei szerint).
-- **Kérdés:** van-e céges levélsablon / arculat, amit követni kell?
+- Választható a levél nyitásakor, hogy minden lejárt vagy csak a felszólítható tétel menjen
+  (most a config dönti el).
+- Céges levélsablon / arculat, aláírás, bankszámlaszám a szövegben (a config-ban írható).
+- Napló: ki, mikor, kinek nyitott felszólítást (most nincs nyoma).
+- HTML-táblázat a levélben (Outlook `.eml`); most sima szöveg, hogy a webes levelezők is vigyék.
 
 ## Sablonok szerkesztése a Beállításokban
 
 A levélsablonok (meghívó, felszólítás magyarul és angolul) szövegét vezető és admin
-szerkesztheti.
+szerkesztheti a Beállításokban (most a felszólításé a `config/felszolitas.toml`-ban van).
 
 - **Presetek:** egy sablon lehet **saját** (csak a létrehozója látja és használja) vagy
   **közös** (mindenkinek). Közöset vezető és admin hozhat létre és módosíthat.

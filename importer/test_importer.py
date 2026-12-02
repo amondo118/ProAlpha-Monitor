@@ -648,6 +648,28 @@ class ReceivablesTest(Base):
         self.assertTrue(any("need both exports" in w for w in warnings))
 
 
+class DunningConfigTest(unittest.TestCase):
+    """config/felszolitas.toml: the dunning letter template, passed to the page as is."""
+
+    def test_the_repo_template_loads(self):
+        d = datasets.load_dunning(Path(__file__).resolve().parent.parent / "config" / "felszolitas.toml")
+        self.assertEqual(d["settings"], {"tetelek": "lejart", "nyelv": "auto"})
+        for lang in ("hu", "en"):
+            self.assertTrue({"targy", "tetel_sor", "szoveg"} <= set(d[lang]))
+            self.assertIn("{tetelek}", d[lang]["szoveg"])
+
+    def test_bad_values_are_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "felszolitas.toml"
+            p.write_text('[beallitasok]\ntetelek = "mind"\n', encoding="utf-8")
+            with self.assertRaises(datasets.ConfigError):
+                datasets.load_dunning(p)
+            p.write_text('[hu]\nszoveg = 5\n', encoding="utf-8")
+            with self.assertRaises(datasets.ConfigError):
+                datasets.load_dunning(p)
+            self.assertIsNone(datasets.load_dunning(Path(tmp) / "missing.toml"))
+
+
 class RunImportTest(Base):
     """The whole import run, as in production: writes data.json and meta.json, log line included."""
 

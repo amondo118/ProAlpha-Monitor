@@ -503,3 +503,8 @@ tr.rv-linked-credit > td:nth-child(-n+2) a { color: var(--text-3); }
 td.num .cell-sub { text-align: right; }
 .state { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .cell-sub.long { white-space: normal; max-width: 230px; }
+
+/* "Felszólítás" (dunning letter) */
+.dun-btn { padding: 4px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--surface); color: var(--accent); border: 1px solid var(--accent); }
+.dun-btn:hover { background: var(--accent-soft); }
+.card-head .head-right { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
