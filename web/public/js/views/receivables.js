@@ -24,13 +24,19 @@ const RV_AGES = [
 /* what is owed (after linked credits), in HUF cents */
 const rvHuf = (rows) => rows.reduce((s, r) => s + cents(r.rest_huf), 0);
 const rvMoney = (c) => F.money(c / 100, "HUF");
+/* A negative item: its kind (importer: classify_items); hover: the invoice it corrects or its old number */
+function negPill(r) {
+  const label = r.doc && r.doc !== "unknown" && r.doc !== "invoice" ? t("rv.doc." + r.doc) : t("rv.credit");
+  const tip = r.corrects ? t("rv.docOf", { id: r.corrects }) : r.external ? t("rv.docOld", { id: r.external }) : "";
+  return `<span class="pill ok"${tip ? ` title="${esc(tip)}"` : ""}>${esc(label)}</span>`;
+}
 /* Days late as a coloured pill: up to 30 days amber, beyond red */
 const latePill = (r) => (r.pair && !r.credit && r.rest <= 0 ? `<span class="pill ok">${esc(t("rv.credited"))}</span>`
-  : r.credit ? `<span class="pill ok">${esc(t("rv.credit"))}</span>`
+  : r.credit ? negPill(r)
   : r.late > 0 ? `<span class="pill ${r.late > 30 ? "bad" : "warn"}">${esc(t("rv.days", { n: F.num(r.late) }))}</span>`
   : `<span class="muted">${esc(t("rv.notDue"))}</span>`);
 
-/* "Jóváírva": on the invoice the credited part (with the credit's link), on the credit the invoice it goes to */
+/* "Helyesbítve": on the invoice the corrected part, on the corrective invoice the invoice it corrects (v4.1 layout, unused for now) */
 function creditedCell(r) {
   if (!r.pair) return "";
   const to = `#receivables?q=${encodeURIComponent(r.id)}&age=linked`;

@@ -184,8 +184,8 @@ when the dunning date has passed too (`Felszólítás-esed.`; when empty: due + 
 `felszolitas_napok` in `oszlopok.toml`). Amounts are what is still open, in the item's
 currency and in HUF straight from the export (`SP`, no conversion). Only accounts that
 are customers in the customer export are shown: suppliers (4000…) and other accounts
-(e.g. a currency clearing account) are left out. Credits (negative) are shown as such
-and count in a customer's balance, never as overdue. Checked against proALPHA's own
+(e.g. a currency clearing account) are left out. Negative items are shown with their
+kind (see below) and count in a customer's balance, never as overdue. Checked against proALPHA's own
 list for two customers (number of overdue items, amounts, due and dunning dates).
 
 **What each open item is** (`classify_items` in `receivables.py`, data only for now; the
@@ -206,13 +206,15 @@ export: `Helyesb. infó` = "Helyesbítette: … bizonylatszám: 12000012" (colum
 `corrected_by`). The corrective item gets `corrects` = the original invoice no.; if that
 invoice is still open (same customer and currency), both get `link` and `corrected` (the
 part applied). The same document number alone is never a link. Counts and HUF totals
-per kind are in the source info (`sources.receivables.kinds`).
+per kind are in the source info (`sources.receivables.kinds`). On the page a negative
+item shows its kind (corrective invoice, negative invoice, migrated item, other; hover:
+the invoice it corrects or its old number).
 
 The tab: overdue / dunnable / not due totals (HUF, split by currency on hover), the
 longest overdue item, age buttons (1–30, 31–60, 61–90, 90+ days, dunnable, not due,
-credits), filters for Ügyintéző and partner, the items table (partner, Ügyintéző,
+negative items), filters for Ügyintéző and partner, the items table (partner, Ügyintéző,
 invoice no., date, due, days overdue, dunnable, open amount, invoice amount, partly paid,
-dunning level, remark) or one row per partner (overdue, dunnable, not due, credits,
+dunning level, remark) or one row per partner (overdue, dunnable, not due, negative items,
 balance), CSV export. A customer's page lists its open items; an Ügyintéző's page
 shows the overdue total of their customers. The tab only appears when both exports are
 there (and `kintlevosegek = true` in `funkciok.toml`); if one of them fails, the rest of
