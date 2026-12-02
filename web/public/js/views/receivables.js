@@ -25,12 +25,13 @@ const rvHuf = (rows) => rows.reduce((s, r) => s + cents(r.rest_huf), 0);
 const rvMoney = (c) => F.money(c / 100, "HUF");
 /* A negative item: its kind (importer: classify_items); hover: the invoice it corrects or its old number */
 function negPill(r) {
-  const label = r.doc && r.doc !== "unknown" && r.doc !== "invoice" ? t("rv.doc." + r.doc) : t("rv.credit");
+  const label = r.link_kind === "offset" ? t("rv.offsetItem")
+    : r.doc && r.doc !== "unknown" && r.doc !== "invoice" ? t("rv.doc." + r.doc) : t("rv.credit");
   const tip = r.corrects ? t("rv.docOf", { id: r.corrects }) : r.external ? t("rv.docOld", { id: r.external }) : "";
   return `<span class="pill ok"${tip ? ` title="${esc(tip)}"` : ""}>${esc(label)}</span>`;
 }
 /* Days late as a coloured pill: up to 30 days amber, beyond red */
-const latePill = (r) => (r.pair && !r.credit && r.rest <= 0 ? `<span class="pill ok">${esc(t("rv.credited"))}</span>`
+const latePill = (r) => (r.pair && !r.credit && r.rest <= 0 ? `<span class="pill ok">${esc(t(r.link_kind === "offset" ? "rv.offsetDone" : "rv.credited"))}</span>`
   : r.credit ? (r.late > 0 ? `<span class="muted">${esc(t("rv.days", { n: F.num(r.late) }))}</span> ` : "") + negPill(r)
   : r.late > 0 ? `<span class="pill ${r.late > 30 ? "bad" : "warn"}">${esc(t("rv.days", { n: F.num(r.late) }))}</span>`
   : `<span class="muted">${esc(t("rv.notDue"))}</span>`);
@@ -49,9 +50,9 @@ function stateCell(r) {
 function creditedCell(r) {
   if (!r.pair) return "";
   const to = `#receivables?q=${encodeURIComponent(r.pair.split(":")[1])}&age=linked`;
-  const tip = r.partners.map((p) => `${t(p.credit ? "rv.doc.corrective" : "rv.invoice")} ${p.id} · ${F.date(p.date)} · ${F.money(p.open, p.cur)}`).join("\n");
+  const tip = r.partners.map((p) => `${t(p.credit ? (p.link_kind === "offset" ? "rv.offsetItem" : "rv.doc.corrective") : "rv.invoice")} ${p.id} · ${F.date(p.date)} · ${F.money(p.open, p.cur)}`).join("\n");
   return r.credit
-    ? `<a href="${to}" class="rv-link" data-tip="${esc(t("rv.creditFor", { id: r.corrects || r.id }) + "\n" + tip)}">↑ ${esc(r.corrects || r.id)}</a>`
+    ? `<a href="${to}" class="rv-link" data-tip="${esc(t(r.link_kind === "offset" ? "rv.offsetOf" : "rv.creditFor", { id: r.corrects || r.offsets || r.id }) + "\n" + tip)}">↑ ${esc(r.corrects || r.offsets || r.id)}</a>`
     : `<a href="${to}" class="rv-link" data-tip="${esc(tip)}">${esc(F.money(-r.credited, r.cur))}</a>`;
 }
 
@@ -145,7 +146,7 @@ function renderReceivables(main) {
         { key: "dun", label: t("rv.col.dun"), value: (r) => (r.dunnable ? F.date(r.dunning_due) : ""), csvOnly: true },
         { key: "open", label: t("rv.col.open"), num: true, value: (r) => r.open_huf, csv: (r) => r.open,
           html: (r) => `${fx(F.money(r.open, r.cur), r.cur, cents(r.open_huf))}${r.pair && !r.credit
-            ? `<span class="cell-sub">${esc(t("rv.correctedBy"))} ${creditedCell(r)}</span>`
+            ? `<span class="cell-sub">${esc(t(r.link_kind === "offset" ? "rv.offsetBy" : "rv.correctedBy"))} ${creditedCell(r)}</span>`
             : r.partly && !r.credit ? `<span class="cell-sub" title="${esc(t("rv.partly"))}">${esc(t("rv.ofAmount", { a: F.money(r.amount, r.cur) }))}</span>` : ""}` },
         { key: "credited", label: t("rv.col.credited"), num: true, value: (r) => (r.pair ? r.credited : null), csvOnly: true },
         { key: "rest", label: t("rv.col.rest"), num: true, value: (r) => r.rest_huf, csv: (r) => r.rest,

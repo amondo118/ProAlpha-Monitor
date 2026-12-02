@@ -28,8 +28,9 @@ const I18N = {
     "rv.search": "Partner, vevőszám vagy számlaszám…", "rv.days": "{n} nap", "rv.notDue": "nem lejárt", "rv.credit": "negatív tétel", "rv.invoice": "számla", "rv.credited": "helyesbítve",
     "rv.doc.corrective": "helyesbítő számla", "rv.doc.negative_invoice": "negatív számla", "rv.doc.migrated": "átvett tétel", "rv.doc.other": "egyéb negatív tétel",
     "rv.docOf": "a(z) {id} számlát helyesbíti", "rv.docOld": "régi szám: {id}",
-    "rv.creditFor": "a(z) {id} helyesbítése", "rv.col.credited": "Helyesbítve", "rv.col.rest": "Maradék", "rv.col.doc": "Bizonylat", "rv.col.state": "Állapot", "rv.col.lateDays": "Késés (nap)", "rv.col.kind": "Fajta", "rv.ofAmount": "a számla: {a}", "rv.correctedBy": "helyesbítve:", "rv.origClosed": "a számla már nincs nyitva (visszajár / beszámítandó)",
-    "rv.origClosedHint": "Az eredeti számla már nincs a nyitott tételek között (kifizették): a helyesbítés összege a vevőnek visszajár, vagy beszámítandó.", "rv.age.linked": "Helyesbítő számlával",
+    "rv.creditFor": "a(z) {id} helyesbítése", "rv.col.credited": "Helyesbítve", "rv.col.rest": "Maradék", "rv.col.doc": "Bizonylat", "rv.col.state": "Állapot", "rv.col.lateDays": "Késés (nap)", "rv.col.kind": "Fajta", "rv.ofAmount": "a számla: {a}", "rv.correctedBy": "helyesbítve:", "rv.offsetBy": "ellentételezve:", "rv.offsetDone": "ellentételezve",
+    "rv.offsetOf": "a(z) {id} ellentétele (azonos szám, azonos összeg)", "rv.offsetItem": "ellentételes tétel", "rv.origClosed": "a számla már nincs nyitva (visszajár / beszámítandó)",
+    "rv.origClosedHint": "Az eredeti számla már nincs a nyitott tételek között (kifizették): a helyesbítés összege a vevőnek visszajár, vagy beszámítandó.", "rv.age.linked": "Összekapcsolt",
     "rv.kpi.late": "Lejárt tartozás", "rv.kpi.lateSub": "{n} tétel · {c} partner", "rv.kpi.dun": "Felszólítható",
     "rv.kpi.dunSub": "{n} tétel; a felszólítási határidő is elmúlt", "rv.kpi.notDue": "Nem lejárt nyitott", "rv.kpi.notDueSub": "{n} tétel",
     "rv.kpi.oldest": "Legrégebbi késés",
@@ -422,8 +423,9 @@ const I18N = {
     "rv.search": "Partner, customer no. or invoice no.…", "rv.days": "{n} days", "rv.notDue": "not due", "rv.credit": "negative item", "rv.invoice": "invoice", "rv.credited": "corrected",
     "rv.doc.corrective": "corrective invoice", "rv.doc.negative_invoice": "negative invoice", "rv.doc.migrated": "migrated item", "rv.doc.other": "other negative item",
     "rv.docOf": "corrects invoice {id}", "rv.docOld": "old number: {id}",
-    "rv.creditFor": "corrects {id}", "rv.col.credited": "Corrected", "rv.col.rest": "Left", "rv.col.doc": "Document", "rv.col.state": "Status", "rv.col.lateDays": "Days overdue", "rv.col.kind": "Kind", "rv.ofAmount": "invoice: {a}", "rv.correctedBy": "corrected:", "rv.origClosed": "the invoice is no longer open (to refund / offset)",
-    "rv.origClosedHint": "The original invoice is no longer open (paid): the corrected amount is owed to the customer, or to be offset.", "rv.age.linked": "With a corrective invoice",
+    "rv.creditFor": "corrects {id}", "rv.col.credited": "Corrected", "rv.col.rest": "Left", "rv.col.doc": "Document", "rv.col.state": "Status", "rv.col.lateDays": "Days overdue", "rv.col.kind": "Kind", "rv.ofAmount": "invoice: {a}", "rv.correctedBy": "corrected:", "rv.offsetBy": "offset:", "rv.offsetDone": "offset",
+    "rv.offsetOf": "offsets {id} (same number, same amount)", "rv.offsetItem": "offsetting item", "rv.origClosed": "the invoice is no longer open (to refund / offset)",
+    "rv.origClosedHint": "The original invoice is no longer open (paid): the corrected amount is owed to the customer, or to be offset.", "rv.age.linked": "Linked",
     "rv.kpi.late": "Overdue", "rv.kpi.lateSub": "{n} items · {c} partners", "rv.kpi.dun": "Can be dunned",
     "rv.kpi.dunSub": "{n} items; the dunning date has passed too", "rv.kpi.notDue": "Open, not due", "rv.kpi.notDueSub": "{n} items",
     "rv.kpi.oldest": "Longest overdue",
@@ -820,7 +822,7 @@ const HELP = {
     { title: "Kintlévőségek", items: [
       "A vevők mai tartozása a nyitott tételek exportjából. <b>Lejárt</b>: az esedékesség elmúlt és van ki nem fizetett összeg; <b>felszólítható</b>: a felszólítási határidő (esedékesség + 10 nap) is elmúlt.",
       "Gombok: <b>Lejárt</b> (az esedékesség elmúlt, a negatív tételek is), <b>Éppen lejárt</b> (lejárt, de a felszólítási határidő még nem telt el), <b>Felszólítható</b>, <b>Nem lejárt</b>, <b>Negatív</b>. A késést a táblázat Késés oszlopa szerint is rendezheti; <b>Partnerenként</b>: vevőnkénti összesítés egyenleggel.",
-      "A negatív tételek a fajtájukkal látszanak: <b>helyesbítő számla</b> (ráállva: melyik számlát helyesbíti), <b>negatív számla</b> (pl. reklamáció), <b>átvett tétel</b> (a régi rendszerből, ráállva a régi szám), <b>egyéb</b> (befizetés, átvezetés). Az egyenlegben benne vannak; ha az esedékességük elmúlt, a Lejártban is.",
+      "A negatív tételek a fajtájukkal látszanak: <b>helyesbítő számla</b> (ráállva: melyik számlát helyesbíti), <b>negatív számla</b> (pl. reklamáció), <b>átvett tétel</b> (a régi rendszerből, ráállva a régi szám), <b>egyéb</b> (befizetés, átvezetés). Ha egy tételnek ugyanannál a vevőnél van azonos számú, pontosan ellentétes összegű párja, a kettő <b>ellentételezve</b> van, és egymás alatt látszik. Az egyenlegben benne vannak; ha az esedékességük elmúlt, a Lejártban is.",
     ] },
     { title: "Táblázatok", items: [
       "Fejlécre kattintás: <b>rendezés</b>.",
@@ -867,7 +869,7 @@ const HELP = {
     { title: "Receivables", items: [
       "What customers owe today, from the open-items export. <b>Overdue</b>: past the due date with something unpaid; <b>can be dunned</b>: the dunning date (due + 10 days) has passed too.",
       "Buttons: <b>Overdue</b> (past the due date, negative items too), <b>Just overdue</b> (overdue, the dunning date not yet passed), <b>Can be dunned</b>, <b>Not due</b>, <b>Negative</b>. Sort by the Overdue column for days late; <b>By partner</b>: one row per customer with the balance.",
-      "Negative items show their kind: <b>corrective invoice</b> (hover: which invoice it corrects), <b>negative invoice</b> (e.g. a claim), <b>migrated item</b> (from the old system, hover: its old number), <b>other</b> (payment, transfer). They count in the balance, and as overdue once past their due date.",
+      "Negative items show their kind: <b>corrective invoice</b> (hover: which invoice it corrects), <b>negative invoice</b> (e.g. a claim), <b>migrated item</b> (from the old system, hover: its old number), <b>other</b> (payment, transfer). An item and a negative item of the same customer with the same number and exactly the opposite amount <b>offset</b> each other and are shown together. They count in the balance, and as overdue once past their due date.",
     ] },
     { title: "Tables", items: [
       "Click a header: <b>sort</b>.",

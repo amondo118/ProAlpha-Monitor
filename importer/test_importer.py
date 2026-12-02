@@ -591,6 +591,7 @@ class ReceivablesTest(Base):
             ["", "20251231", "2025.12.18", "MOD-7/2025", "-536.296,00", "OP6", "-536.296,00", "3000319", "0", "", ""],
             ["", "12000030", "2026.10.01", "", "-127,00", "OP7", "-127,00", "3000319", "0", "", ""],
             ["", "21", "2026.02.03", "", "-1.000,00", "OP8", "-1.000,00", "3000319", "0", "", ""],
+            ["", "20251231", "2025.12.20", "MOD-9/2025", "-1.000,00", "OP9", "-1.000,00", "3000319", "0", "", ""],   # no match
         ], [
             ["", "13.387.946,00", "0", "OP1", "Z1", "13.387.946,00", "0", "0", "0", "", "", "2026.10.22", "0"],
             ["", "-54.661,00", "0", "OP2", "Z2", "-54.661,00", "0", "0", "0", "", "", "2026.10.22", "0"],
@@ -600,12 +601,14 @@ class ReceivablesTest(Base):
             ["", "-536.296,00", "0", "OP6", "Z6", "-536.296,00", "0", "0", "0", "", "", "2026.01.17", "0"],
             ["", "-127,00", "0", "OP7", "Z7", "-127,00", "0", "0", "0", "", "", "2026.10.31", "0"],
             ["", "-1.000,00", "0", "OP8", "Z8", "-1.000,00", "0", "0", "0", "", "", "2026.02.03", "0"],
+            ["", "-1.000,00", "0", "OP9", "Z9", "-1.000,00", "0", "0", "0", "", "", "2026.01.20", "0"],
         ], items_header=["Kiegyenl.", "BizSz", "Bizonylatdátum", "Külső bizonylat", "NyT-össz SP", "FO_OP_Obj", "NyT-összeg",
                          "FkviSzla", "Pn", "PFÁ", "PFÁ"])
         data, sources, warnings = self.build(c, inv, i, t)
         rows = data["receivables"]
-        self.assertEqual(len(rows), 8)                         # nothing is left out
-        doc = {(r["id"], r["open"] < 0): r for r in rows}
+        self.assertEqual(len(rows), 9)                         # nothing is left out
+        doc = {(r["id"], r["open"]): r for r in rows if not (r["id"] == "20251231" and r["open"] == -1000)}
+        doc = {(i, o < 0): r for (i, o), r in doc.items()}
         self.assertEqual({k: r["doc"] for k, r in doc.items()}, {
             ("11000742", False): "invoice", ("12000012", True): "corrective", ("12000020", True): "corrective",
             ("11001667", True): "negative_invoice", ("20251231", False): "migrated", ("20251231", True): "migrated",
@@ -616,13 +619,19 @@ class ReceivablesTest(Base):
         self.assertEqual(doc[("12000020", True)]["corrects"], "11000900")   # its invoice is paid: no link
         self.assertNotIn("link", doc[("12000020", True)])
         self.assertNotIn("corrects", doc[("12000030", True)])
-        self.assertNotIn("link", doc[("20251231", True)])     # the same number is no link
-        self.assertEqual(doc[("20251231", True)]["external"], "MOD-7/2025")
+        # the same number with exactly the opposite amount: offsetting items (NORSI); a third one is not
+        plus, minus = doc[("20251231", False)], doc[("20251231", True)]
+        self.assertEqual((plus["link"], plus["link_kind"], minus["link"], minus["offsets"], minus["corrected"]),
+                         ("3000319:20251231:1", "offset", "3000319:20251231:1", "20251231", 536296))
+        self.assertEqual(minus["external"], "MOD-7/2025")
+        other = next(r for r in rows if r["id"] == "20251231" and r["open"] == -1000)
+        self.assertNotIn("link", other)
+        self.assertEqual(fix["link_kind"], "corrective")
         k = sources["receivables"]["kinds"]
-        self.assertEqual((k["corrective"]["n"], k["corrective"]["negative"], k["migrated"]["n"]), (3, 3, 2))
-        self.assertEqual(sum(x["n"] for x in k.values()), 8)
+        self.assertEqual((k["corrective"]["n"], k["corrective"]["negative"], k["migrated"]["n"]), (3, 3, 3))
+        self.assertEqual(sum(x["n"] for x in k.values()), 9)
         self.assertNotIn("refs", data)                         # not written to data.json
-        self.assertEqual(importer.control_totals(data)["receivables"], 8)
+        self.assertEqual(importer.control_totals(data)["receivables"], 9)
 
     def test_without_the_invoice_export_the_kind_is_unknown(self):
         c = self.customers([["3000319", "Alfa Kft.", "ALFA", "", "0"]])

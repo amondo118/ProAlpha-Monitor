@@ -291,7 +291,7 @@ def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, 
     items, terms, number, docs = [], [], 11500000, []   # docs: the invoices behind the items
     d = lambda x: x.strftime("%Y.%m.%d") if x else ""
 
-    def add(account, cur, doc_date, amount, days, paid_share, settled=None, credit=False, number_from=12):
+    def add(account, cur, doc_date, amount, days, paid_share, settled=None, credit=False, number_from=12, fixed_id=None):
         nonlocal number
         number += r.randint(1, 4)
         op, zz = f"PA1266:z:{r.getrandbits(128):032x}", f"PA1277:z:{r.getrandbits(128):032x}"
@@ -300,7 +300,7 @@ def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, 
         huf = round(amount * rate, 0 if cur == "HUF" else 2)
         due = doc_date + timedelta(days=days)
         paid = round(amount * paid_share, 2)
-        values_i = {"op_id": op, "account": account, "id": str(number if not credit else number + 100000 if number_from == 11 else number - 11500000 + number_from * 1000000), "date": d(doc_date),
+        values_i = {"op_id": op, "account": account, "id": fixed_id or str(number if not credit else number + 100000 if number_from == 11 else number - 11500000 + number_from * 1000000), "date": d(doc_date),
                     "amount": hu_amount(amount), "amount_huf": hu_amount(huf), "currency": iso_to_pn[cur],
                     "settled": d(settled), "remark": ""}
         values_t = {"op_id": op, "term_id": zz, "due": d(due), "dunning_due": d(due + timedelta(days=10)),
@@ -339,8 +339,11 @@ def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, 
                 fix_id = add(cid, cur, doc + timedelta(days=2), small, days, 0, credit=True)
                 invoice(paid_no, amount, fix_id=fix_id)
                 invoice(fix_id, -small, "Jóváírás")
-            elif kind < 0.45:    # a payment on account / manual posting: not in the invoice export
+            elif kind < 0.445:   # a payment on account / manual posting: not in the invoice export
                 add(cid, cur, doc, small, days, 0, credit=True, number_from=20)
+            elif kind < 0.45:    # a posting and its reversal under one shared number (as 20251231): they offset
+                add(cid, cur, doc, amount, days, 0, fixed_id="20251231")
+                add(cid, cur, doc, amount, days, 0, credit=True, fixed_id="20251231")
             elif kind < 0.48:    # an open invoice and its open corrective invoice
                 no = add(cid, cur, doc, amount, days, 0)
                 fix = amount if r.random() < 0.3 else round(amount * r.uniform(0.05, 0.4), 0 if cur == "HUF" else 2)

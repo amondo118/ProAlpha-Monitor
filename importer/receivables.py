@@ -20,8 +20,12 @@ Every open item stays (the total is what proALPHA's books say) and gets its kind
                       e.g. V-DEV-…, MOD-…; document number 20251231 is shared by all of them)
     other             not in the invoice export: payments, transfers, manual postings
     unknown           no invoice export to tell
-A corrective invoice whose original invoice is still open is linked to it ("link" on
-both, "corrected" = the part applied). The same document number alone is never a link.
+Two kinds of links ("link" on both rows, "corrected" = the amount applied, "link_kind"):
+  corrective  a corrective invoice and its still open original invoice (see above)
+  offset      an open item and an open negative item of the same customer, document
+              number and currency with exactly the opposite amount (e.g. NORSI 20251231:
+              +536 296 and −536 296): they cancel out. Only exact amounts, one to one,
+              because a shared number (20251231) alone says nothing.
 """
 
 from datetime import date, timedelta
@@ -150,7 +154,26 @@ def classify_items(rows, refs):
             for r in sorted(side, key=by_due):
                 used = min(abs(D(r["open"])), available)
                 available -= used
-                r.update({"link": link, "corrected": num(used)})
+                r.update({"link": link, "corrected": num(used), "link_kind": "corrective"})
+    # offsetting items: same customer, number and currency, exactly opposite amounts
+    pos, neg = defaultdict(list), defaultdict(list)
+    for r in rows:
+        if r.get("link"):
+            continue
+        key = (r["customer_id"], r["id"], r["currency"], abs(D(r["open"])))
+        if D(r["open"]) > 0:
+            pos[key].append(r)
+        elif D(r["open"]) < 0:
+            neg[key].append(r)
+    n = 0
+    for key, minus in neg.items():
+        plus = sorted(pos.get(key, []), key=by_due)
+        for a, b in zip(plus, sorted(minus, key=by_due)):
+            n += 1
+            link = f"{key[0]}:{key[1]}:{n}"
+            for r in (a, b):
+                r.update({"link": link, "corrected": num(key[3]), "link_kind": "offset"})
+            b["offsets"] = key[1]
     summary = {}
     for r in rows:
         x = summary.setdefault(r["doc"], {"n": 0, "huf": Decimal(0), "negative": 0})

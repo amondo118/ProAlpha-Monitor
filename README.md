@@ -205,15 +205,18 @@ A corrective invoice names its original through the **original's** row of the in
 export: `Helyesb. infó` = "Helyesbítette: … bizonylatszám: 12000012" (column
 `corrected_by`). The corrective item gets `corrects` = the original invoice no.; if that
 invoice is still open (same customer and currency), both get `link` and `corrected` (the
-part applied). The same document number alone is never a link. Counts and HUF totals
+part applied). An open item and an open negative item of the same customer, document number
+and currency with **exactly** the opposite amount are linked too, as offsetting items
+(`link_kind = "offset"`, e.g. NORSI 20251231: +536 296 / −536 296); one to one, only exact
+amounts, because a shared number (20251231 has hundreds of items) alone is no link. Counts and HUF totals
 per kind are in the source info (`sources.receivables.kinds`). On the page a negative
 item shows its kind (corrective invoice, negative invoice, migrated item, other; hover:
 the invoice it corrects or its old number); days overdue come first. A corrective
 invoice whose original is no longer open says so ("a számla már nincs nyitva": the amount
 is owed back or to be offset). A linked corrective invoice stays right below
 its invoice (a coloured bar on the left), with the columns **Nyitott · Helyesbítve ·
-Maradék**; only what is left counts as overdue or dunnable. The button "Helyesbítő
-számlával" lists these pairs.
+Maradék**; only what is left counts as overdue or dunnable. Offsetting items are shown the same way ("ellentételezve"). The button
+"Összekapcsolt" lists all such pairs.
 
 The tab: overdue / dunnable / not due totals (HUF, split by currency on hover), the
 longest overdue item, buttons (all, overdue, just overdue = overdue but the dunning date
