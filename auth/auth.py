@@ -478,6 +478,7 @@ def cli(args):
                 log(con, "(command line)", "reset_link", email)
             print(f"Open this link in a browser (valid until {time.strftime('%Y-%m-%d %H:%M', time.localtime(expires))}, one use):")
             print(f"  http://<the server's address>/auth/register?t={token}")
+            print("  (behind a proxy under a sub-path, e.g. /proalpha/: http://<server>/proalpha/auth/register?t=…)")
             return 0
     except ApiError as e:
         print(f"Error: {e.code}")

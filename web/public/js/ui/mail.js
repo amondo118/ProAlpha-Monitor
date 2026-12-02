@@ -20,7 +20,7 @@ function mailClient() {
 async function setMailClient(c) {
   if (!MAIL_CLIENTS.includes(c)) return;
   if (S.user) {
-    await authCall("POST", "/auth/api/me", { mail_client: c });
+    await authCall("POST", "auth/api/me", { mail_client: c });
     S.user.mail_client = c;
   } else try { localStorage.setItem("mailClient", c); } catch { /* not saved */ }
 }

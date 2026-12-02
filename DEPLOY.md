@@ -138,7 +138,7 @@ sudo docker compose -f compose.yaml -f compose.prod.yaml up -d --build
 Az éles indítás **nem** használja a fejlesztői `compose.override.yaml`-t: nincs mintaadat
 (`FAKE_DATA=0`), a frontend a képbe van építve, a naplók méretkorlátosak.
 
-Állapot (a `web` mellett `healthy` kell álljon):
+Állapot: három konténer fut (`web`, `auth`, `importer`), a `web` mellett `healthy` kell álljon:
 
 ```bash
 sudo docker compose ps
@@ -160,8 +160,8 @@ sudo docker compose exec auth python auth.py create-admin te@ceg.hu
 ```
 
 Kiír egy linket (`http://<a szerver címe>/auth/register?t=…`). A `<a szerver címe>` helyére
-írd azt a címet, amin az oldalt a böngészőben eléred (pl. `http://192.168.1.20`), nyisd
-meg, add meg a neved és egy jelszót (legalább 8 karakter). A link 48 óráig érvényes és
+írd azt a címet, amin az oldalt a böngészőben eléred (pl. `http://192.168.1.20`; ha az
+Apache mögött alcímen fut, azzal együtt: `http://192.168.1.20/proalpha`), nyisd meg, add meg a neved és egy jelszót (legalább 8 karakter). A link 48 óráig érvényes és
 egyszer használható. Utána a többieket a **Beállítások › Felhasználók** részből hívod meg.
 
 Az első exportig az oldal ezt írja: „Még nincs importált adat”. Amint egy CSV megjelenik
@@ -211,6 +211,11 @@ sudo apache2ctl configtest
 ```bash
 sudo systemctl reload apache2
 ```
+
+A belépés is működik az alcím alatt (minden cím relatív): a belépő oldal
+`http://<szerver>/proalpha/auth/login`, a meghívó linkek is `/proalpha/…`-val készülnek.
+Az Apache magától továbbadja a látogató IP-címét (`X-Forwarded-For`), ez kerül a belépési
+naplóba. A dashboard saját portját ilyenkor elég a szerveren belül elérni.
 
 Ha az Apache-ra semmi más nem épül, le is állítható (`sudo systemctl disable --now apache2`),
 és akkor `WEB_PORT=80` közvetlenül használható.
@@ -291,6 +296,19 @@ A v4-től az oldal és az adatok **csak belépés után** érhetők el. A szoká
 3. **Ellenőrzés:** belépés nélkül a `http://<szerver>/data/data.json` címre 401-et kell
    kapni (`curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:100/data/data.json`).
 
+### Frissítés v4.x-en belül (v4.0 → v4.3)
+
+A szokásos frissítés elég (`git pull`, indító parancs `--build`-del). Amire figyelni kell:
+
+- **Két új oszlop az `oszlopok.toml`-ban (v4.2):** `[szamlak.oszlopok]`:
+  `corrected_by = "Helyesb. infó"`, `[nyitott_tetelek.oszlopok]`: `external = "Külső bizonylat"`.
+  A `git pull` hozza; ha a szerveren saját `config/` változat van, add hozzá kézzel (lásd 7. pont).
+  Nélkülük az importer működik, csak a helyesbítő számlák és az átvett tételek nem
+  ismerhetők fel.
+- **A `web` és az `auth` konténert is újra kell építeni** (az indító parancs `--build`-del ezt teszi).
+- **Ellenőrzés:** a ⚠ oldal alján „Verzió: oldal v4.x · importer v4.x”, a kettő egyezzen;
+  belépés nélkül a `data/data.json` 401-et ad (lásd fent).
+
 ## 7. Konfiguráció módosítása (`config/*.toml`)
 
 Az oszlopnevek, kódlisták, időszakok a `config/` mappában vannak, és **újraindítás
@@ -368,5 +386,14 @@ Hibás config esetén az importer a naplóba írja a hibát, és a legutóbbi j�
   Dockertől függetlenül: a szerveren `python3 -m http.server 8099`, a másik gépről
   `curl -I http://<szerver-IP>:8099`. Ha ez sem jut át, válassz más portot (pl. 8080)
   vagy kérj portnyitást a hálózat gazdájától.
+- **Minden oldal „500 Internal Server Error”:** a belépés-szolgáltatás nem fut. `sudo docker
+  compose ps` (fut-e az `auth`), napló: `sudo docker compose logs --tail 30 auth`. Újraindítás:
+  `sudo docker compose -f compose.yaml -f compose.prod.yaml up -d auth`. Amíg nem fut, az
+  oldal zárva marad (nem nyílik meg belépés nélkül).
+- **A belépő oldal stílus nélkül jelenik meg, vagy a belépés után 404:** alcím alatt
+  (Apache) ellenőrizd, hogy a `ProxyPass` sor `/`-re végződik mindkét oldalon
+  (`/proalpha/ http://127.0.0.1:100/`).
+- **Senki nem tud belépni (nincs admin, vagy elfelejtette a jelszót):** lásd 7b
+  (`auth.py create-admin` / `auth.py reset`).
 - **„port is already allocated”:** más szolgáltatás (pl. egy másik webszerver) használja
   a 80-as portot; állíts be másik `WEB_PORT`-ot a `.env`-ben.

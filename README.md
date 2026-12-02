@@ -108,6 +108,9 @@ fonts and icon are public.
   passwords lock the account for 15 minutes, plus an nginx rate limit; sessions end
   after 12 h idle / 7 days. No HTTPS yet (internal network); set `COOKIE_SECURE=1` once
   there is.
+- **Relative paths:** the page, the sign-in page and the invitation links use paths relative
+  to the site, so it also runs under a sub-path behind a proxy (Apache `/proalpha/`); nginx
+  looks `auth` up in Docker's DNS on every request, so a restarted `auth` container is found.
 - **The service:** `auth/auth.py`, standard library only, SQLite in the `auth-data`
   volume. Tests: `cd auth && python3 -m unittest`. Command line in the container:
   `python auth.py create-admin EMAIL | reset EMAIL | list`.

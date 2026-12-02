@@ -9,8 +9,8 @@
   <script>
     try { var th = localStorage.getItem("theme"); if (th === "light" || th === "dark") document.documentElement.dataset.theme = th; } catch (e) {}
   </script>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/style.css">
   <style>
     .auth { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; box-sizing: border-box; }
     .auth .card { width: 100%; max-width: 380px; box-sizing: border-box; padding: 28px; }
@@ -94,7 +94,7 @@
       }, function () { throw "network"; });
     }
     // after signing in: back to the page that was asked for (the #part survives the redirect)
-    function goHome() { location.replace("/" + (location.hash || "")); }
+    function goHome() { location.replace("../" + (location.hash || "")); }   // the dashboard (paths are relative: works under a sub-path too)
     function busy(form, on) { form.querySelector("button").disabled = on; }
 
     function renderLogin() {
@@ -112,14 +112,14 @@
         e.preventDefault();
         var f = e.target;
         busy(f, true);
-        call("POST", "/auth/api/login", { email: f.email.value, password: f.password.value })
+        call("POST", "api/login", { email: f.email.value, password: f.password.value })
           .then(goHome, function (code) { busy(f, false); f.password.value = ""; showError(code); f.password.focus(); });
       });
     }
 
     function renderRegister(token) {
       $("#content").innerHTML = '<p class="muted">…</p>';
-      call("GET", "/auth/api/link?t=" + encodeURIComponent(token)).then(function (link) {
+      call("GET", "api/link?t=" + encodeURIComponent(token)).then(function (link) {
         var reset = link.kind === "reset";
         document.title = (reset ? L.reset : L.register) + " – ProAlpha Monitor";
         $("#content").innerHTML =
@@ -142,21 +142,21 @@
           if (f.password.value.length < 8) return showError("password_length");
           if (f.password.value !== f.password2.value) { $("#msg").textContent = L.mismatch; $("#msg").hidden = false; return; }
           busy(f, true);
-          call("POST", "/auth/api/register", { t: token, name: reset ? undefined : $("#name").value, password: f.password.value })
-            .then(function () { history.replaceState(null, "", "/auth/register"); goHome(); },
+          call("POST", "api/register", { t: token, name: reset ? undefined : $("#name").value, password: f.password.value })
+            .then(function () { history.replaceState(null, "", "register"); goHome(); },
                   function (code) { busy(f, false); showError(code); });
         });
       }, function (code) {
         $("#content").innerHTML = '<div class="notice bad" role="alert">' + esc(errText(code)) + '</div>' +
-          '<div class="foot"><a href="/auth/login">' + esc(L.login) + '</a></div>';
+          '<div class="foot"><a href="login">' + esc(L.login) + '</a></div>';
       });
     }
 
     var token = new URLSearchParams(location.search).get("t");
-    if (location.pathname === "/auth/register" && token) renderRegister(token);
+    if (/\/auth\/register$/.test(location.pathname) && token) renderRegister(token);
     else {
       // already signed in? go straight to the dashboard
-      call("GET", "/auth/api/me").then(goHome, renderLogin);
+      call("GET", "api/me").then(goHome, renderLogin);
     }
   </script>
 </body>

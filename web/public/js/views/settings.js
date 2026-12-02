@@ -129,7 +129,7 @@ function wireAccount(main) {
   $("#acc-name")?.addEventListener("change", async (e) => {
     const name = e.target.value.trim();
     if (!name) { e.target.value = S.user.name; return; }
-    try { await authCall("POST", "/auth/api/me", { name }); S.user.name = name; renderUserMenu(); msg(t("set.saved")); }
+    try { await authCall("POST", "auth/api/me", { name }); S.user.name = name; renderUserMenu(); msg(t("set.saved")); }
     catch (err) { msg(authError(err), true); }
   });
   $("#pw-form")?.addEventListener("submit", async (e) => {
@@ -137,7 +137,7 @@ function wireAccount(main) {
     const f = e.target;
     if (f.new.value.length < 8) return msg(t("auth.err.password_length"), true);
     if (f.new.value !== f.new2.value) return msg(t("acc.pwMismatch"), true);
-    try { await authCall("POST", "/auth/api/password", { old: f.old.value, new: f.new.value }); f.reset(); msg(t("acc.pwDone")); }
+    try { await authCall("POST", "auth/api/password", { old: f.old.value, new: f.new.value }); f.reset(); msg(t("acc.pwDone")); }
     catch (err) { msg(authError(err), true); }
   });
 }
@@ -151,7 +151,7 @@ async function loadUsers() {
   const box = $("#users-box");
   if (!box) return;
   try {
-    const [list, log] = await Promise.all([authCall("GET", "/auth/api/users"), can("users") ? authCall("GET", "/auth/api/log") : null]);
+    const [list, log] = await Promise.all([authCall("GET", "auth/api/users"), can("users") ? authCall("GET", "auth/api/log") : null]);
     if (!$("#users-box")) return;   // left the page meanwhile
     box.innerHTML = safeCard("settings: users", () => usersCard(list, log));
   } catch (e) {
@@ -226,8 +226,8 @@ document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target, msg = $("#usr-msg");
   try {
-    const r = await authCall("POST", "/auth/api/invites", { email: f.email.value, role: f.role.value });
-    lastLink = { kind: "invite", email: r.email, role: r.role, expires: r.expires, url: `${location.origin}/auth/register?t=${r.token}` };
+    const r = await authCall("POST", "auth/api/invites", { email: f.email.value, role: f.role.value });
+    lastLink = { kind: "invite", email: r.email, role: r.role, expires: r.expires, url: appUrl(`auth/register?t=${r.token}`) };
     await loadUsers();
   } catch (err) { if (msg) { msg.textContent = authError(err); msg.classList.add("bad-text"); } }
 });
@@ -235,7 +235,7 @@ document.addEventListener("submit", async (e) => {
 document.addEventListener("change", async (e) => {
   const sel = e.target.closest("[data-role]");
   if (!sel || !$("#users")) return;
-  try { await authCall("POST", `/auth/api/users/${sel.dataset.role}`, { role: sel.value }); }
+  try { await authCall("POST", `auth/api/users/${sel.dataset.role}`, { role: sel.value }); }
   catch (err) { alert(authError(err)); }
   loadUsers();
 });
@@ -249,15 +249,15 @@ document.addEventListener("click", async (e) => {
     if (b.matches("[data-copy]")) { await copyText(lastLink.url, $("#link-url")); b.textContent = t("usr.copied"); return; }
     if (b.dataset.revoke) {
       if (!confirm(t("usr.revokeAsk"))) return;
-      await authCall("POST", `/auth/api/invites/${b.dataset.revoke}/revoke`);
+      await authCall("POST", `auth/api/invites/${b.dataset.revoke}/revoke`);
     }
     if (b.dataset.status) {
       if (b.dataset.to === "disabled" && !confirm(t("usr.disableAsk"))) return;
-      await authCall("POST", `/auth/api/users/${b.dataset.status}`, { status: b.dataset.to });
+      await authCall("POST", `auth/api/users/${b.dataset.status}`, { status: b.dataset.to });
     }
     if (b.dataset.reset) {
-      const r = await authCall("POST", `/auth/api/users/${b.dataset.reset}/reset`);
-      lastLink = { kind: "reset", email: r.email, expires: r.expires, url: `${location.origin}/auth/register?t=${r.token}` };
+      const r = await authCall("POST", `auth/api/users/${b.dataset.reset}/reset`);
+      lastLink = { kind: "reset", email: r.email, expires: r.expires, url: appUrl(`auth/register?t=${r.token}`) };
     }
     await loadUsers();
   } catch (err) { alert(authError(err)); }

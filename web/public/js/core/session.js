@@ -19,8 +19,12 @@ const roleName = (r) => t("role." + r);
 const fmtTs = (s) => (s ? new Intl.DateTimeFormat(F.loc, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
   .format(new Date(s * 1000)) : "–");
 
+/* Paths are relative to the page, so the site also works under a sub-path behind a
+   proxy (e.g. Apache: http://server/proalpha/). appUrl: a full address of this site. */
+const appUrl = (path) => new URL(path, location.href.split("#")[0]).href;
+
 /* to the sign-in form; the #part of the address comes back after signing in */
-function toSignIn() { location.replace("/auth/login" + location.hash); }
+function toSignIn() { location.replace("auth/login" + location.hash); }
 
 async function authCall(method, path, body) {
   let res;
@@ -33,14 +37,14 @@ async function authCall(method, path, body) {
   } catch { throw Object.assign(new Error("network"), { code: "network" }); }
   let j = {};
   try { j = await res.json(); } catch { /* not JSON */ }
-  if (res.status === 401 && path !== "/auth/api/me") toSignIn();   // signed out meanwhile
+  if (res.status === 401 && path !== "auth/api/me") toSignIn();   // signed out meanwhile
   if (!res.ok) throw Object.assign(new Error(j.error || `HTTP ${res.status}`), { status: res.status, code: j.error || "server" });
   return j;
 }
 const authError = (e) => t("auth.err." + e.code) !== "auth.err." + e.code ? t("auth.err." + e.code) : t("auth.err.server");
 
 async function loadUser() {
-  try { S.user = await authCall("GET", "/auth/api/me"); }
+  try { S.user = await authCall("GET", "auth/api/me"); }
   catch (e) {
     if (e.status === 401) { toSignIn(); throw e; }
     S.user = null;   // no sign-in service answering (e.g. an old setup): nothing extra to show
@@ -48,8 +52,8 @@ async function loadUser() {
 }
 
 async function signOut() {
-  try { await authCall("POST", "/auth/api/logout"); } catch { /* signed out anyway */ }
-  location.replace("/auth/login");
+  try { await authCall("POST", "auth/api/logout"); } catch { /* signed out anyway */ }
+  location.replace("auth/login");
 }
 
 /* Copy text; works on plain HTTP too (the clipboard API needs HTTPS) */
