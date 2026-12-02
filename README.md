@@ -189,8 +189,7 @@ kind (see below) and count in a customer's balance; once past their due date the
 "Lejárt" too (only positive items can be dunned). Checked against proALPHA's own
 list for two customers (number of overdue items, amounts, due and dunning dates).
 
-**What each open item is** (`classify_items` in `receivables.py`, data only for now; the
-page doesn't show it yet). Every item stays, negative ones too, so the total matches
+**What each open item is** (`classify_items` in `receivables.py`). Every item stays, negative ones too, so the total matches
 proALPHA. Each gets a `doc` kind, told from the invoice export:
 
 | `doc` | What | How it is recognised |
@@ -209,7 +208,10 @@ invoice is still open (same customer and currency), both get `link` and `correct
 part applied). The same document number alone is never a link. Counts and HUF totals
 per kind are in the source info (`sources.receivables.kinds`). On the page a negative
 item shows its kind (corrective invoice, negative invoice, migrated item, other; hover:
-the invoice it corrects or its old number).
+the invoice it corrects or its old number). A linked corrective invoice stays right below
+its invoice (a coloured bar on the left), with the columns **Nyitott · Helyesbítve ·
+Maradék**; only what is left counts as overdue or dunnable. The button "Helyesbítő
+számlával" lists these pairs.
 
 The tab: overdue / dunnable / not due totals (HUF, split by currency on hover), the
 longest overdue item, buttons (all, overdue, just overdue = overdue but the dunning date

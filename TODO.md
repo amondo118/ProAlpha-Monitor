@@ -80,11 +80,8 @@ egyezik a proALPHA-val. A felület ezt még nem használja; terv:
 
 - Partnerenként korosítás: nem lejárt, 1–30 … 90+, **párosítatlan negatív**, **egyenleg**.
 - Felszólítható: jelzés, ha a párosítatlan negatív fedezi a lejártat.
-- Tételesen a valódi megnevezés (helyesbítő számla / negatív számla / átvett tétel /
-  egyéb), a helyesbítő számla az eredeti alatt, Helyesbítve / Maradék oszloppal.
 - „Párosítatlan negatív tételek” lista a könyvelésnek, kor szerint.
 - ⚠ oldal: egyeztető sor (összes nyitott = pozitív + negatív), fajtánként.
-- A v4.1-es „jóváírás” feliratok és a „Jóváírással párosítva” gomb helyett a fenti.
 - Kérdések: mik a 20…, 70… és rövid számú negatív tételek (befizetés, pénztár, kézi)?
   Felszólítás fedezett lejártnál? Lejárt bruttó vagy nettó a csempéken?
 

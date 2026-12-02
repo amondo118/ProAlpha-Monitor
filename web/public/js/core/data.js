@@ -158,10 +158,13 @@ function index(data) {
     const c = S.byId.get(r.customer_id);
     if (!c) continue;
     // rest: what is left after a linked credit with the same number (importer: link_credits)
-    const rest = r.rest ?? r.open, rest_huf = r.rest_huf ?? r.open_huf;
+    // a corrective invoice linked to its open invoice (importer: classify_items): what is left of each
+    const fix = r.link ? cents(r.corrected) * (r.open > 0 ? -1 : 1) : 0;
+    const rest = (cents(r.open) + fix) / 100;
+    const rest_huf = r.link && r.open ? Math.round(r.open_huf * rest / r.open * 100) / 100 : r.open_huf;
     // overdue: the due date has passed (negative items too); only a positive item can be dunned
     const late = r.due && r.due < TODAY && rest !== 0 ? daysBetween(r.due, TODAY) : 0;
-    const x = { ...r, c, cur: r.currency || c.currency || "HUF", rest, rest_huf, late, credit: r.open < 0,
+    const x = { ...r, c, cur: r.currency || c.currency || "HUF", rest, rest_huf, late, pair: r.link || null, credited: r.corrected, credit: r.open < 0,
       dunnable: late > 0 && rest > 0 && !!r.dunning_due && r.dunning_due < TODAY };
     S.receivables.push(x);
     c.recv.push(x);

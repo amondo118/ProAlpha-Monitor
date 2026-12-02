@@ -5,8 +5,8 @@
    importer/receivables.py). Overdue = the due date is before today and something
    is still unpaid; dunnable = the dunning date (due + 10 days in proALPHA) has
    passed too. Amounts: what is still open, in the item's currency and in HUF.
-   An invoice and an open credit with the same number are linked (importer:
-   link_credits): both rows stay, side by side; the invoice shows the credited part
+   An open invoice and its open corrective invoice (named in the invoice export) are
+   linked (importer: classify_items): both rows stay, together; the invoice shows the corrected part
    and what is left ("Maradék"), and only what is left counts as overdue. */
 
 /* The buttons above the table (key in the URL: age=…) */
@@ -35,13 +35,13 @@ const latePill = (r) => (r.pair && !r.credit && r.rest <= 0 ? `<span class="pill
   : r.late > 0 ? `<span class="pill ${r.late > 30 ? "bad" : "warn"}">${esc(t("rv.days", { n: F.num(r.late) }))}</span>`
   : `<span class="muted">${esc(t("rv.notDue"))}</span>`);
 
-/* "Helyesbítve": on the invoice the corrected part, on the corrective invoice the invoice it corrects (v4.1 layout, unused for now) */
+/* "Helyesbítve": on the invoice the corrected part, on the corrective invoice the invoice it corrects */
 function creditedCell(r) {
   if (!r.pair) return "";
-  const to = `#receivables?q=${encodeURIComponent(r.id)}&age=linked`;
-  const tip = r.partners.map((p) => `${t(p.credit ? "rv.credit" : "rv.invoice")} ${p.id} · ${F.date(p.date)} · ${F.money(p.open, p.cur)}`).join("\n");
+  const to = `#receivables?q=${encodeURIComponent(r.pair.split(":")[1])}&age=linked`;
+  const tip = r.partners.map((p) => `${t(p.credit ? "rv.doc.corrective" : "rv.invoice")} ${p.id} · ${F.date(p.date)} · ${F.money(p.open, p.cur)}`).join("\n");
   return r.credit
-    ? `<a href="${to}" class="rv-link" data-tip="${esc(tip)}">↑ ${esc(t("rv.creditFor", { id: r.id }))}</a>`
+    ? `<a href="${to}" class="rv-link" data-tip="${esc(tip)}">↑ ${esc(t("rv.creditFor", { id: r.corrects || r.id }))}</a>`
     : `<a href="${to}" class="rv-link" data-tip="${esc(tip)}">${esc(F.money(-r.credited, r.cur))}</a>`;
 }
 
@@ -60,7 +60,7 @@ function renderReceivables(main) {
     const words = (p.get("q") || "").toLowerCase().split(/\s+/).filter(Boolean);
     // the filters (Ügyintéző, search) apply to everything below; the age choice only to the table
     const base = S.receivables.filter((r) => (!p.get("pm") || pmKey(r.c) === p.get("pm")) &&
-      words.every((w) => r.c._s.includes(w) || String(r.id).toLowerCase().includes(w)));
+      words.every((w) => r.c._s.includes(w) || String(r.id).toLowerCase().includes(w) || (r.pair || "").toLowerCase().includes(w)));
     const age = RV_AGES.find(([k]) => k === (p.get("age") || "")) || RV_AGES[0];
     const rows = base.filter(age[1]);
     const late = base.filter((r) => r.late > 0), dun = base.filter((r) => r.dunnable);

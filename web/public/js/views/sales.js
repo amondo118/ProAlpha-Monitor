@@ -164,7 +164,8 @@ function drawSales(host, currencies) {
     const inRange = i.date >= range.from && i.date <= range.to;
     const inPrev = !!pFrom && i.date >= pFrom && i.date <= pTo;
     if (!inRange && !inPrev) continue;
-    if (inRange) { addTo(byCur, i.cur, amount(i)); addTo(hufByCur, i.cur, hufVal(i)); }
+    // the currency buttons: always in their own currency (also with SUM), HUF value on hover
+    if (inRange) { addTo(byCur, i.cur, val(i)); addTo(hufByCur, i.cur, hufVal(i)); }
     if (!sum && i.cur !== cur) continue;
     const v = amount(i), h = hufVal(i);
     const [gk, glabel, ghref] = breakdownKey(by, i);
