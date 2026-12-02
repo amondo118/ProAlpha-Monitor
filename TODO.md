@@ -103,6 +103,10 @@ Igazolt példa (2026-12-02): a 12000012 jóváírás (3000319, −54 661 Ft, nyi
 szamlazas (2026.09.24, 12:23), bizonylatszám: 12000012”. A hivatkozás tehát az eredeti
 számla soránál van, nem a jóváírásénál. Még megnézendő: a 12000012 saját sora a
 számlaexportban (`SzlT` = Jóváírás? van-e benne visszahivatkozás, pl. `HelysbSzla`).
+Igazolt példa a negatív számlára: a **11001667** (3000368, −745,65 EUR, nyitott) a
+számlaexportban `BF` = R, `SzlT` = Számla, `Hely` = Nem, `Helyesb. infó` üres, és egyetlen
+számla sem hivatkozik rá. Fejszövege: „Claim number: …” – reklamáció miatti negatív
+számla (bizonylatdátum 2026.07.16, rögzítve 2026.11.19). Kimarad.
 Ha a számlaexport hiányzik: tartalékként a számsor (12… jóváírás) az `oszlopok.toml`-ból.
 
 ## Jóváírások: ami még hátravan
