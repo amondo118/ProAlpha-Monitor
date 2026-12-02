@@ -513,7 +513,8 @@ class ReceivablesTest(Base):
 
     def setUp(self):
         super().setUp()
-        (self.dir / "oszlopok.toml").write_text(COLUMNS + OP_COLUMNS, encoding="utf-8")
+        cols = COLUMNS.replace('kind = "SzlT"', 'kind = "SzlT"\ncorrected_by = "Helyesb. infó"')
+        (self.dir / "oszlopok.toml").write_text(cols + OP_COLUMNS, encoding="utf-8")
         self.cfg = datasets.load_config(self.dir)
 
     def exports(self, items, terms):
@@ -549,47 +550,64 @@ class ReceivablesTest(Base):
         ])
         data, sources, warnings = self.build(self.customers([["3000366", "Alfa GmbH", "ALFA", "Kiss Anna", "1"], ["3000138", "Beta GmbH", "BETA", "", "1"]]), i, t)
         rows = {r["id"]: r for r in data["receivables"]}
-        self.assertEqual(sorted(rows), ["11000137", "12000014", "234", "571"])
+        self.assertEqual(sorted(rows), ["11000137", "234", "571"])   # the credit 12000014 is left out (no invoice export)
         self.assertEqual((rows["234"]["due"], rows["234"]["dunning_due"], rows["234"]["open"], rows["234"]["open_huf"]),
                          ("2026-07-29", "2026-08-08", 12031.49, 4686024.73))
         self.assertEqual(rows["571"]["dunning_due"], "2026-12-08")                           # 28 Nov + 10 days
         self.assertEqual((rows["11000137"]["open_huf"], rows["11000137"]["partly"]), (1621200, True))   # 1 715 186 − 93 986
-        self.assertEqual(rows["12000014"]["open"], -14.2)                                  # a credit stays, negative
         self.assertEqual(rows["234"]["currency"], "EUR")
         s = sources["receivables"]
-        self.assertEqual((s["rows"], s["other_accounts"]), (4, 2))
+        self.assertEqual((s["rows"], s["other_accounts"], s["negative_left_out"], s["negative_left_out_huf"]), (3, 2, 1, -5150.0))
         self.assertTrue(any("1 payment terms have no open item" in w for w in warnings))
-        self.assertEqual(importer.control_totals(data)["receivables_huf_cents"], 468602473 + 393368421 + 162120000 - 515000)
+        self.assertEqual(importer.control_totals(data)["receivables_huf_cents"], 468602473 + 393368421 + 162120000)
 
-    def test_an_invoice_and_its_open_credit_are_linked(self):
-        # seen in the real export: NORSI, document 20251231, +536 296 and -536 296, both open
-        c = self.customers([["3000500", "Norsi Kft.", "NORSI", "", "0"]])
+    def test_only_corrective_invoices_of_open_invoices_stay(self):
+        # Real cases: 12000012 corrects 11000742 (named in the invoice export's "Helyesb. infó"
+        # of 11000742); 11001667 is a negative invoice (a claim) that nothing refers to;
+        # 20251231 is shared by hundreds of migrated items, so the same number is no link.
+        c = self.customers([["3000319", "Alfa Kft.", "ALFA", "", "0"], ["3000368", "Iberia SL", "IBER", "", "1"]])
+        inv = self.write("szamlak.csv", ["V_BelegKopf_Obj", "BizSz", "Vevő", "Bizonylatdátum", "Végösszeg", "Br. végösszeg", "Pn", "SzlT", "Helyesb. infó"], [
+            ["D1", "11000742", "3000319", "2026.09.22", "10.541.690,00", "13.387.946,00", "0", "Számla",
+             "Helyesbítette: szamlazas (2026.09.24, 12:23), bizonylatszám: 12000012"],
+            ["D2", "12000012", "3000319", "2026.09.22", "43.040,00", "54.661,00", "0", "Jóváírás", ""],
+            ["D3", "11000900", "3000319", "2026.08.01", "1.000,00", "1.270,00", "0", "Számla",
+             "Helyesbítette: x (2026.08.05, 10:00), bizonylatszám: 12000020"],          # its invoice is paid
+            ["D4", "11001667", "3000368", "2026.07.16", "-745,65", "-745,65", "1", "Számla", ""],
+        ], delimiter=",", encoding="utf-8")
         i, t = self.exports([
-            ["", "20251231", "2025.12.18", "", "536.296,00", "OP1", "536.296,00", "3000500", "0", "", ""],
-            ["", "20251231", "2025.12.18", "", "-536.296,00", "OP2", "-536.296,00", "3000500", "0", "", ""],
-            ["", "777", "2026.10.01", "", "1.000,00", "OP3", "1.000,00", "3000500", "0", "", ""],
-            ["", "777", "2026.10.01", "", "-400,00", "OP4", "-400,00", "3000500", "0", "", ""],
-            ["", "888", "2026.10.01", "", "-50,00", "OP5", "-50,00", "3000500", "0", "", ""],   # a credit on its own
+            ["", "11000742", "2026.09.22", "", "13.387.946,00", "OP1", "13.387.946,00", "3000319", "0", "", ""],
+            ["", "12000012", "2026.09.22", "", "-54.661,00", "OP2", "-54.661,00", "3000319", "0", "", ""],
+            ["", "12000020", "2026.08.05", "", "-100,00", "OP3", "-100,00", "3000319", "0", "", ""],
+            ["", "11001667", "2026.07.16", "", "-268.046,00", "OP4", "-745,65", "3000368", "1", "", ""],
+            ["", "20251231", "2025.12.18", "", "536.296,00", "OP5", "536.296,00", "3000319", "0", "", ""],
+            ["", "20251231", "2025.12.18", "", "-536.296,00", "OP6", "-536.296,00", "3000319", "0", "", ""],
         ], [
-            ["", "536.296,00", "0", "OP1", "Z1", "536.296,00", "0", "0", "0", "", "", "2026.01.17", "0"],
-            ["", "-536.296,00", "0", "OP2", "Z2", "-536.296,00", "0", "0", "0", "", "", "2026.01.17", "0"],
-            ["", "1.000,00", "0", "OP3", "Z3", "1.000,00", "0", "0", "0", "", "", "2026.10.31", "0"],
-            ["", "-400,00", "0", "OP4", "Z4", "-400,00", "0", "0", "0", "", "", "2026.11.15", "0"],
-            ["", "-50,00", "0", "OP5", "Z5", "-50,00", "0", "0", "0", "", "", "2026.11.15", "0"],
+            ["", "13.387.946,00", "0", "OP1", "Z1", "13.387.946,00", "0", "0", "0", "", "", "2026.10.22", "0"],
+            ["", "-54.661,00", "0", "OP2", "Z2", "-54.661,00", "0", "0", "0", "", "", "2026.10.22", "0"],
+            ["", "-100,00", "0", "OP3", "Z3", "-100,00", "0", "0", "0", "", "", "2026.09.05", "0"],
+            ["", "-268.046,00", "0", "OP4", "Z4", "-745,65", "0", "0", "0", "", "", "2026.11.13", "0"],
+            ["", "536.296,00", "0", "OP5", "Z5", "536.296,00", "0", "0", "0", "", "", "2026.01.17", "0"],
+            ["", "-536.296,00", "0", "OP6", "Z6", "-536.296,00", "0", "0", "0", "", "", "2026.01.17", "0"],
         ])
-        data, sources, warnings = self.build(c, i, t)
+        data, sources, warnings = self.build(c, inv, i, t)
         rows = data["receivables"]
-        self.assertEqual(len(rows), 5)   # every item stays: the balance doesn't change
-        get = lambda doc, sign: next(r for r in rows if r["id"] == doc and (r["open"] > 0) == (sign > 0))
-        inv, cr = get("20251231", 1), get("20251231", -1)
-        self.assertEqual((inv["pair"], inv["credited"], inv["rest"]), ("3000500:20251231", 536296, 0))
-        self.assertEqual((cr["pair"], cr["credited"], cr["rest"]), ("3000500:20251231", 536296, 0))
-        inv, cr = get("777", 1), get("777", -1)
-        self.assertEqual((inv["credited"], inv["rest"], inv["rest_huf"]), (400, 600, 600))
-        self.assertEqual((cr["credited"], cr["rest"]), (400, 0))
-        self.assertNotIn("pair", get("888", -1))
-        self.assertEqual(sources["receivables"]["linked"], 4)
-        self.assertEqual(sum(r["open"] for r in rows), 550)
+        self.assertEqual(sorted((r["id"], r["open"]) for r in rows), [("11000742", 13387946), ("12000012", -54661), ("20251231", 536296)])
+        get = lambda doc: next(r for r in rows if r["id"] == doc)
+        self.assertEqual((get("11000742")["link"], get("11000742")["corrected"], get("11000742")["rest"]), ("3000319:11000742", 54661, 13333285))
+        self.assertEqual((get("12000012")["link"], get("12000012")["corrects"], get("12000012")["rest"]), ("3000319:11000742", "11000742", 0))
+        self.assertNotIn("link", get("20251231"))             # same number is no link
+        s = sources["receivables"]
+        self.assertEqual((s["negative_left_out"], s["corrective_linked"]), (3, 1))
+        self.assertEqual(s["negative_why"], {"not_corrective": 2, "original_not_open": 1, "no_invoice_export": 0})
+        self.assertNotIn("corrections", data)                 # not written to data.json
+
+    def test_without_the_invoice_export_every_negative_item_is_left_out(self):
+        c = self.customers([["3000319", "Alfa Kft.", "ALFA", "", "0"]])
+        i, t = self.exports([["", "12000012", "2026.09.22", "", "-54.661,00", "OP2", "-54.661,00", "3000319", "0", "", ""]],
+                            [["", "-54.661,00", "0", "OP2", "Z2", "-54.661,00", "0", "0", "0", "", "", "2026.10.22", "0"]])
+        data, sources, _ = self.build(c, i, t)
+        self.assertEqual(data["receivables"], [])
+        self.assertEqual(sources["receivables"]["negative_why"]["no_invoice_export"], 1)
 
     def test_one_export_alone_is_reported(self):
         c = self.customers([["3000366", "Alfa GmbH", "ALFA", "", "1"]])

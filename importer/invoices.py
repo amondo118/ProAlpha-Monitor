@@ -1,8 +1,13 @@
 """Document export (szamlak): invoices and offers, told apart by BF; linked to
 customers by number; foreign amounts converted to HUF at the invoice's rate."""
 
+import re
 import datasets
 from customers import id_key
+
+
+# "Helyesbítette: szamlazas (2026.09.24, 12:23), bizonylatszám: 12000012" -> 12000012
+CORRECTED_BY = re.compile(r"bizonylatsz[áa]m:\s*([^\s,;]+)", re.IGNORECASE)
 
 
 def to_huf(r, no_rate):
@@ -92,6 +97,8 @@ def build_invoices(path, cfg, by_id, blocked):
     columns = section.get("oszlopok", {})
     titles = {f: datasets.split_header(columns[f])[0] if f in columns else f
               for f in ("net", "gross", "net_check", "gross_check")}
+    corrections = {}   # (customer, corrective invoice no.) -> original invoice no. (from "Helyesb. infó")
+    doc_kinds = {}     # (customer, invoice no.) -> "fix" (corrective invoice) or "invoice"
     for r in rows:
         line = r.pop("_line")
         if not r.get("id") or not r.get("customer_id"):
@@ -130,6 +137,8 @@ def build_invoices(path, cfg, by_id, blocked):
             offers.append({f: r.get(f) for f in ("id", "customer_id", "date", "net", "gross", "currency", "currency_code", "clerk",
                                                  "net_local", "gross_local")})
             continue
+        for no in CORRECTED_BY.findall(r.pop("corrected_by", None) or ""):
+            corrections[(r["customer_id"], no)] = r["id"]
         check_invoice(r, problems, titles)
         reason = to_huf(r, no_rate)
         if reason:
@@ -138,6 +147,7 @@ def build_invoices(path, cfg, by_id, blocked):
                                  "rate": r.get("rate")})
         kind = r.get("kind") or ""
         kinds[kind] = kinds.get(kind, 0) + 1
+        doc_kinds[(r["customer_id"], r["id"])] = "fix" if datasets.fold(kind) in negative else "invoice"
         if datasets.fold(kind) in negative:
             for f in ("net", "gross", "net_local", "gross_local"):
                 if r.get(f) is not None:
@@ -172,6 +182,8 @@ def build_invoices(path, cfg, by_id, blocked):
         warnings.append(datasets.Warn(f"Documents for unknown customer {cid}: {n} (not in the customer export)", [{"t": "cust", "id": cid}]))
     data["invoices"] = invoices
     data["offers"] = offers
+    # for the open items (what a negative item is); not written to data.json
+    data["refs"] = {"corrections": corrections, "kinds": doc_kinds}
     sources["invoices"] = {"file": name, "rows": len(invoices),
                            "offers": len(offers), "raw_rows": raw_rows, "skipped_rows": skipped,
                            "skipped_types": skipped_types, "skipped_blocked": of_blocked, "duplicates_merged": merged,

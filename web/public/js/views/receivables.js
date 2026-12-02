@@ -5,8 +5,9 @@
    importer/receivables.py). Overdue = the due date is before today and something
    is still unpaid; dunnable = the dunning date (due + 10 days in proALPHA) has
    passed too. Amounts: what is still open, in the item's currency and in HUF.
-   An invoice and an open credit with the same number are linked (importer:
-   link_credits): both rows stay, side by side; the invoice shows the credited part
+   An open invoice and its open corrective invoice ("helyesbítő számla", named in the
+   invoice export) are linked (importer: apply_corrections): both rows stay, together;
+   the invoice shows the corrected part
    and what is left ("Maradék"), and only what is left counts as overdue. */
 
 const RV_AGES = [
@@ -18,26 +19,25 @@ const RV_AGES = [
   ["90+", (r) => r.late > 90],
   ["notdue", (r) => r.rest > 0 && r.late === 0],
   ["dun", (r) => r.dunnable],
-  ["credit", (r) => r.rest < 0],
-  ["linked", (r) => !!r.pair],
+  ["linked", (r) => !!r.link],
 ];
-/* what is owed (after linked credits), in HUF cents */
+/* what is owed (after linked corrective invoices), in HUF cents */
 const rvHuf = (rows) => rows.reduce((s, r) => s + cents(r.rest_huf), 0);
 const rvMoney = (c) => F.money(c / 100, "HUF");
 /* Days late as a coloured pill: up to 30 days amber, beyond red */
-const latePill = (r) => (r.pair && !r.credit && r.rest <= 0 ? `<span class="pill ok">${esc(t("rv.credited"))}</span>`
-  : r.credit ? `<span class="pill ok">${esc(t("rv.credit"))}</span>`
+const latePill = (r) => (r.link && !r.fix && r.rest <= 0 ? `<span class="pill ok">${esc(t("rv.corrected"))}</span>`
+  : r.fix ? `<span class="pill ok">${esc(t("rv.fix"))}</span>`
   : r.late > 0 ? `<span class="pill ${r.late > 30 ? "bad" : "warn"}">${esc(t("rv.days", { n: F.num(r.late) }))}</span>`
   : `<span class="muted">${esc(t("rv.notDue"))}</span>`);
 
-/* "Jóváírva": on the invoice the credited part (with the credit's link), on the credit the invoice it goes to */
-function creditedCell(r) {
-  if (!r.pair) return "";
-  const to = `#receivables?q=${encodeURIComponent(r.id)}&age=linked`;
-  const tip = r.partners.map((p) => `${t(p.credit ? "rv.credit" : "rv.invoice")} ${p.id} · ${F.date(p.date)} · ${F.money(p.open, p.cur)}`).join("\n");
-  return r.credit
-    ? `<a href="${to}" class="rv-link" data-tip="${esc(tip)}">↑ ${esc(t("rv.creditFor", { id: r.id }))}</a>`
-    : `<a href="${to}" class="rv-link" data-tip="${esc(tip)}">${esc(F.money(-r.credited, r.cur))}</a>`;
+/* "Helyesbítve": on the invoice the corrected part, on the corrective invoice the invoice it corrects */
+function correctedCell(r) {
+  if (!r.link) return "";
+  const to = `#receivables?q=${encodeURIComponent(r.link.split(":")[1])}&age=linked`;
+  const tip = r.partners.map((p) => `${t(p.fix ? "rv.fix" : "rv.invoice")} ${p.id} · ${F.date(p.date)} · ${F.money(p.open, p.cur)}`).join("\n");
+  return r.fix
+    ? `<a href="${to}" class="rv-link" data-tip="${esc(tip)}">↑ ${esc(t("rv.fixOf", { id: r.corrects }))}</a>`
+    : `<a href="${to}" class="rv-link" data-tip="${esc(tip)}">${esc(F.money(-r.corrected, r.cur))}</a>`;
 }
 
 function renderReceivables(main) {
@@ -55,7 +55,7 @@ function renderReceivables(main) {
     const words = (p.get("q") || "").toLowerCase().split(/\s+/).filter(Boolean);
     // the filters (Ügyintéző, search) apply to everything below; the age choice only to the table
     const base = S.receivables.filter((r) => (!p.get("pm") || pmKey(r.c) === p.get("pm")) &&
-      words.every((w) => r.c._s.includes(w) || String(r.id).toLowerCase().includes(w)));
+      words.every((w) => r.c._s.includes(w) || String(r.id).toLowerCase().includes(w) || (r.link || "").toLowerCase().includes(w)));
     const age = RV_AGES.find(([k]) => k === (p.get("age") || "")) || RV_AGES[0];
     const rows = base.filter(age[1]);
     const late = base.filter((r) => r.late > 0), dun = base.filter((r) => r.dunnable);
@@ -80,8 +80,8 @@ function renderReceivables(main) {
       <section class="card rv-ages">
         <div class="seg rv-age" role="group">${[
           [RV_AGES[0], t("rv.age.all")], [RV_AGES[1], t("rv.age.late")], [RV_AGES[2], "1–30"], [RV_AGES[3], "31–60"],
-          [RV_AGES[4], "61–90"], [RV_AGES[5], "90+"], [RV_AGES[7], t("rv.age.dun")], [RV_AGES[6], t("rv.age.notDue")], [RV_AGES[8], t("rv.age.credit")],
-          ...(base.some((r) => r.pair) ? [[RV_AGES[9], t("rv.age.linked")]] : []),
+          [RV_AGES[4], "61–90"], [RV_AGES[5], "90+"], [RV_AGES[7], t("rv.age.dun")], [RV_AGES[6], t("rv.age.notDue")],
+          ...(base.some((r) => r.link) ? [[RV_AGES[8], t("rv.age.linked")]] : []),
         ].map(([a, l]) => ageBtn(a, l)).join("")}</div>
         <div class="row rv-viewrow">
           <div class="seg" role="group">${[["", t("rv.view.items")], ["partners", t("rv.view.partners")]].map(([v, l]) =>
@@ -100,7 +100,7 @@ function renderReceivables(main) {
       const list = [...groups.values()].map((g) => {
         const lt = g.rows.filter((r) => r.late > 0);
         return { ...g, lateN: lt.length, lateHuf: rvHuf(lt), oldest: Math.max(0, ...lt.map((r) => r.late)), dunHuf: rvHuf(g.rows.filter((r) => r.dunnable)),
-          notDueHuf: rvHuf(g.rows.filter(RV_AGES[6][1])), creditHuf: rvHuf(g.rows.filter(RV_AGES[8][1])), balance: rvHuf(g.rows) };
+          notDueHuf: rvHuf(g.rows.filter(RV_AGES[6][1])), balance: rvHuf(g.rows) };
       });
       const m = (k) => (g) => (g[k] ? tipWrap(esc(rvMoney(g[k])), "") : `<span class="muted">–</span>`);
       shownCols = [
@@ -111,7 +111,6 @@ function renderReceivables(main) {
         { key: "oldest", label: t("rv.col.oldest"), num: true, value: (g) => g.oldest || null, html: (g) => (g.oldest ? latePill({ late: g.oldest }) : "") },
         { key: "dunHuf", label: t("rv.col.dunHuf"), num: true, value: (g) => g.dunHuf / 100, html: m("dunHuf") },
         { key: "notDueHuf", label: t("rv.col.notDueHuf"), num: true, value: (g) => g.notDueHuf / 100, html: m("notDueHuf") },
-        { key: "creditHuf", label: t("rv.col.creditHuf"), num: true, value: (g) => g.creditHuf / 100, html: m("creditHuf") },
         { key: "balance", label: t("rv.col.balance"), num: true, value: (g) => g.balance / 100, html: (g) => tipWrap(esc(rvMoney(g.balance)), mixTip(recvMix(g.rows))) },
       ];
       shown = drawTable($("#rv-table", host), { id: "receivables-partners", sortParam: "psort", columns: shownCols, rows: list, defaultSort: "-lateHuf", pageSize: 50,
@@ -123,21 +122,21 @@ function renderReceivables(main) {
         { key: "id", label: t("col.invNumber"), value: (r) => r.id, html: (r) => refLink({ t: "inv", id: r.id, c: r.c.id, d: r.date, cur: r.cur }) },
         { key: "date", label: t("col.invDate"), value: (r) => r.date, html: (r) => esc(F.date(r.date)) },
         { key: "due", label: t("rv.col.due"), value: (r) => r.due, html: (r) => esc(F.date(r.due)) },
-        { key: "late", label: t("rv.col.late"), num: true, value: (r) => (r.pair ? r.pairLate : r.credit ? -1 : r.late), html: latePill },
+        { key: "late", label: t("rv.col.late"), num: true, value: (r) => (r.link ? r.linkLate : r.late), html: latePill },
         { key: "dun", label: t("rv.col.dun"), value: (r) => (r.dunnable ? 1 : 0),
           html: (r) => (r.dunnable ? `<span class="pill bad" title="${esc(t("rv.dunSince", { d: F.date(r.dunning_due) }))}">${esc(t("rv.dunShort"))}</span>`
             : r.late > 0 && r.dunning_due ? `<span class="muted" title="${esc(t("rv.dunFrom", { d: F.date(r.dunning_due) }))}">${esc(F.date(r.dunning_due))}</span>` : "") },
         { key: "open", label: t("rv.col.open"), num: true, value: (r) => r.open_huf, html: (r) => fx(F.money(r.open, r.cur), r.cur, cents(r.open_huf)) },
-        { key: "credited", label: t("rv.col.credited"), num: true, value: (r) => (r.pair ? r.credited : null), html: creditedCell },
+        { key: "corrected", label: t("rv.col.corrected"), num: true, value: (r) => (r.link ? r.corrected : null), html: correctedCell },
         { key: "rest", label: t("rv.col.rest"), num: true, value: (r) => r.rest_huf, html: (r) => `<b>${fx(F.money(r.rest, r.cur), r.cur, cents(r.rest_huf))}</b>` },
         { key: "openHuf", label: t("rv.col.openHuf"), num: true, value: (r) => r.rest_huf, html: (r) => esc(F.money(r.rest_huf, "HUF")) },
         { key: "amount", label: t("rv.col.amount"), num: true, value: (r) => r.amount_huf,
-          html: (r) => `<span class="muted">${fx(F.money(r.amount, r.cur), r.cur, cents(r.amount_huf))}</span>${r.partly && !r.credit ? ` <span class="pill warn">${esc(t("rv.partly"))}</span>` : ""}` },
+          html: (r) => `<span class="muted">${fx(F.money(r.amount, r.cur), r.cur, cents(r.amount_huf))}</span>${r.partly && !r.fix ? ` <span class="pill warn">${esc(t("rv.partly"))}</span>` : ""}` },
         { key: "level", label: t("rv.col.level"), num: true, value: (r) => r.level || null },
         { key: "remark", label: t("rv.col.remark"), value: (r) => r.remark || "", wrap: true },
       ];
       shown = drawTable($("#rv-table", host), { id: "receivables-items", columns: shownCols, rows, defaultSort: "-late", pageSize: 50,
-        group: (r) => r.pair, groupSort: rvPairSort, rowClass: (r) => (r.pair ? `rv-linked${r.credit ? " rv-linked-credit" : ""}` : ""),
+        group: (r) => r.link, groupSort: rvLinkSort, rowClass: (r) => (r.link ? `rv-linked${r.fix ? " rv-linked-fix" : ""}` : ""),
         totals: esc(t("rv.total", { n: F.num(rows.length), amount: rvMoney(rvHuf(rows)) })) });
     }
   }, () => exportCsv(p.get("rv") === "partners" ? "kintlevosegek_partnerenkent" : "kintlevosegek", shownCols, shown), { outside: true });
@@ -156,21 +155,21 @@ function renderReceivables(main) {
 /* Customer page: what this customer owes today (only when there is something) */
 function customerReceivablesCard(c) {
   if (!S.hasReceivables || !c.recv?.length) return "";
-  // most overdue first; a credit right below the invoice it is linked to
-  const key = (r) => (r.pair ? r.pairLate : r.late);
-  const rows = [...c.recv].sort((a, b) => key(b) - key(a) || (a.pair || a.id).localeCompare(b.pair || b.id) || rvPairSort(a, b));
+  // most overdue first; a corrective invoice right below the invoice it corrects
+  const key = (r) => (r.link ? r.linkLate : r.late);
+  const rows = [...c.recv].sort((a, b) => key(b) - key(a) || (a.link || a.id).localeCompare(b.link || b.id) || rvLinkSort(a, b));
   const late = rows.filter((r) => r.late > 0);
-  const anyLinked = rows.some((r) => r.pair);
+  const anyLinked = rows.some((r) => r.link);
   return `<section class="card">
     <div class="card-head"><h2>${esc(t("rv.custTitle"))}</h2>
       <span class="sub">${esc(t("rv.custSub", { late: rvMoney(rvHuf(late)), n: F.num(late.length), all: rvMoney(rvHuf(rows)) }))}</span></div>
     <div class="table-wrap plain" style="max-height:360px;overflow:auto"><table>
       <thead><tr><th>${esc(t("col.invNumber"))}</th><th>${esc(t("rv.col.due"))}</th><th>${esc(t("rv.col.late"))}</th><th class="num">${esc(t("rv.col.open"))}</th>
-        ${anyLinked ? `<th class="num">${esc(t("rv.col.credited"))}</th><th class="num">${esc(t("rv.col.rest"))}</th>` : ""}</tr></thead>
-      <tbody>${rows.map((r) => `<tr${r.pair ? ` class="rv-linked${r.credit ? " rv-linked-credit" : ""}"` : ""}><td class="mono">${esc(r.id)}</td><td>${esc(F.date(r.due))}</td>
+        ${anyLinked ? `<th class="num">${esc(t("rv.col.corrected"))}</th><th class="num">${esc(t("rv.col.rest"))}</th>` : ""}</tr></thead>
+      <tbody>${rows.map((r) => `<tr${r.link ? ` class="rv-linked${r.fix ? " rv-linked-fix" : ""}"` : ""}><td class="mono">${esc(r.id)}</td><td>${esc(F.date(r.due))}</td>
         <td>${latePill(r)}${r.dunnable ? ` <span class="pill bad">${esc(t("rv.dunShort"))}</span>` : ""}</td>
         <td class="num">${fx(F.money(r.open, r.cur), r.cur, cents(r.open_huf))}</td>
-        ${anyLinked ? `<td class="num">${creditedCell(r)}</td><td class="num"><b>${fx(F.money(r.rest, r.cur), r.cur, cents(r.rest_huf))}</b></td>` : ""}</tr>`).join("")}</tbody></table></div>
+        ${anyLinked ? `<td class="num">${correctedCell(r)}</td><td class="num"><b>${fx(F.money(r.rest, r.cur), r.cur, cents(r.rest_huf))}</b></td>` : ""}</tr>`).join("")}</tbody></table></div>
     <div class="card-foot"><a href="#receivables?q=${encodeURIComponent(c.id)}">${esc(t("rv.toTab"))}</a></div>
   </section>`;
 }
