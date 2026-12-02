@@ -36,13 +36,22 @@ const latePill = (r) => (r.pair && !r.credit && r.rest <= 0 ? `<span class="pill
   : r.late > 0 ? `<span class="pill ${r.late > 30 ? "bad" : "warn"}">${esc(t("rv.days", { n: F.num(r.late) }))}</span>`
   : `<span class="muted">${esc(t("rv.notDue"))}</span>`);
 
+/* An invoice of the invoice export by number (e.g. the paid original of a corrective
+   invoice): a link to it in the sales list, or just the number if it isn't there */
+let invIdx = { of: null, map: null };
+function invoiceLink(c, id) {
+  if (invIdx.of !== S.invoices) invIdx = { of: S.invoices, map: new Map(S.invoices.map((i) => [`${i.c?.id}:${i.id}`, i])) };
+  const i = invIdx.map.get(`${c.id}:${id}`);
+  return i ? refLink({ t: "inv", id, c: c.id, d: i.date, cur: i.cur }) : esc(id);
+}
+
 /* "Állapot": days overdue, and whether it can be dunned (or from when) */
 function stateCell(r) {
   const dun = r.dunnable ? ` <span class="pill bad" title="${esc(t("rv.dunSince", { d: F.date(r.dunning_due) }))}">${esc(t("rv.dunShort"))}</span>`
     : r.late > 0 && r.dunning_due && !r.credit ? `<span class="cell-sub" title="${esc(t("rv.dunFrom", { d: F.date(r.dunning_due) }))}">${esc(t("rv.dunFromShort", { d: F.date(r.dunning_due) }))}</span>` : "";
   // a corrective invoice: the invoice it corrects; if that is no longer open, the amount is owed back
   const of = r.pair && r.credit ? `<span class="cell-sub">${creditedCell(r)}</span>`
-    : r.credit && r.corrects ? `<span class="cell-sub long" title="${esc(t("rv.origClosedHint"))}">↑ ${esc(r.corrects)} · ${esc(t("rv.origClosed"))}</span>` : "";
+    : r.credit && r.corrects ? `<span class="cell-sub" title="${esc(t("rv.origClosedHint"))}">↑ ${invoiceLink(r.c, r.corrects)} · ${esc(t("rv.origClosed"))}</span>` : "";
   return `<span class="state">${latePill(r)}${dun}</span>${of}`;
 }
 
