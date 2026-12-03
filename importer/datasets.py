@@ -83,6 +83,15 @@ FIELDS = {
         "created": "date", "creator": "text",   # FelvDátum, Adatrögzítő
         "changed": "date", "changer": "text",   # MódDátum, Módosító
     },
+    # Online Számla (OSZLA): one row per invoice sent (or to be sent) to the tax authority (NAV)
+    "oszla": {
+        "owner": "text",         # Owning_Obj: the invoice's V_BelegKopf_Obj
+        "status": "text",        # OSZLA St: 0 not sent yet, 1 sent to NAV, 2 accepted, … (names in kodlistak [oszla_allapotok])
+        "transaction": "text",   # Tranzakció-az.: NAV transaction ID
+        "comment": "text",       # Kommentár (e.g. "2 - elfogadva")
+        "created": "date", "created_time": "text", "creator": "text",   # FelvDátum, FelvIdő, Adatrögzítő
+        "changed": "date", "changed_time": "text", "changer": "text",   # MódDátum, MódIdő, Módosító
+    },
     # Payment terms of the open items (proALPHA FO_ZahlZiel): one or more per item
     "fizetesi_hataridok": {
         "op_id": "text",         # FO_OP_Obj of the item
@@ -100,11 +109,12 @@ FIELDS = {
 MAY_BE_EMPTY = {
     "szamlak": {"corrected_by"},
     "nyitott_tetelek": {"settled", "remark", "external"},
+    "oszla": {"transaction", "comment", "changed", "changed_time", "changer"},
     "cikkek": {"name2", "name3", "old_code", "selection", "material", "weight", "volume", "batch", "archived", "search_term", "manager", "unit"},
     "fizetesi_hataridok": {"settled", "dunning_level", "dunning_due", "blocked", "discount", "discount_huf", "paid", "paid_huf"},
 }
 # The data.json key for each export
-OUTPUT_KEY = {"vevok": "customers", "szamlak": "invoices", "nyitott_tetelek": "receivables", "cikkek": "articles"}
+OUTPUT_KEY = {"vevok": "customers", "szamlak": "invoices", "nyitott_tetelek": "receivables", "cikkek": "articles", "oszla": "nav"}
 
 
 class ConfigError(Exception):

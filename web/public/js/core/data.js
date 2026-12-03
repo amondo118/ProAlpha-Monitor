@@ -177,6 +177,7 @@ function index(data) {
     for (const x of g) { x.partners = g.filter((y) => y.credit !== x.credit); x.pairLate = late; }
   }
   indexArticles(data);
+  indexNav(data);
 }
 
 /* Articles (Cikkek fül): the article master. Cikkcsoport and Üzletág are trees: a code's
@@ -192,6 +193,20 @@ function codePath(code, names) {
   }
   return path;
 }
+/* NAV (OSZLA): each row with its invoice (amount, currency) and customer */
+function indexNav(data) {
+  const list = expand(data.nav);
+  S.hasNav = !!list && feature("oszla");
+  S.navCodes = S.meta?.nav_codes || {};
+  S.nav = [];
+  const inv = new Map();
+  for (const i of S.invoices) inv.set(`${i.customer_id}|${i.id}`, i);
+  for (const x of list || []) {
+    const c = S.byId.get(x.customer_id);
+    S.nav.push({ ...x, c, inv: inv.get(`${x.customer_id}|${x.id}`), _s: searchKey(x.id, x.customer_id, c?.name, x.transaction) });
+  }
+}
+
 function indexArticles(data) {
   const list = expand(data.articles);
   S.hasArticles = !!list && feature("cikkek");

@@ -94,7 +94,8 @@ WEB_PORT=100
 
 Ebbe a mappába kerül minden export: vevők, számlák, és a Kintlévőségek fülhöz a
 **nyitott tételek** és a **fizetési határidők** exportja (pontosvesszővel tagolt CSV), a
-Cikkek fülhöz a **cikkexport** (`parts_webd`).
+Cikkek fülhöz a **cikkexport** (`parts_webd`), a NAV fülhöz az **OSZLA export**
+(`oszla_status_webdash`).
 A fájlneveknek nincs jelentősége: a program az oszlopaikról ismeri fel őket. A
 Kintlévőségek fül csak akkor jelenik meg, ha mindkét export ott van.
 
@@ -287,6 +288,10 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   mappába kell tenni; amíg nincs ott, a Cikkek fül nem jelenik meg. A termékmenedzserek
   felhasználóneveit (pl. `zoltan.lovas`) a `[ugyintezok]` listában lehet az ügyintéző
   nevéhez párosítani, így a cikknél a név az ügyintéző lapjára visz.
+- **v4.9 (NAV):** új `[oszla]` szakasz az `oszlopok.toml`-ban, új `[oszla_allapotok]` lista a
+  `kodlistak.toml`-ban (0, 1, 2; ha kiderül a 3, 5, 6 jelentése, ide kell beírni). Az OSZLA
+  exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
+  pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
 - **Ellenőrzés:** a ⚠ oldal alján a „Verzió: oldal v2.x · importer v2.x” sor (a két szám egyezzen). Ha a kettő
   eltér, valamelyik konténer nem épült újra.
 
@@ -303,7 +308,7 @@ A v4-től az oldal és az adatok **csak belépés után** érhetők el. A szoká
 3. **Ellenőrzés:** belépés nélkül a `http://<szerver>/data/data.json` címre 401-et kell
    kapni (`curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:100/data/data.json`).
 
-### Frissítés v4.x-en belül (v4.0 → v4.8)
+### Frissítés v4.x-en belül (v4.0 → v4.9)
 
 A szokásos frissítés elég (`git pull`, indító parancs `--build`-del). Amire figyelni kell:
 

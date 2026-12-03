@@ -72,7 +72,7 @@ created = "FelvDátum"      # "FelvDátum#2" = the second column with this title
 `[penznemek]` (Pn → ISO currency), `[agazatok]`, `[regiok]`, `[fizetesi_modok]`; for the
 Cikkek tab `[cikkfajtak]`, `[cikkfajta_tar]` (kind → `Term` made / `Besz` bought),
 `[cikkcsoportok]`, `[uzletagak]` (both trees: a code's parent is the longest listed code
-it starts with) and `[mertekegysegek]` (RME → unit).
+it starts with) and `[mertekegysegek]` (RME → unit); for the NAV tab `[oszla_allapotok]` (OSZLA St → name).
 Leading zeros don't matter ("05" = "5"). An unknown code is shown as the code
 (dashed underline) and reported once per code. An empty list (FizM for now) shows
 the raw code without warnings.
@@ -106,7 +106,7 @@ no restart. Use it to switch off a new part that misbehaves:
 `ertekesites` (Sales tab), `ugyintezok` (Ügyintézők tab and pages), `havi_tabla`
 (dashboard table by period), `valtozasok` (biggest changes + lapsed customers),
 `ajanlatok` (offers everywhere), `cikkek` (Cikkek tab, article pages and the account
-manager's article card).
+manager's article card), `oszla` (NAV tab).
 
 ## Sign-in and roles
 
@@ -225,6 +225,26 @@ The tab lists and filters them (kind, made / bought, group and business line tre
 product manager, statistics), clickable tiles and an Items / Breakdown switch (remembered); each article has its own page, and the
 Ügyintéző page gets a "Termékei (cikkek)" card. A failing article export only hides
 the tab (the previous import's articles are kept), like every other export.
+
+## NAV (Online Számla, OSZLA)
+
+The proALPHA OSZLA export (`oszla_status_webdash`): one row per invoice, whether it was sent
+to the tax authority. Recognised by the `Owning_Obj` and `OSZLA St` columns (`[oszla]` in
+`config/oszlopok.toml`); it needs the invoice export too: `Owning_Obj` is the invoice's
+`V_BelegKopf_Obj`, so every row links to exactly one invoice.
+
+| Field | Column | Notes |
+|---|---|---|
+| invoice | `Owning_Obj` | number, customer, date, amount from the invoice export |
+| status | `OSZLA St` | 0 not sent yet, 1 sent to NAV, 2 accepted (names in `[oszla_allapotok]` of `kodlistak.toml`); codes not named yet (3, 5, 6) show as "other" |
+| transaction | `Tranzakció-az.` | NAV transaction ID |
+| created / changed | `FelvDátum` + `FelvIdő`, `Adatrögzítő`; `MódDátum` + `MódIdő`, `Módosító` | |
+| comment | `Kommentár` | CSV only |
+
+The NAV tab: clickable tiles per status and **Elakadt** (not accepted, invoice older than 3
+days), search (invoice no., customer, transaction ID), invoice date range, CSV. An invoice
+with more than one OSZLA row keeps the latest; rows whose invoice is not on the page (a
+blocked customer's invoice, another document type) are only counted on the ⚠ page.
 
 ## Kintlévőségek (open items)
 

@@ -26,6 +26,7 @@ import fake_data
 import invoices
 import receivables
 import articles
+import nav
 from customers import id_key, name_key  # noqa: F401  (used by tests)
 from invoices import to_huf  # noqa: F401  (used by tests)
 from sap_parse import read_table
@@ -39,7 +40,7 @@ INTERVAL = int(os.environ.get("IMPORT_INTERVAL", "60"))
 STABLE_SECONDS = int(os.environ.get("STABLE_SECONDS", "60"))
 FAKE = os.environ.get("FAKE_DATA", "0") == "1"
 SCHEMA_VERSION = 5
-VERSION = "4.8.6"  # keep equal to the VERSION file
+VERSION = "4.9.0"  # keep equal to the VERSION file
 
 
 def log(msg):
@@ -138,6 +139,17 @@ def build(files, cfg):
         except Exception as e:
             warnings.insert(0, f"{found['cikkek'].name}: ARTICLE EXPORT FAILED, previous articles kept: {e}")
             failed.append("articles")
+    if "oszla" in found:   # NAV (Online Számla) status of the invoices: needs the invoice export to link
+        try:
+            if refs is None:
+                raise ValueError("the invoice export is needed to link the OSZLA rows (Owning_Obj = V_BelegKopf_Obj)")
+            part, source, w = nav.build_nav(found["oszla"], cfg, refs.get("docs", {}))
+            warnings += w
+            data.update(part)
+            sources["nav"] = {**source, "exported_at": stamp(found["oszla"])}
+        except Exception as e:
+            warnings.insert(0, f"{found['oszla'].name}: OSZLA EXPORT FAILED, previous NAV status kept: {e}")
+            failed.append("nav")
     if failed:
         sources["failed"] = failed
     return data, sources, warnings
@@ -219,6 +231,7 @@ def run_import(files):
         "dunning": cfg.get("dunning"),  # dunning letter template (config/felszolitas.toml)
         # names of the article codes (trees: the page finds each code's parent by prefix)
         "article_codes": {k: cfg["codes"].get(k, {}) for k in ("cikkcsoportok", "uzletagak", "cikkfajtak", "cikkfajta_tar")},
+        "nav_codes": cfg["codes"].get("oszla_allapotok", {}),
         # a warning about specific records carries them, so the page can link to them
         "warnings": [{"text": str(w), "refs": w.refs[:200]} if getattr(w, "refs", None) else str(w) for w in warnings[:500]],
         "warning_count": len(warnings),
@@ -242,7 +255,7 @@ def run_import(files):
 def keep_previous(data, sources):
     """An export that failed this time keeps its last good data (from the previous
     data.json), marked as such in meta, instead of disappearing from the page."""
-    parts = {"invoices": ("invoices", "offers"), "receivables": ("receivables",), "articles": ("articles",)}
+    parts = {"invoices": ("invoices", "offers"), "receivables": ("receivables",), "articles": ("articles",), "nav": ("nav",)}
     failed = [f for f in sources.get("failed", []) if f in parts]
     if not failed:
         return

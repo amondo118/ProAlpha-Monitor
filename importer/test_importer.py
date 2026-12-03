@@ -708,6 +708,32 @@ class ArticlesTest(Base):
         self.assertEqual(sum("more than once" in str(w) for w in warnings), 1)
 
 
+class NavTest(Base):
+    """NAV (OSZLA): joined to the invoices by the document ID; the latest row of an invoice kept."""
+
+    def test_link_and_latest(self):
+        import nav
+        cfg_dir = Path(__file__).resolve().parent.parent / "config"
+        if not (cfg_dir / "oszlopok.toml").is_file():
+            cfg_dir = Path("/app/config")
+        cfg = datasets.load_config(cfg_dir)
+        cols = cfg["columns"]["oszla"]["oszlopok"]
+        header = [cols[f] for f in ("owner", "status", "transaction", "created", "created_time", "changed", "changed_time")]
+        path = self.write("oszla.csv", header, [
+            ["PA1106:z:a", "1", "TX1", "2026.12.01", "08:00:00", "2026.12.01", "09:00:00"],
+            ["PA1106:z:a", "2", "TX1", "2026.12.01", "08:00:00", "2026.12.02", "10:00:00"],   # later: kept
+            ["PA1106:z:b", "0", "", "2026.12.03", "07:00:00", "", ""],
+            ["PA1106:z:x", "2", "TX9", "2026.12.03", "07:00:00", "", ""],                      # no such invoice
+        ], delimiter=";", encoding="utf-8")
+        docs = {"PA1106:z:a": {"id": "11000001", "customer_id": "3000000", "date": "2026-12-01"},
+                "PA1106:z:b": {"id": "11000002", "customer_id": "3000001", "date": "2026-12-03"}}
+        data, source, _ = nav.build_nav(path, cfg, docs)
+        by = {x["id"]: x for x in data["nav"]}
+        self.assertEqual((by["11000001"]["status"], by["11000001"]["changed"]), ("2", "2026-12-02T10:00:00"))
+        self.assertEqual((by["11000002"]["status"], by["11000002"]["customer_id"]), ("0", "3000001"))
+        self.assertEqual((source["rows"], source["unlinked"], source["earlier_rows"]), (2, 1, 1))
+
+
 class RunImportTest(Base):
     """The whole import run, as in production: writes data.json and meta.json, log line included."""
 
@@ -723,5 +749,6 @@ class RunImportTest(Base):
         meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
         self.assertIn("receivables", meta["sources"])
         self.assertIn("articles", meta["sources"])
+        self.assertGreater(meta["sources"]["nav"]["rows"], 0)
         self.assertGreater(meta["checks"]["receivables"], 0)
         self.assertEqual(meta["warning_count"], 0, meta["warnings"][:5])

@@ -2,8 +2,8 @@
 
 /* ---------- routing & URL state ---------- */
 
-const VIEWS = ["overview", "sales", "managers", "receivables", "customers", "customer", "manager", "articles", "article", "status", "help", "settings"];
-const TABS = ["overview", "sales", "customers", "articles", "managers", "receivables"];
+const VIEWS = ["overview", "sales", "managers", "receivables", "customers", "customer", "manager", "articles", "article", "nav", "status", "help", "settings"];
+const TABS = ["overview", "sales", "customers", "articles", "managers", "receivables", "nav"];
 let current = { view: "overview", params: new URLSearchParams() };
 let viewUpdate = null;
 const tablePage = {};

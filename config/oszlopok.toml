@@ -191,3 +191,19 @@ created        = "FelvDátum"
 creator        = "Adatrögzítő"
 changed        = "MódDátum"
 changer        = "Módosító"
+
+# Online Számla (OSZLA) állapot: számlánként, hogy a NAV-nak be lett-e küldve.
+# A számlához az Owning_Obj köti (= a számlaexport V_BelegKopf_Obj oszlopa).
+[oszla]
+felismeres = ["owner", "status"]
+[oszla.oszlopok]
+owner        = "Owning_Obj"
+status       = "OSZLA St"
+transaction  = "Tranzakció-az."
+comment      = "Kommentár"
+created      = "FelvDátum"
+created_time = "FelvIdő"
+creator      = "Adatrögzítő"
+changed      = "MódDátum"
+changed_time = "MódIdő"
+changer      = "Módosító"

@@ -99,6 +99,7 @@ def build_invoices(path, cfg, by_id, blocked):
               for f in ("net", "gross", "net_check", "gross_check")}
     corrections = {}   # (customer, corrective invoice no.) -> original invoice no. (from "Helyesb. infó")
     doc_kinds = {}     # (customer, invoice no.) -> "fix" (corrective invoice) or "invoice"
+    docs = {}          # internal document ID -> invoice (not written to the page)
     for r in rows:
         line = r.pop("_line")
         if not r.get("id") or not r.get("customer_id"):
@@ -155,6 +156,8 @@ def build_invoices(path, cfg, by_id, blocked):
             r["credit"] = True
         if (r.get("cancelled") or "").strip().lower() in ("igen", "i", "yes", "x"):
             cancelled += 1
+        if r.get("doc_id"):
+            docs[r["doc_id"]] = r   # for linking other exports (OSZLA) by the internal document ID
         # Keep the page's data small: drop what was only needed here
         for f in ("doc_id", "kind", "cancelled", "rate", "net_check", "gross_check"):
             r.pop(f, None)
@@ -183,7 +186,7 @@ def build_invoices(path, cfg, by_id, blocked):
     data["invoices"] = invoices
     data["offers"] = offers
     # for the open items (what a negative item is); not written to data.json
-    data["refs"] = {"corrections": corrections, "kinds": doc_kinds}
+    data["refs"] = {"corrections": corrections, "kinds": doc_kinds, "docs": docs}
     sources["invoices"] = {"file": name, "rows": len(invoices),
                            "offers": len(offers), "raw_rows": raw_rows, "skipped_rows": skipped,
                            "skipped_types": skipped_types, "skipped_blocked": of_blocked, "duplicates_merged": merged,

@@ -451,3 +451,10 @@
 "PL99" = "Egyéb üzletág"
 "PM" = "Mintabolt"
 "PM01" = "Mintabolti termékek"
+
+# Online Számla (OSZLA St): a számla NAV-beküldésének állapota. Ami itt nincs, a kódjával
+# látszik („3-as állapot”); ha kiderül a jelentése, ide kell írni.
+[oszla_allapotok]
+"0" = "Még nincs továbbítva"
+"1" = "Az adóhivatal szerverére továbbítva"
+"2" = "Az adóhivatal elfogadta"

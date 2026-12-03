@@ -503,6 +503,7 @@ a.ref:hover { border-color: var(--accent); text-decoration: none; }
 .link-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .link-row input { flex: 1 1 280px; min-width: 0; font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; background: var(--surface); }
 tr.dim td { color: var(--text-3); }
+tr.nav-stuck td:first-child { box-shadow: inset 3px 0 0 var(--pill-bad); }
 .usr-log { margin-top: 16px; }
 .usr-log summary { cursor: pointer; font-weight: 600; }
 #users h3 { margin: 18px 0 6px; font-size: 14px; }

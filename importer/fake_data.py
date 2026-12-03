@@ -202,6 +202,7 @@ def write_invoices(path, customers, columns, seed=12, extra=()):
     header += ["Címzett", "Nettó összeg 1"]
     rows = []
     number = {"R": 11000000, "VFP": 0, "L": 0, "A": 0, "U": 0}
+    sent = []   # (doc_id, date, document type): for the OSZLA export
 
     def emit(bf, d, cid, cur, net, gross, clerk, kind="Számla", no=None, corrected_by=""):
         if no is None:
@@ -220,6 +221,8 @@ def write_invoices(path, customers, columns, seed=12, extra=()):
             row[i] = values.get(field, "")
         row[-2:] = ["", "0"]
         rows.append(row)
+        if bf in ("R", "L"):
+            sent.append((values["doc_id"], d, bf))
         if r.random() < 0.10:
             rows.append(list(row))  # the same document twice, as in the real export
 
@@ -264,6 +267,49 @@ def write_invoices(path, customers, columns, seed=12, extra=()):
         emit("R", x["date"], x["customer"], x["cur"], round(gross / 1.27, 2), gross, clerk, kind=x["kind"], no=x["id"], corrected_by=note)
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, quoting=csv.QUOTE_MINIMAL)
+        w.writerow(header)
+        w.writerows(rows)
+    return sent
+
+
+def write_oszla(path, sent, columns, seed=15):
+    """Fake OSZLA (Online Számla) export: one row per invoice of the last ~15 months, joined
+    by Owning_Obj = V_BelegKopf_Obj. The last days' invoices are not sent yet (0) or sent (1),
+    older ones accepted (2), a few stuck at 1 or with the codes not yet named (3, 5, 6);
+    some invoices twice (an earlier and a later row), and a few delivery notes (not linked)."""
+    import csv
+    r = random.Random(seed)
+    today = date.today()
+    header = list(columns.values())
+    rows = []
+    def row(doc, d, st, created, changed, comment=""):
+        tm = lambda: f"{r.randint(6, 17):02d}:{r.randint(0, 59):02d}:{r.randint(0, 59):02d}"
+        v = {"owner": doc, "status": str(st), "comment": comment,
+             "transaction": "".join(r.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") for _ in range(16)) if st else "",
+             "created": created.strftime("%Y.%m.%d"), "created_time": tm(), "creator": r.choice(["szamlazas", "mintabolt", "mintabolt2"]),
+             "changed": changed.strftime("%Y.%m.%d") if changed else "", "changed_time": tm() if changed else "",
+             "changer": r.choice(["paSystem", "mintabolt2"]) if changed else ""}
+        rows.append([v.get(f, "") for f in columns])
+    for doc, d, bf in sent:
+        age = (today - d).days
+        if age > 460 or (bf == "L" and r.random() > 0.02):
+            continue
+        if age <= 1:
+            st = r.choice([0, 0, 1])
+        elif r.random() < 0.004:
+            st = r.choice([3, 5, 6])
+        elif age <= 4 and r.random() < 0.4:
+            st = 1
+        else:
+            st = 2 if r.random() > 0.006 else r.choice([0, 1])
+        changed = d + timedelta(days=r.randint(0, 3)) if st else None
+        changed = min(changed, today) if changed else None
+        if st == 2 and r.random() < 0.03:
+            row(doc, d, 1, d, d)   # an earlier row of the same invoice
+        row(doc, d, st, d, changed, "2 - elfogadva" if st == 2 and r.random() < 0.1 else "")
+    r.shuffle(rows)
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f, delimiter=";", quoting=csv.QUOTE_ALL)
         w.writerow(header)
         w.writerows(rows)
 
@@ -437,8 +483,12 @@ def write_all(folder, cfg):
         files += [folder / "nyitott_minta.csv", folder / "fizhat_minta.csv"]
     inv = cfg["columns"].get("szamlak", {}).get("oszlopok")
     if inv:
-        write_invoices(folder / "szamlak_minta.csv", customers, inv, extra=docs)
+        sent = write_invoices(folder / "szamlak_minta.csv", customers, inv, extra=docs)
         files.append(folder / "szamlak_minta.csv")
+        oszla = cfg["columns"].get("oszla", {}).get("oszlopok")
+        if oszla:
+            write_oszla(folder / "oszla_minta.csv", sent, oszla)
+            files.append(folder / "oszla_minta.csv")
     art = cfg["columns"].get("cikkek", {}).get("oszlopok")
     if art:
         write_articles(folder / "cikkek_minta.csv", customers, art)

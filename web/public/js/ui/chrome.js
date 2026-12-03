@@ -67,7 +67,7 @@ function renderTabs() {
   const active = current.view === "customer" ? "customers" : current.view === "manager" ? "managers" : current.view === "article" ? "articles" : current.view;
   const st = importStatus();
   const label = st.failed ? t("chk.failed", { n: st.failed }) : st.stale ? t("status.stale") : st.count ? t("status.warnings", { n: st.count }) : t("status.ok");
-  $("#tabs").innerHTML = TABS.filter((v) => viewOn(v) && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles)).map((v) =>
+  $("#tabs").innerHTML = TABS.filter((v) => viewOn(v) && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles) && (v !== "nav" || S.hasNav)).map((v) =>
     `<a href="#${v}"${v === active ? ' aria-current="page"' : ""}>${esc(t("nav." + v))}</a>`).join("") +
     `<span class="tab-icons">
       <span class="data-info"><span id="fake-tag" class="tag" hidden></span><span id="freshness"></span></span>
@@ -150,6 +150,7 @@ function exportTimes() {
   add("customers", src.customers?.file, src.customers?.exported_at);
   add("invoices", src.invoices?.file, src.invoices?.exported_at);
   add("articles", src.articles?.file, src.articles?.exported_at);
+  add("nav", src.nav?.file, src.nav?.exported_at);
   if (src.receivables) {
     add("items", src.receivables.items_file || src.receivables.file, src.receivables.exported_at);
     add("terms", src.receivables.terms_file, src.receivables.terms_exported_at);
