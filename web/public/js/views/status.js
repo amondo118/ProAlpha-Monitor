@@ -53,9 +53,10 @@ function renderStatus(main) {
         </section>
         <section class="card">
           <div class="card-head"><h2>${esc(t("status.sources"))}</h2></div>
-          <dl class="rows">${["customers", "invoices"].map((k) => src[k] ? `<div><dt>${esc(t("status.ds." + k))}<br><span class="mono muted">${esc(src[k].file)}</span></dt>
+          <dl class="rows">${["customers", "invoices", "articles"].map((k) => src[k] ? `<div><dt>${esc(t("status.ds." + k))}<br><span class="mono muted">${esc(src[k].file)}</span></dt>
             <dd>${esc(t("status.rows", { n: F.num(src[k].rows) }))}<br><span class="muted" style="font-weight:400">${esc(F.dateTime(new Date(src[k].exported_at)))}</span></dd></div>`
             : `<div><dt>${esc(t("status.ds." + k))}</dt><dd class="none">${esc(t("status.noExport"))}</dd></div>`).join("")}
+            ${src.articles?.skipped_blocked || src.articles?.skipped_bad ? `<div><dt>${esc(t("status.artSkipped"))}</dt><dd>${esc(t("status.artSkippedN", { b: F.num(src.articles.skipped_blocked || 0), h: F.num(src.articles.skipped_bad || 0) }))}</dd></div>` : ""}
             ${src.invoices?.types ? `<div><dt>${esc(t("status.types"))}</dt><dd>${Object.entries(src.invoices.types).sort().map(([k, n]) => {
               const role = (src.invoices.invoice_types || []).includes(k) ? t("status.typeSales") : (src.invoices.offer_types || []).includes(k) ? t("status.typeOffer") : t("status.typeSkipped");
               return esc(`${k}: ${F.num(n)} – ${role}`);

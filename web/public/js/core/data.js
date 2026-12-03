@@ -204,7 +204,6 @@ function indexArticles(data) {
     const x = { ...a,
       groupPath: a.group_code ? codePath(a.group_code, S.articleCodes.group) : [],
       branchPath: a.branch_code ? codePath(a.branch_code, S.articleCodes.branch) : [],
-      active: !a.blocked && !a.bad,
       _s: searchKey(a.id, a.name, a.old_code, a.selection, a.search_term, a.manager),
     };
     S.articles.push(x);

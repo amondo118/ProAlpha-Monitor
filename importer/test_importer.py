@@ -696,14 +696,15 @@ class ArticlesTest(Base):
         path = self.write("cikkek.csv", self.HEADER, [
             ["91000101", "Tálca", "", "", "KT1", "9", "", "", "0", "", "", "", "Vezet"],
             ["91000102", "Doboz", "", "ZÁROLT", "hibás cikkszám", "9", "", "", "10", "", "", "", "Nem vezet"],
+            ["91000103", "Fedél", "", "", "hibás cikkszám", "9", "", "", "10", "", "", "", ""],
+            ["91000104", "Tető", "", "", "", "9", "", "", "10", "", "", "", "Nem vezet"],
             ["91000101", "Másolat", "", "", "", "9", "", "", "0", "", "", "", ""],
         ], delimiter=";", encoding="utf-8")
         data, source, warnings = articles.build_articles(path, self.cfg)
-        a, b = data["articles"]
+        a, d = data["articles"]   # the blocked and the bad one are left out
         self.assertEqual((a["name"], a["old_code"], a["unit"], a["made"]), ("Tálca", "KT1", "db", True))
-        self.assertNotIn("blocked", a)
-        self.assertEqual((b["name"], b.get("old_code"), b["blocked"], b["bad"], b["nostats"]), ("Doboz", None, True, True, True))
-        self.assertEqual((source["rows"], source["blocked"], source["bad"], source["made"]), (2, 1, 1, 2))
+        self.assertEqual((d["id"], d["nostats"]), ("91000104", True))
+        self.assertEqual((source["rows"], source["skipped_blocked"], source["skipped_bad"], source["nostats"]), (2, 1, 1, 1))
         self.assertEqual(sum("more than once" in str(w) for w in warnings), 1)
 
 

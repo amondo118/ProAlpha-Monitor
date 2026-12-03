@@ -218,10 +218,11 @@ figures are not shown, and articles are not linked to invoices (yet).
 | kind, group, business line, unit | `CF`, `CCs`, `Üzletág`, `RME` | names from `kodlistak.toml`; made / bought from `[cikkfajta_tar]` |
 | product manager | `TermékM` | user name; pair it with the Ügyintéző name in `[ugyintezok]` so it links to the Ügyintéző page |
 | search term, selection | `Keresőfogalom`, `Kiválasztás` | |
-| flags | `Megnevezés3` / `Kiválasztás` / `Keresőfogalom` = `ZÁROLT`, `Arch`; `Vevőstat.` = Nem vezet | blocked, bad, no customer statistics: listed dimmed, not dropped |
+| left out | `Megnevezés3` / `Kiválasztás` / `Keresőfogalom` = `ZÁROLT`, `Arch`; `Megnevezés4` = `hibás cikkszám` | blocked and bad articles are skipped, only counted (⚠ page) |
+| no statistics | `Vevőstat.` = Nem vezet | kept, flagged |
 
 The tab lists and filters them (kind, made / bought, group and business line trees,
-product manager, state), with a breakdown view; each article has its own page, and the
+product manager, statistics), clickable tiles and a breakdown above the table; each article has its own page, and the
 Ügyintéző page gets a "Termékei (cikkek)" card. A failing article export only hides
 the tab (the previous import's articles are kept), like every other export.
 

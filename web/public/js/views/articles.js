@@ -9,9 +9,7 @@ const artName = (a) => a.name || a.id;
 const artHref = (id) => `#article?id=${encodeURIComponent(id)}`;
 const artLink = (a, text = artName(a)) => `<a href="${artHref(a.id)}">${esc(text)}</a>`;
 const ART_STATES = [
-  ["active", (a) => a.active],
-  ["blocked", (a) => !!a.blocked],
-  ["bad", (a) => !!a.bad],
+  ["stats", (a) => !a.nostats],
   ["nostats", (a) => !!a.nostats],
 ];
 /* "Gyártott" / "Beszerzett" (the kind's group) */
@@ -19,9 +17,7 @@ const madeLabel = (a) => (a.made === true ? t("art.made") : a.made === false ? t
 /* The tree path of a code as text: "Extruder › Extruder lemez › PET lemez" */
 const treePath = (path, names, from = 1) => path.slice(from).map((c) => names[c] || c).join(" › ");
 /* the badges of an article's state */
-const artBadges = (a) => [a.blocked && `<span class="pill bad">${esc(t("art.st.blocked"))}</span>`,
-  a.bad && `<span class="pill warn">${esc(t("art.st.bad"))}</span>`,
-  a.nostats && `<span class="pill">${esc(t("art.st.nostats"))}</span>`].filter(Boolean).join(" ");
+const artBadges = (a) => (a.nostats ? `<span class="pill">${esc(t("art.st.nostats"))}</span>` : "");
 
 /* Options of a tree filter: every code used by an article and its parents, indented, with counts */
 function treeOptions(list, key, names) {
@@ -70,8 +66,6 @@ function renderArticles(main) {
       { label: kindName("9"), count: n((a) => a.kind_code === "9"), sub: t("art.kpi.kind", { c: "9" }), set: { kind: "9", state: "" }, on: kind === "9" },
       { label: t("art.kpi.prefab"), count: n((a) => a.kind_code === "6"), sub: `${kindName("6")} (${"6"})`, set: { kind: "6", state: "" }, on: kind === "6" },
       { label: t("art.bought"), count: n((a) => a.made === false), sub: t("art.kpi.boughtSub"), set: { kind: "bought", state: "" }, on: kind === "bought" },
-      { label: t("art.st.blocked"), count: n((a) => a.blocked), sub: t("art.kpi.blockedSub2"), set: { kind: "", state: "blocked" }, on: state?.[0] === "blocked" },
-      { label: t("art.st.bad"), count: n((a) => a.bad), sub: t("art.kpi.badSub"), set: { kind: "", state: "bad" }, on: state?.[0] === "bad" },
     ];
     const tileHtml = (x, i) => `<a class="kpi${x.on ? " hl" : ""}" href="#articles" data-arttile="${i}" aria-pressed="${x.on}">
       <div class="label">${esc(x.label)}</div><div class="value">${esc(F.num(x.count))}</div><div class="sub">${esc(x.sub)}</div></a>`;
@@ -98,7 +92,7 @@ function renderArticles(main) {
     host._artTiles = tiles;
     shownCols = articleColumns();
     shown = drawTable($("#art-body", host), { id: "articles", columns: shownCols, rows, defaultSort: "id", pageSize: 50,
-      rowClass: (a) => (a.active ? "" : "dim") });
+    });
   }, () => exportCsv("cikkek", shownCols, shown), { outside: true });
 
   // tiles and breakdown bars set a filter, and the filter row shows it
@@ -124,7 +118,7 @@ function articleColumns() {
   return [
     { key: "id", label: t("art.col.id"), value: (a) => a.id, html: (a) => `<a class="mono" href="${artHref(a.id)}">${esc(a.id)}</a>` },
     { key: "name", label: t("art.col.name"), value: (a) => artName(a), wrap: true,
-      html: (a) => `${artLink(a)}${a.blocked || a.bad ? ` ${artBadges(a)}` : ""}${a.old_code ? `<span class="cell-sub mono">${esc(a.old_code)}</span>` : ""}` },
+      html: (a) => `${artLink(a)}${a.old_code ? `<span class="cell-sub mono">${esc(a.old_code)}</span>` : ""}` },
     { key: "kind", label: t("art.col.kind"), value: (a) => a.kind || a.kind_code || "",
       html: (a) => `${esc(a.kind || a.kind_code || "")}<span class="cell-sub">${esc(madeLabel(a))}</span>` },
     { key: "group", label: t("art.col.group"), value: (a) => a.group || "", wrap: true,
@@ -139,7 +133,7 @@ function articleColumns() {
     { key: "old", label: t("art.col.old"), value: (a) => a.old_code || "", csvOnly: true },
     { key: "search", label: t("art.col.search"), value: (a) => a.search_term || "", csvOnly: true },
     { key: "made", label: t("art.col.made"), value: (a) => madeLabel(a), csvOnly: true },
-    { key: "state", label: t("art.col.state"), value: (a) => [a.blocked && t("art.st.blocked"), a.bad && t("art.st.bad"), a.nostats && t("art.st.nostats")].filter(Boolean).join(", "), csvOnly: true },
+    { key: "state", label: t("art.col.state"), value: (a) => (a.nostats ? t("art.st.nostats") : ""), csvOnly: true },
   ];
 }
 
@@ -162,7 +156,6 @@ function renderArticle(main) {
   const tile = (label, value, sub) => `<div class="kpi"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
   main.innerHTML = `
     <a class="back" href="#articles">← ${esc(t("art.back"))}</a>
-    ${!a.active ? `<div class="notice ${a.blocked ? "bad" : ""}">${artBadges(a)} ${esc(t(a.blocked ? "art.blockedNote" : "art.badNote"))}</div>` : ""}
     <section class="cust-head">
       <div class="avatar" aria-hidden="true">${esc(initials(artName(a)))}</div>
       <div>
@@ -252,7 +245,7 @@ function managerArticlesCard(key) {
   const byGroup = new Map();
   for (const a of list) { const k = S.articleCodes.group[a.groupPath[1]] || "–"; byGroup.set(k, (byGroup.get(k) || 0) + 1); }
   return `<section class="card">
-    <div class="card-head"><h2>${esc(t("art.mgrTitle"))}</h2><span class="sub">${esc(t("art.mgrSub", { n: F.num(list.length), a: F.num(list.filter((a) => a.active).length) }))}</span></div>
+    <div class="card-head"><h2>${esc(t("art.mgrTitle"))}</h2><span class="sub">${esc(t("art.mgrSub", { n: F.num(list.length) }))}</span></div>
     <dl class="rows">${[...byGroup].sort((x, y) => y[1] - x[1]).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(F.num(v))}</dd></div>`).join("")}</dl>
     <div class="card-foot"><a href="#articles?pm=${encodeURIComponent(key)}">${esc(t("art.mgrAll"))}</a></div>
   </section>`;

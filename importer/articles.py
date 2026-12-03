@@ -9,9 +9,9 @@ or the same everywhere) is not read. Per article:
     kind        Cikkfajta (CF) with its group: Term = made here, Besz = bought (cikkfajta_tar)
     group       Cikkcsoport (CCs), branch: Üzletág (both trees; the page builds the tree)
     manager     the product manager's user name, paired with a name like the Ügyintézők
-    flags       blocked (ZÁROLT / ZÁROLVA in Megnevezés3, Kiválasztás or Keresőfogalom, or
-                archived), bad (Megnevezés4 = "hibás cikkszám"), nostats (Vevőstat. = Nem vezet);
-                an article can have more than one
+    skipped     blocked (ZÁROLT / ZÁROLVA in Megnevezés3, Kiválasztás or Keresőfogalom, or
+                archived) and bad articles (Megnevezés4 = "hibás cikkszám"): left out, only counted
+    nostats     Vevőstat. = Nem vezet (kept, flagged)
 """
 
 import datasets
@@ -43,7 +43,7 @@ def build_articles(path, cfg):
     managers = {k.casefold(): v for k, v in cfg["codes"].get("ugyintezok", {}).items()}
     tar = cfg["codes"].get("cikkfajta_tar", {})
     out, seen, dup = [], set(), []
-    counts = {"blocked": 0, "bad": 0, "nostats": 0, "made": 0, "bought": 0}
+    counts = {"skipped_blocked": 0, "skipped_bad": 0, "nostats": 0, "made": 0, "bought": 0}
     for r in rows:
         r.pop("_line", None)
         aid = r.get("id")
@@ -58,20 +58,23 @@ def build_articles(path, cfg):
         blocked = (marked("name3") or marked("selection") or marked("search_term")
                    or (r.get("archived") or "").strip().upper() in ("I", "IGEN", "J"))
         bad = datasets.fold(r.get("old_code")) == bad_mark
+        if blocked or bad:   # not used: left out of the page
+            counts["skipped_blocked" if blocked else "skipped_bad"] += 1
+            continue
         nostats = (r.get("stats") or "").strip().lower().startswith("nem")
         user = (r.get("manager") or "").strip()
         group_tar = tar.get(r.get("kind_code") or "")
         a = {
             "id": aid,
-            "name": join_name([r.get("name1"), r.get("name2"), "" if datasets.fold(name3) in blocked_marks else name3]),
-            "old_code": None if bad else r.get("old_code"),
+            "name": join_name([r.get("name1"), r.get("name2"), name3]),
+            "old_code": r.get("old_code"),
             "kind": r.get("kind"), "kind_code": r.get("kind_code"),
             "made": {"Term": True, "Besz": False}.get(group_tar),
             "group": r.get("group"), "group_code": r.get("group_code"),
             "branch": r.get("branch"), "branch_code": r.get("branch_code"),
             "unit": r.get("unit") or r.get("unit_code"),
-            "search_term": None if marked("search_term") else r.get("search_term"),
-            "selection": None if datasets.fold(r.get("selection")) in blocked_marks else r.get("selection"),
+            "search_term": r.get("search_term"),
+            "selection": r.get("selection"),
             "manager": managers.get(user.casefold(), user) or None, "manager_user": user or None,
             "batch": r.get("batch"),
             "weight": r.get("weight") or None,
@@ -79,10 +82,9 @@ def build_articles(path, cfg):
             "material": r.get("material"), "origin_country": r.get("origin_country"),
             "created": r.get("created"), "creator": r.get("creator"),
             "changed": r.get("changed"), "changer": r.get("changer"),
-            "blocked": blocked or None, "bad": bad or None, "nostats": nostats or None,
+            "nostats": nostats or None,
         }
-        for k in ("blocked", "bad", "nostats"):
-            counts[k] += bool(a[k])
+        counts["nostats"] += nostats
         counts["made"] += a["made"] is True
         counts["bought"] += a["made"] is False
         out.append({k: v for k, v in a.items() if v not in (None, "")})
