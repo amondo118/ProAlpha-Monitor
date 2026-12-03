@@ -54,56 +54,67 @@ function renderArticles(main) {
   ].join(""), (host) => {
     const words = searchWords(p.get("q") || "");
     const kind = p.get("kind"), state = ART_STATES.find(([k]) => k === p.get("state"));
-    const rows = all.filter((a) => (!words.length || searchMatch(words, a._s))
-      && (!kind || (kind === "made" ? a.made === true : kind === "bought" ? a.made === false : a.kind_code === kind))
+    // everything but the kind and state filters: the tiles count within this, so clicking one doesn't empty the others
+    const base = all.filter((a) => (!words.length || searchMatch(words, a._s))
       && (!p.get("group") || a.groupPath.includes(p.get("group")))
       && (!p.get("branch") || a.branchPath.includes(p.get("branch")))
-      && (!p.get("pm") || a.manager === p.get("pm"))
+      && (!p.get("pm") || a.manager === p.get("pm")));
+    const rows = base.filter((a) => (!kind || (kind === "made" ? a.made === true : kind === "bought" ? a.made === false : a.kind_code === kind))
       && (!state || state[1](a)));
-    const tile = (label, value, sub, hl = false) => `<div class="kpi${hl ? " hl" : ""}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
-    const n = (f) => rows.filter(f).length;
-    const view = p.get("v") === "by" ? "by" : "list";
+    const n = (f) => base.filter(f).length;
+    // clickable tiles: each sets the kind or state filter (again: off); the first clears both
+    const kindName = (c) => S.articleCodes.kind?.[c] || c;
+    const tiles = [
+      { label: t("art.kpi.all"), count: base.length, sub: base.length === all.length ? t("art.kpi.allSub") : t("art.kpi.ofAll", { n: F.num(all.length) }),
+        set: { kind: "", state: "" }, on: !kind && !state },
+      { label: kindName("9"), count: n((a) => a.kind_code === "9"), sub: t("art.kpi.kind", { c: "9" }), set: { kind: "9", state: "" }, on: kind === "9" },
+      { label: t("art.kpi.prefab"), count: n((a) => a.kind_code === "6"), sub: `${kindName("6")} (${"6"})`, set: { kind: "6", state: "" }, on: kind === "6" },
+      { label: t("art.bought"), count: n((a) => a.made === false), sub: t("art.kpi.boughtSub"), set: { kind: "bought", state: "" }, on: kind === "bought" },
+      { label: t("art.st.blocked"), count: n((a) => a.blocked), sub: t("art.kpi.blockedSub2"), set: { kind: "", state: "blocked" }, on: state?.[0] === "blocked" },
+      { label: t("art.st.bad"), count: n((a) => a.bad), sub: t("art.kpi.badSub"), set: { kind: "", state: "bad" }, on: state?.[0] === "bad" },
+    ];
+    const tileHtml = (x, i) => `<a class="kpi${x.on ? " hl" : ""}" href="#articles" data-arttile="${i}" aria-pressed="${x.on}">
+      <div class="label">${esc(x.label)}</div><div class="value">${esc(F.num(x.count))}</div><div class="sub">${esc(x.sub)}</div></a>`;
+    // how many articles per group / branch / product manager (the first level of the trees), click: filter
+    const by = (label, keyOf, param) => {
+      const m = new Map();
+      for (const a of rows) { const k = keyOf(a); if (k) m.set(k, (m.get(k) || 0) + 1); }
+      const items = [...m].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({
+        label: `<a href="#articles" data-artset="${esc(param)}" data-artval="${esc(k)}">${esc(label(k))}</a>`, value: v, tip: `${label(k)}: ${F.num(v)}` }));
+      return items.length ? hbars(items, (v) => F.num(v)) : `<div class="empty-state">–</div>`;
+    };
+    const g = S.articleCodes.group, br = S.articleCodes.branch;
     host.innerHTML = `
-      <section class="kpis">
-        ${tile(t("art.kpi.all"), esc(F.num(rows.length)), esc(rows.length === all.length ? t("art.kpi.allSub") : t("art.kpi.ofAll", { n: F.num(all.length) })), true)}
-        ${tile(t("art.made"), esc(F.num(n((a) => a.made === true))), esc(t("art.kpi.finished", { n: F.num(n((a) => a.kind_code === "9")) })))}
-        ${tile(t("art.bought"), esc(F.num(n((a) => a.made === false))), "")}
-        ${tile(t("art.kpi.blocked"), esc(F.num(n((a) => !a.active))), esc(t("art.kpi.blockedSub", { b: F.num(n((a) => a.blocked)), h: F.num(n((a) => a.bad)) })))}
-      </section>
+      <section class="kpis art-kpis">${tiles.map(tileHtml).join("")}</section>
       <section class="card">
-        <div class="row rv-viewrow"><div class="seg" role="group">${[["list", t("art.view.list")], ["by", t("art.view.by")]].map(([v, l]) =>
-          `<button type="button" data-artv="${v}" aria-pressed="${v === view}">${esc(l)}</button>`).join("")}</div>
+        <div class="card-head"><h2>${esc(t("art.view.by"))}</h2>
           <span class="muted rv-note">${esc(t("art.note", { date: F.dateTime(new Date(S.meta.sources?.articles?.exported_at || S.meta.generated_at)) }))}</span></div>
-        <div id="art-body"></div>
-      </section>`;
-    const body = $("#art-body", host);
-    if (view === "by") {
-      // how many articles per group / branch / product manager (the first level of the trees), click: filter
-      const by = (label, keyOf, param, valueOf) => {
-        const m = new Map();
-        for (const a of rows) { const k = keyOf(a); if (k) m.set(k, (m.get(k) || 0) + 1); }
-        const items = [...m].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k, v]) => ({
-          label: `<a href="#articles?${param}=${encodeURIComponent(valueOf ? valueOf(k) : k)}">${esc(label(k))}</a>`, value: v, tip: `${label(k)}: ${F.num(v)}` }));
-        return items.length ? hbars(items, (v) => F.num(v)) : `<div class="empty-state">–</div>`;
-      };
-      const g = S.articleCodes.group, b = S.articleCodes.branch;
-      body.innerHTML = `<div class="grid-3">
-        <div><h3>${esc(t("art.col.group"))}</h3>${by((c) => g[c] || c, (a) => a.groupPath[1], "group")}</div>
-        <div><h3>${esc(t("art.col.branch"))}</h3>${by((c) => b[c] || c, (a) => a.branchPath[1], "branch")}</div>
-        <div><h3>${esc(t("art.col.manager"))}</h3>${by((m) => m, (a) => a.manager, "pm")}</div></div>`;
-      shown = rows;
-      shownCols = articleColumns();
-      return;
-    }
+        <div class="grid-3">
+          <div><h3>${esc(t("art.col.group"))}</h3>${by((c) => g[c] || c, (a) => a.groupPath[1], "group")}</div>
+          <div><h3>${esc(t("art.col.branch"))}</h3>${by((c) => br[c] || c, (a) => a.branchPath[1], "branch")}</div>
+          <div><h3>${esc(t("art.col.manager"))}</h3>${by((m) => m, (a) => a.manager, "pm")}</div></div>
+      </section>
+      <section class="card"><div id="art-body"></div></section>`;
+    host._artTiles = tiles;
     shownCols = articleColumns();
-    shown = drawTable(body, { id: "articles", columns: shownCols, rows, defaultSort: "id", pageSize: 50,
+    shown = drawTable($("#art-body", host), { id: "articles", columns: shownCols, rows, defaultSort: "id", pageSize: 50,
       rowClass: (a) => (a.active ? "" : "dim") });
   }, () => exportCsv("cikkek", shownCols, shown), { outside: true });
 
-  $(".results", main).addEventListener("click", (e) => {
-    const b = e.target.closest("[data-artv]");
-    if (!b) return;
-    setParams({ v: b.dataset.artv === "by" ? "by" : "" });
+  // tiles and breakdown bars set a filter, and the filter row shows it
+  const results = $(".results", main);
+  results.addEventListener("click", (e) => {
+    const tile = e.target.closest("[data-arttile]"), bar = e.target.closest("[data-artset]");
+    if (!tile && !bar) return;
+    e.preventDefault();
+    const x = tile && results._artTiles[+tile.dataset.arttile];
+    const set = tile ? (x.on && +tile.dataset.arttile ? { kind: "", state: "" } : x.set) : { [bar.dataset.artset]: bar.dataset.artval };
+    setParams({ ...set, v: "" });
+    for (const [k, v] of Object.entries(set)) {
+      const el = main.querySelector(`[data-param="${k}"]`);
+      if (el) el.value = v;
+    }
+    tablePage[current.view] = 0;
     viewUpdate();
   });
 }

@@ -107,7 +107,8 @@ const I18N = {
     "art.made": "Gyártott", "art.bought": "Beszerzett",
     "art.st.active": "aktív", "art.st.blocked": "zárolt", "art.st.bad": "hibás cikkszám", "art.st.nostats": "statisztikában nem vezetett",
     "art.kpi.all": "Cikkek", "art.kpi.allSub": "a cikktörzsben", "art.kpi.ofAll": "a(z) {n} cikkből", "art.kpi.finished": "ebből {n} végtermék",
-    "art.kpi.blocked": "Zárolt vagy hibás", "art.kpi.blockedSub": "{b} zárolt · {h} hibás cikkszám",
+    "art.kpi.kind": "cikkfajta {c}", "art.kpi.prefab": "Előregyártott", "art.kpi.boughtSub": "minden beszerzett cikkfajta",
+    "art.kpi.blockedSub2": "nem használható cikkek", "art.kpi.badSub": "a régi kód helyén jelölve", "art.kpi.blocked": "Zárolt vagy hibás", "art.kpi.blockedSub": "{b} zárolt · {h} hibás cikkszám",
     "art.view.list": "Tételesen", "art.view.by": "Bontás", "art.note": "Állapot: {date} (export)",
     "art.col.id": "Cikkszám", "art.col.name": "Megnevezés", "art.col.kind": "Cikkfajta", "art.col.group": "Cikkcsoport", "art.col.branch": "Üzletág",
     "art.col.manager": "Termékmenedzser", "art.col.selection": "Kiválasztás", "art.col.unit": "Mértékegység", "art.col.weight": "Tömeg / egység",
@@ -547,7 +548,8 @@ const I18N = {
     "art.made": "Made", "art.bought": "Bought",
     "art.st.active": "active", "art.st.blocked": "blocked", "art.st.bad": "wrong article no.", "art.st.nostats": "not in the statistics",
     "art.kpi.all": "Articles", "art.kpi.allSub": "in the article master", "art.kpi.ofAll": "of {n} articles", "art.kpi.finished": "{n} end products",
-    "art.kpi.blocked": "Blocked or wrong", "art.kpi.blockedSub": "{b} blocked · {h} wrong article no.",
+    "art.kpi.kind": "article kind {c}", "art.kpi.prefab": "Prefabricated", "art.kpi.boughtSub": "all bought article kinds",
+    "art.kpi.blockedSub2": "articles not to be used", "art.kpi.badSub": "marked in the old code field", "art.kpi.blocked": "Blocked or wrong", "art.kpi.blockedSub": "{b} blocked · {h} wrong article no.",
     "art.view.list": "Items", "art.view.by": "Breakdown", "art.note": "As of {date} (export)",
     "art.col.id": "Article no.", "art.col.name": "Name", "art.col.kind": "Kind", "art.col.group": "Article group", "art.col.branch": "Business line",
     "art.col.manager": "Product manager", "art.col.selection": "Selection", "art.col.unit": "Unit", "art.col.weight": "Weight / unit",
@@ -912,7 +914,7 @@ const HELP = {
     { title: "Cikkek", items: [
       "A <b>Cikkek</b> fül a proALPHA cikktörzse (cikkexport): cikkszám, megnevezés, régi kód, cikkfajta, cikkcsoport, üzletág, termékmenedzser.",
       "<b>Gyártott / beszerzett</b> a cikkfajta csoportja szerint; a cikkcsoport és az üzletág fa: a szűrő egy főcsoportra az alcsoportjait is mutatja.",
-      "Halványan: <b>zárolt</b> vagy <b>hibás cikkszám</b>. <b>Bontás</b>: darabszám cikkcsoport, üzletág és termékmenedzser szerint.",
+      "Halványan: <b>zárolt</b> vagy <b>hibás cikkszám</b>. A csempék és a <b>Bontás</b> sávjai (cikkcsoport, üzletág, termékmenedzser) kattintásra szűrnek.",
       "A cikk lapján az alapadatok és az azonos keresőfogalmú cikkek; az ügyintéző lapján a <b>Termékei (cikkek)</b> kártya.",
     ] },
     { title: "Kintlévőségek", items: [
@@ -967,7 +969,7 @@ const HELP = {
     { title: "Articles", items: [
       "The <b>Articles</b> tab is the proALPHA article master (article export): number, name, old code, article kind, group, business line, product manager.",
       "<b>Made / bought</b> follows the kind's group; groups and business lines are trees: filtering a main group shows its subgroups too.",
-      "Dimmed: <b>blocked</b> or <b>bad article number</b>. <b>Breakdown</b>: counts by group, business line and product manager.",
+      "Dimmed: <b>blocked</b> or <b>bad article number</b>. The tiles and the <b>Breakdown</b> bars (group, business line, product manager) filter on click.",
       "The article page shows the basic data and articles with the same search term; the account manager page has a <b>Products (articles)</b> card.",
     ] },
     { title: "Receivables", items: [
