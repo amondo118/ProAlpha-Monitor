@@ -459,4 +459,5 @@
 "1" = "Az adóhivatal szerverére továbbítva"
 "2" = "Az adóhivatal elfogadta"
 "3" = "Az adóhivatal elutasította"
+"5" = "A továbbítás sikertelen volt (adatátviteli-/kapcsolódási hiba)"
 "6" = "Kézzel feldolgozva"

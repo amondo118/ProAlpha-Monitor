@@ -20,7 +20,7 @@ const navStuck = (x) => !NAV_DONE.includes(x.status) && x.date && daysBetween(x.
 /* a status without a name in kodlistak.toml yet (3, 5, …) */
 const navOther = (x) => x.status == null || !S.navCodes[x.status];
 /* short tile title of a status: the known ones have one, the rest use their name */
-const navShort = (c) => (["0", "1", "2", "3", "6"].includes(c) ? t("oszla.short." + c) : navStatusName(c));
+const navShort = (c) => (["0", "1", "2", "3", "5", "6"].includes(c) ? t("oszla.short." + c) : navStatusName(c));
 const navWhen = (iso) => (iso ? `${F.date(iso.slice(0, 10))}${iso.length > 10 ? ` ${iso.slice(11, 16)}` : ""}` : "");
 
 function renderNav(main) {

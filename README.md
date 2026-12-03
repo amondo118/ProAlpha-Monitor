@@ -236,7 +236,7 @@ to the tax authority. Recognised by the `Owning_Obj` and `OSZLA St` columns (`[o
 | Field | Column | Notes |
 |---|---|---|
 | invoice | `Owning_Obj` | number, customer, date, amount from the invoice export |
-| status | `OSZLA St` | 0 not sent yet, 1 sent to NAV, 2 accepted, 3 rejected, 6 processed by hand (names in `[oszla_allapotok]` of `kodlistak.toml`); codes not named yet (5) show as "other" |
+| status | `OSZLA St` | 0 not sent yet, 1 sent to NAV, 2 accepted, 3 rejected, 5 sending failed, 6 processed by hand (names in `[oszla_allapotok]` of `kodlistak.toml`); codes not named yet show as "other" |
 | transaction | `Tranzakció-az.` | NAV transaction ID |
 | created / changed | `FelvDátum` + `FelvIdő`, `Adatrögzítő`; `MódDátum` + `MódIdő`, `Módosító` | |
 | comment | `Kommentár` | CSV only |
