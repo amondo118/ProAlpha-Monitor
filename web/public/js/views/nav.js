@@ -4,20 +4,21 @@
    Whether each invoice was sent to the tax authority: the OSZLA export, joined to the
    invoices by the internal document ID (importer/nav.py). Status codes and their names
    come from kodlistak.toml [oszla_allapotok]; codes not named there yet show as the code.
-   "Stuck": not accepted (status other than 2) for more than NAV_STUCK_DAYS days. */
+   Done: accepted (2) or processed by hand (6). "Stuck": not done for more than NAV_STUCK_DAYS days. */
 
 const NAV_ACCEPTED = "2";
+const NAV_DONE = ["2", "6"];   // accepted by NAV, or processed by hand
 const NAV_STUCK_DAYS = 3;
 
 const navStatusName = (code) => (code == null ? t("oszla.st.none") : S.navCodes[code] || t("oszla.st.unknown", { c: code }));
 /* the status as a coloured pill: accepted green, sent blue-ish (warn), not sent / unknown red */
 function navPill(code) {
-  const cls = code === NAV_ACCEPTED ? "ok" : code === "1" ? "warn" : "bad";
+  const cls = NAV_DONE.includes(code) ? "ok" : code === "1" ? "warn" : "bad";
   return `<span class="pill ${cls}" title="${esc(`OSZLA St ${code ?? "–"}`)}">${esc(code ?? "–")} · ${esc(navStatusName(code))}</span>`;
 }
-const navStuck = (x) => x.status !== NAV_ACCEPTED && x.date && daysBetween(x.date, TODAY) > NAV_STUCK_DAYS;
-/* a status other than 0, 1, 2 (3, 5, 6, … not named yet) */
-const navOther = (x) => !["0", "1", NAV_ACCEPTED].includes(x.status);
+const navStuck = (x) => !NAV_DONE.includes(x.status) && x.date && daysBetween(x.date, TODAY) > NAV_STUCK_DAYS;
+/* a status without a name in kodlistak.toml yet (3, 5, …) */
+const navOther = (x) => x.status == null || !S.navCodes[x.status];
 const navWhen = (iso) => (iso ? `${F.date(iso.slice(0, 10))}${iso.length > 10 ? ` ${iso.slice(11, 16)}` : ""}` : "");
 
 function renderNav(main) {
@@ -43,12 +44,14 @@ function renderNav(main) {
       && (!from || (x.date && x.date >= from)) && (!to || (x.date && x.date <= to)));
     const rows = base.filter((x) => !st || (st === "stuck" ? navStuck(x) : st === "other" ? navOther(x) : x.status === st));
     const n = (f) => base.filter(f).length;
-    const other = codes.filter((c) => !["0", "1", NAV_ACCEPTED].includes(c));
+    const other = codes.filter((c) => !S.navCodes[c]);
+    const named = codes.filter((c) => S.navCodes[c] && !["0", "1", NAV_ACCEPTED].includes(c));   // e.g. 6: processed by hand
     const tiles = [
       { label: t("oszla.kpi.all"), count: base.length, sub: t("oszla.kpi.allSub"), set: "", cls: "" },
       { label: navStatusName(NAV_ACCEPTED), count: n((x) => x.status === NAV_ACCEPTED), sub: "OSZLA St 2", set: NAV_ACCEPTED },
       { label: navStatusName("1"), count: n((x) => x.status === "1"), sub: "OSZLA St 1", set: "1" },
       { label: navStatusName("0"), count: n((x) => x.status === "0"), sub: "OSZLA St 0", set: "0" },
+      ...named.map((c) => ({ label: navStatusName(c), count: n((x) => x.status === c), sub: `OSZLA St ${c}`, set: c })),
       ...(other.length ? [{ label: t("oszla.kpi.other"), count: n(navOther), sub: t("oszla.kpi.otherSub", { c: other.join(", ") }), set: "other" }] : []),
       { label: t("oszla.kpi.stuck"), count: n(navStuck), sub: t("oszla.kpi.stuckSub", { n: NAV_STUCK_DAYS }), set: "stuck", alert: true },
     ];

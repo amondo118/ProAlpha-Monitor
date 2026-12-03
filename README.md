@@ -236,13 +236,13 @@ to the tax authority. Recognised by the `Owning_Obj` and `OSZLA St` columns (`[o
 | Field | Column | Notes |
 |---|---|---|
 | invoice | `Owning_Obj` | number, customer, date, amount from the invoice export |
-| status | `OSZLA St` | 0 not sent yet, 1 sent to NAV, 2 accepted (names in `[oszla_allapotok]` of `kodlistak.toml`); codes not named yet (3, 5, 6) show as "other" |
+| status | `OSZLA St` | 0 not sent yet, 1 sent to NAV, 2 accepted, 6 processed by hand (names in `[oszla_allapotok]` of `kodlistak.toml`); codes not named yet (3, 5) show as "other" |
 | transaction | `Tranzakció-az.` | NAV transaction ID |
 | created / changed | `FelvDátum` + `FelvIdő`, `Adatrögzítő`; `MódDátum` + `MódIdő`, `Módosító` | |
 | comment | `Kommentár` | CSV only |
 
-The NAV tab: clickable tiles per status and **Elakadt** (not accepted, invoice older than 3
-days), search (invoice no., customer, transaction ID), invoice date range, CSV. An invoice
+The NAV tab: clickable tiles per status and **Elakadt** (neither accepted nor processed by hand,
+invoice older than 3 days), search (invoice no., customer, transaction ID), invoice date range, CSV. An invoice
 with more than one OSZLA row keeps the latest; rows whose invoice is not on the page (a
 blocked customer's invoice, another document type) are only counted on the ⚠ page.
 
