@@ -254,6 +254,7 @@ a.kpi:hover { text-decoration: none; border-color: var(--accent); }
 .filters .spacer { flex: 1; }
 .filters input[type=search], input[type=date], .filters select { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; }
 .filters input[type=search] { width: min(300px, 100%); }
+.filters select { max-width: 100%; text-overflow: ellipsis; }
 .date-label { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; }
 
 /* ---------- tables ---------- */
@@ -504,7 +505,7 @@ a.ref:hover { border-color: var(--accent); text-decoration: none; }
 .link-row input { flex: 1 1 280px; min-width: 0; font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; background: var(--surface); }
 tr.dim td { color: var(--text-3); }
 tr.nav-stuck td:first-child { box-shadow: inset 3px 0 0 var(--pill-bad); }
-.nav-kpis { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
+.nav-kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .usr-log { margin-top: 16px; }
 .usr-log summary { cursor: pointer; font-weight: 600; }
 #users h3 { margin: 18px 0 6px; font-size: 14px; }

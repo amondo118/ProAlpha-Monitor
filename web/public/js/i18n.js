@@ -107,7 +107,7 @@ const I18N = {
     "oszla.allStatuses": "Minden állapot",
     "oszla.stuck": "Elakadt (több mint {n} napja nincs elintézve)",
     "oszla.st.none": "nincs állapot", "oszla.st.unknown": "{c} kód (nincs megnevezve)",
-    "oszla.kpi.all": "Számlák", "oszla.kpi.allSub": "OSZLA rekorddal", "oszla.kpi.other": "Egyéb", "oszla.kpi.otherSub": "kód: {c} (nincs megnevezve)", "oszla.short.0": "Nincs továbbítva", "oszla.short.1": "Továbbítva", "oszla.short.2": "Elfogadva", "oszla.short.3": "Elutasítva", "oszla.short.5": "Sikertelen továbbítás", "oszla.short.6": "Kézzel feldolgozva",
+    "oszla.kpi.all": "Számlák", "oszla.kpi.allSub": "OSZLA rekorddal", "oszla.grp.failed": "Hiba", "oszla.grp.pending": "Folyamatban", "oszla.grp.done": "Rendben", "oszla.kpi.other": "Egyéb", "oszla.kpi.otherSub": "kód: {c} (nincs megnevezve)", "oszla.short.0": "Nincs továbbítva", "oszla.short.1": "Továbbítva", "oszla.short.2": "Elfogadva", "oszla.short.3": "Elutasítva", "oszla.short.5": "Sikertelen továbbítás", "oszla.short.6": "Kézzel feldolgozva",
     "oszla.kpi.stuck": "Elakadt", "oszla.kpi.missing": "Számla nélkül", "oszla.kpi.missingSub": "nincs a számlaexportban (pl. újabb)", "oszla.notInInvoices": "nincs a számlaexportban", "oszla.kpi.stuckSub": "{n} napnál régebbi, nincs elintézve",
     "oszla.note": "Állapot: {date} (export)",
     "oszla.col.status": "NAV állapot", "oszla.col.transaction": "Tranzakció-az.", "oszla.col.changed": "Utolsó változás",
@@ -560,7 +560,7 @@ const I18N = {
     "oszla.allStatuses": "All statuses",
     "oszla.stuck": "Stuck (not done for more than {n} days)",
     "oszla.st.none": "no status", "oszla.st.unknown": "status {c} (not named yet)",
-    "oszla.kpi.all": "Invoices", "oszla.kpi.allSub": "with an OSZLA record", "oszla.kpi.other": "Other", "oszla.kpi.otherSub": "code: {c} (not named yet)", "oszla.short.0": "Not sent", "oszla.short.1": "Sent", "oszla.short.2": "Accepted", "oszla.short.3": "Rejected", "oszla.short.5": "Sending failed", "oszla.short.6": "Processed by hand",
+    "oszla.kpi.all": "Invoices", "oszla.kpi.allSub": "with an OSZLA record", "oszla.grp.failed": "Failed", "oszla.grp.pending": "In progress", "oszla.grp.done": "Done", "oszla.kpi.other": "Other", "oszla.kpi.otherSub": "code: {c} (not named yet)", "oszla.short.0": "Not sent", "oszla.short.1": "Sent", "oszla.short.2": "Accepted", "oszla.short.3": "Rejected", "oszla.short.5": "Sending failed", "oszla.short.6": "Processed by hand",
     "oszla.kpi.stuck": "Stuck", "oszla.kpi.missing": "No invoice", "oszla.kpi.missingSub": "not in the invoice export (e.g. newer)", "oszla.notInInvoices": "not in the invoice export", "oszla.kpi.stuckSub": "older than {n} days, not done",
     "oszla.note": "As of {date} (export)",
     "oszla.col.status": "NAV status", "oszla.col.transaction": "Transaction ID", "oszla.col.changed": "Last change",
@@ -949,7 +949,7 @@ const HELP = {
     ] },
     { title: "NAV (Online Számla)", items: [
       "A <b>NAV</b> fül az OSZLA exportból mutatja, hogy a számla be lett-e küldve: <b>0</b> még nincs továbbítva, <b>1</b> továbbítva, <b>2</b> az adóhivatal elfogadta, <b>3</b> elutasította, <b>5</b> a továbbítás sikertelen (kapcsolódási hiba), <b>6</b> kézzel feldolgozva; egy még meg nem nevezett kód az <b>Egyéb</b> csempén. A számlaexportban (még) nem szereplő számla is látszik, az OSZLA adataival.",
-      "<b>Elakadt</b>: 3 napnál régebbi számla, amely még nincs elfogadva vagy kézzel feldolgozva (a sor elején piros jelzés). A csempék kattintásra szűrnek.",
+      "Csempék (kattintásra szűrnek): <b>Hiba</b> (elutasítva, sikertelen továbbítás), <b>Elakadt</b> (3 napnál régebbi, még nincs elfogadva vagy kézzel feldolgozva; a sor elején piros jelzés), <b>Folyamatban</b> (nincs továbbítva, továbbítva), végül <b>Rendben</b> (elfogadva, kézzel feldolgozva).",
       "A számlaszám az Értékesítésben nyitja meg a számlát; kereshető számlaszámra, vevőre és tranzakció-azonosítóra.",
     ] },
     { title: "Táblázatok", items: [
@@ -1009,7 +1009,7 @@ const HELP = {
     ] },
     { title: "NAV (Online Számla)", items: [
       "The <b>NAV</b> tab shows from the OSZLA export whether each invoice was sent: <b>0</b> not sent yet, <b>1</b> sent, <b>2</b> accepted by the tax authority, <b>3</b> rejected, <b>5</b> sending failed (connection error), <b>6</b> processed by hand; a code not named yet is on the <b>Other</b> tile. An invoice not (yet) in the invoice export is shown too, with the OSZLA data.",
-      "<b>Stuck</b>: an invoice older than 3 days that is neither accepted nor processed by hand (red mark at the row start). Tiles filter on click.",
+      "Tiles (filter on click): <b>Failed</b> (rejected, sending failed), <b>Stuck</b> (older than 3 days, neither accepted nor processed by hand; red mark at the row start), <b>In progress</b> (not sent, sent), last <b>Done</b> (accepted, processed by hand).",
       "The invoice number opens the invoice on the Sales tab; search by invoice number, customer or transaction ID.",
     ] },
     { title: "Tables", items: [

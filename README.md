@@ -241,8 +241,9 @@ to the tax authority. Recognised by the `Owning_Obj` and `OSZLA St` columns (`[o
 | created / changed | `FelvDátum` + `FelvIdő`, `Adatrögzítő`; `MódDátum` + `MódIdő`, `Módosító` | |
 | comment | `Kommentár` | CSV only |
 
-The NAV tab: clickable tiles per status and **Elakadt** (neither accepted nor processed by hand,
-invoice older than 3 days), search (invoice no., customer, transaction ID), invoice date range, CSV. An invoice
+The NAV tab: clickable tiles, most important first: **Hiba** (3, 5), **Elakadt** (not done,
+invoice older than 3 days), **Folyamatban** (0, 1), **Számla nélkül**, last **Rendben** (2, 6);
+search (invoice no., customer, transaction ID), invoice date range, CSV. An invoice
 with more than one OSZLA row keeps the latest; rows whose invoice is not on the page (a
 blocked customer's invoice, another document type) are only counted on the ⚠ page; a row
 whose invoice is not in the invoice export at all (e.g. newer than that export) is shown

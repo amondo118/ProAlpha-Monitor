@@ -9,6 +9,13 @@
 const NAV_ACCEPTED = "2";
 const NAV_DONE = ["2", "6"];   // accepted by NAV, or processed by hand
 const NAV_STUCK_DAYS = 3;
+/* the tiles: statuses in groups, the ones needing attention first, the accepted ones last */
+const NAV_GROUPS = [
+  { key: "failed", codes: ["3", "5"], alert: true },   // rejected by NAV, sending failed
+  { key: "pending", codes: ["0", "1"] },               // not sent yet, sent (no answer yet)
+  { key: "done", codes: NAV_DONE },                    // accepted, processed by hand
+];
+const navGroupOf = (key) => NAV_GROUPS.find((g) => g.key === key);
 
 const navStatusName = (code) => (code == null ? t("oszla.st.none") : S.navCodes[code] || t("oszla.st.unknown", { c: code }));
 /* the status as a coloured pill: accepted green, sent blue-ish (warn), not sent / unknown red */
@@ -35,8 +42,9 @@ function renderNav(main) {
   let shown = [], shownCols = [];
   filteredView(main, [
     fSearch("q", "oszla.search"),
-    fSelect("st", "oszla.allStatuses", [["stuck", t("oszla.stuck", { n: NAV_STUCK_DAYS })], ...codes.map((c) => [c, `${c} · ${navStatusName(c)}`]),
-      ["other", t("oszla.kpi.other")]]),
+    fSelect("st", "oszla.allStatuses", [["stuck", t("oszla.stuck", { n: NAV_STUCK_DAYS })],
+      ...NAV_GROUPS.map((g) => [g.key, `${t("oszla.grp." + g.key)} (${g.codes.join(", ")})`]),
+      ...codes.map((c) => [c, `${c} · ${navStatusName(c)}`]), ["missing", t("oszla.kpi.missing")], ["other", t("oszla.kpi.other")]]),
     fDate("from", "f.fromDate"), fDate("to", "f.toDate"),
   ].join(""), (host) => {
     const words = searchWords(p.get("q") || "");
@@ -44,25 +52,28 @@ function renderNav(main) {
     // everything but the status filter: the tiles count within this
     const base = all.filter((x) => (!words.length || searchMatch(words, x._s))
       && (!from || (x.date && x.date >= from)) && (!to || (x.date && x.date <= to)));
-    const rows = base.filter((x) => !st || (st === "stuck" ? navStuck(x) : st === "other" ? navOther(x) : st === "missing" ? !x.id : x.status === st));
+    const grp = navGroupOf(st);
+    const rows = base.filter((x) => !st || (st === "stuck" ? navStuck(x) : st === "other" ? navOther(x) : st === "missing" ? !x.id
+      : grp ? grp.codes.includes(x.status) : x.status === st));
     const n = (f) => base.filter(f).length;
     const other = codes.filter((c) => !S.navCodes[c]);
-    const named = codes.filter((c) => S.navCodes[c] && !["0", "1", NAV_ACCEPTED].includes(c));   // e.g. 6: processed by hand
+    // a group's tile: its count, and under it the count of each status in it ("3 elutasítva · 2 sikertelen")
+    const group = (g) => ({ label: t("oszla.grp." + g.key), count: n((x) => g.codes.includes(x.status)), set: g.key, alert: g.alert,
+      sub: g.codes.map((c) => `${F.num(n((x) => x.status === c))} ${navShort(c).toLowerCase()}`).join(" · ") });
+    const [failed, pending, done] = NAV_GROUPS.map(group);
     const tiles = [
-      { label: t("oszla.kpi.all"), count: base.length, sub: t("oszla.kpi.allSub"), set: "", cls: "" },
-      { label: navShort(NAV_ACCEPTED), count: n((x) => x.status === NAV_ACCEPTED), sub: navStatusName(NAV_ACCEPTED), set: NAV_ACCEPTED },
-      { label: navShort("1"), count: n((x) => x.status === "1"), sub: navStatusName("1"), set: "1" },
-      { label: navShort("0"), count: n((x) => x.status === "0"), sub: navStatusName("0"), set: "0" },
-      ...named.map((c) => ({ label: navShort(c), count: n((x) => x.status === c), sub: navStatusName(c), set: c })),
-      ...(other.length ? [{ label: t("oszla.kpi.other"), count: n(navOther), sub: t("oszla.kpi.otherSub", { c: other.join(", ") }), set: "other" }] : []),
-      ...(n((x) => !x.id) ? [{ label: t("oszla.kpi.missing"), count: n((x) => !x.id), sub: t("oszla.kpi.missingSub"), set: "missing" }] : []),
+      failed,
       { label: t("oszla.kpi.stuck"), count: n(navStuck), sub: t("oszla.kpi.stuckSub", { n: NAV_STUCK_DAYS }), set: "stuck", alert: true },
+      pending,
+      ...(n((x) => !x.id) ? [{ label: t("oszla.kpi.missing"), count: n((x) => !x.id), sub: t("oszla.kpi.missingSub"), set: "missing" }] : []),
+      ...(other.length ? [{ label: t("oszla.kpi.other"), count: n(navOther), sub: t("oszla.kpi.otherSub", { c: other.join(", ") }), set: "other" }] : []),
+      done,
     ];
     host._navTiles = tiles;
     const src = S.meta.sources?.nav || {};
     host.innerHTML = `
       <section class="kpis kpis-compact nav-kpis">${tiles.map((x, i) => {
-        const on = (st || "") === x.set;
+        const on = st === x.set;
         return `<a class="kpi${on ? " hl" : ""}" href="#nav" data-navtile="${i}" aria-pressed="${on}">
           <div class="label">${esc(x.label)}</div><div class="value${x.alert && x.count ? " delta-down" : ""}">${esc(F.num(x.count))}</div><div class="sub">${esc(x.sub)}</div></a>`;
       }).join("")}</section>
