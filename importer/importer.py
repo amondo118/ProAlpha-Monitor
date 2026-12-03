@@ -40,7 +40,7 @@ INTERVAL = int(os.environ.get("IMPORT_INTERVAL", "60"))
 STABLE_SECONDS = int(os.environ.get("STABLE_SECONDS", "60"))
 FAKE = os.environ.get("FAKE_DATA", "0") == "1"
 SCHEMA_VERSION = 5
-VERSION = "4.9.0"  # keep equal to the VERSION file
+VERSION = "4.9.1"  # keep equal to the VERSION file
 
 
 def log(msg):
@@ -289,14 +289,27 @@ def drop_fake_data():
         pass
 
 
+def still_writing(cur, prev, now):
+    """A file is still being written if it changed in the last STABLE_SECONDS. A modification
+    time in the future (the copying machine's clock is ahead, or another time zone) can't be
+    trusted: such a file counts as finished once it is unchanged since the previous check."""
+    size, mtime = cur
+    if mtime > now + 5:
+        return prev != cur
+    return now - mtime < STABLE_SECONDS
+
+
 def main():
     log(f"ProAlpha Monitor importer v{VERSION} started: exports={EXPORTS} config={CONFIG} out={OUT} interval={INTERVAL}s fake={FAKE}")
     last = None
+    seen = {}   # file -> (size, mtime) at the previous check
     while True:
         try:
             files = export_files()
             fp = fingerprint(files + sorted(CONFIG.glob("*.toml")))
-            settling = [p.name for p in files if time.time() - p.stat().st_mtime < STABLE_SECONDS]
+            now_seen = {p: (p.stat().st_size, p.stat().st_mtime) for p in files}
+            settling = [p.name for p in files if still_writing(now_seen[p], seen.get(p), time.time())]
+            seen = now_seen
             if fp != last and settling:
                 log(f"Waiting for files to finish writing: {', '.join(settling)}")
             elif fp != last:

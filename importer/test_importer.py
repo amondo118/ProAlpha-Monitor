@@ -734,6 +734,18 @@ class NavTest(Base):
         self.assertEqual((source["rows"], source["unlinked"], source["earlier_rows"]), (2, 1, 1))
 
 
+class SettleTest(unittest.TestCase):
+    """Waiting for an export to finish writing, also with a modification time in the future."""
+
+    def test_still_writing(self):
+        now, s = 10_000, importer.STABLE_SECONDS
+        self.assertTrue(importer.still_writing((5, now - 10), None, now))            # just written
+        self.assertFalse(importer.still_writing((5, now - s - 1), None, now))        # old enough
+        self.assertTrue(importer.still_writing((5, now + 600), None, now))           # future time, first seen
+        self.assertTrue(importer.still_writing((6, now + 600), (5, now + 600), now)) # future time, still growing
+        self.assertFalse(importer.still_writing((5, now + 600), (5, now + 600), now))  # future time, unchanged: done
+
+
 class RunImportTest(Base):
     """The whole import run, as in production: writes data.json and meta.json, log line included."""
 
