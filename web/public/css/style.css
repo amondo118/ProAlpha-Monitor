@@ -111,7 +111,7 @@ a:hover { text-decoration: underline; }
 input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* page width: wide screens keep about half of the old side margins; narrow ones a 16–40 px gutter */
-.wrap { max-width: 1640px; margin: 0 auto; padding: 0 clamp(16px, 3vw, 40px); }
+.wrap { max-width: 1640px; margin: 0 auto; padding: 0 clamp(16px, 4.5vw, 72px); }
 
 /* ---------- top bar ---------- */
 .topbar { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
