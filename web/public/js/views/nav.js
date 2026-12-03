@@ -19,6 +19,8 @@ function navPill(code) {
 const navStuck = (x) => !NAV_DONE.includes(x.status) && x.date && daysBetween(x.date, TODAY) > NAV_STUCK_DAYS;
 /* a status without a name in kodlistak.toml yet (3, 5, …) */
 const navOther = (x) => x.status == null || !S.navCodes[x.status];
+/* short tile title of a status: the known ones have one, the rest use their name */
+const navShort = (c) => (["0", "1", "2", "3", "6"].includes(c) ? t("oszla.short." + c) : navStatusName(c));
 const navWhen = (iso) => (iso ? `${F.date(iso.slice(0, 10))}${iso.length > 10 ? ` ${iso.slice(11, 16)}` : ""}` : "");
 
 function renderNav(main) {
@@ -42,23 +44,24 @@ function renderNav(main) {
     // everything but the status filter: the tiles count within this
     const base = all.filter((x) => (!words.length || searchMatch(words, x._s))
       && (!from || (x.date && x.date >= from)) && (!to || (x.date && x.date <= to)));
-    const rows = base.filter((x) => !st || (st === "stuck" ? navStuck(x) : st === "other" ? navOther(x) : x.status === st));
+    const rows = base.filter((x) => !st || (st === "stuck" ? navStuck(x) : st === "other" ? navOther(x) : st === "missing" ? !x.id : x.status === st));
     const n = (f) => base.filter(f).length;
     const other = codes.filter((c) => !S.navCodes[c]);
     const named = codes.filter((c) => S.navCodes[c] && !["0", "1", NAV_ACCEPTED].includes(c));   // e.g. 6: processed by hand
     const tiles = [
       { label: t("oszla.kpi.all"), count: base.length, sub: t("oszla.kpi.allSub"), set: "", cls: "" },
-      { label: navStatusName(NAV_ACCEPTED), count: n((x) => x.status === NAV_ACCEPTED), sub: "OSZLA St 2", set: NAV_ACCEPTED },
-      { label: navStatusName("1"), count: n((x) => x.status === "1"), sub: "OSZLA St 1", set: "1" },
-      { label: navStatusName("0"), count: n((x) => x.status === "0"), sub: "OSZLA St 0", set: "0" },
-      ...named.map((c) => ({ label: navStatusName(c), count: n((x) => x.status === c), sub: `OSZLA St ${c}`, set: c })),
+      { label: navShort(NAV_ACCEPTED), count: n((x) => x.status === NAV_ACCEPTED), sub: navStatusName(NAV_ACCEPTED), set: NAV_ACCEPTED },
+      { label: navShort("1"), count: n((x) => x.status === "1"), sub: navStatusName("1"), set: "1" },
+      { label: navShort("0"), count: n((x) => x.status === "0"), sub: navStatusName("0"), set: "0" },
+      ...named.map((c) => ({ label: navShort(c), count: n((x) => x.status === c), sub: navStatusName(c), set: c })),
       ...(other.length ? [{ label: t("oszla.kpi.other"), count: n(navOther), sub: t("oszla.kpi.otherSub", { c: other.join(", ") }), set: "other" }] : []),
+      ...(n((x) => !x.id) ? [{ label: t("oszla.kpi.missing"), count: n((x) => !x.id), sub: t("oszla.kpi.missingSub"), set: "missing" }] : []),
       { label: t("oszla.kpi.stuck"), count: n(navStuck), sub: t("oszla.kpi.stuckSub", { n: NAV_STUCK_DAYS }), set: "stuck", alert: true },
     ];
     host._navTiles = tiles;
     const src = S.meta.sources?.nav || {};
     host.innerHTML = `
-      <section class="kpis">${tiles.map((x, i) => {
+      <section class="kpis kpis-compact nav-kpis">${tiles.map((x, i) => {
         const on = (st || "") === x.set;
         return `<a class="kpi${on ? " hl" : ""}" href="#nav" data-navtile="${i}" aria-pressed="${on}">
           <div class="label">${esc(x.label)}</div><div class="value${x.alert && x.count ? " delta-down" : ""}">${esc(F.num(x.count))}</div><div class="sub">${esc(x.sub)}</div></a>`;
@@ -90,9 +93,11 @@ function renderNav(main) {
 function navColumns() {
   return [
     { key: "date", label: t("col.invDate"), value: (x) => x.date || "", html: (x) => esc(F.date(x.date)) },
-    { key: "id", label: t("col.invNumber"), value: (x) => x.id,
-      html: (x) => refLink({ t: "inv", id: x.id, c: x.customer_id, d: x.date, cur: x.inv?.cur }) },
-    { key: "customer", label: t("off.customer"), value: (x) => x.c?.name || x.customer_id, html: (x) => (x.c ? custLink(x.c) : esc(x.customer_id)), wrap: true },
+    { key: "id", label: t("col.invNumber"), value: (x) => x.id || "",
+      html: (x) => (x.id ? refLink({ t: "inv", id: x.id, c: x.customer_id, d: x.date, cur: x.inv?.cur })
+        : `<span class="muted" data-tip="${esc(`Owning_Obj: ${x.obj}`)}">${esc(t("oszla.notInInvoices"))}</span>`) },
+    { key: "customer", label: t("off.customer"), value: (x) => x.c?.name || x.customer_id || "", html: (x) => (x.c ? custLink(x.c) : esc(x.customer_id || "")), wrap: true },
+    { key: "obj", label: "Owning_Obj", value: (x) => x.obj || "", csvOnly: true },
     { key: "amount", label: amtWord(), num: true, value: (x) => (x.inv ? amtOf(x.inv) : null), html: (x) => (x.inv ? fxInv(x.inv) : "") },
     { key: "currency", label: t("col.currency"), value: (x) => x.inv?.cur || "", csvOnly: true },
     { key: "status", label: t("oszla.col.status"), value: (x) => `${x.status ?? ""} ${navStatusName(x.status)}`, html: (x) => navPill(x.status) },

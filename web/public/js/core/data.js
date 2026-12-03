@@ -203,7 +203,7 @@ function indexNav(data) {
   for (const i of S.invoices) inv.set(`${i.customer_id}|${i.id}`, i);
   for (const x of list || []) {
     const c = S.byId.get(x.customer_id);
-    S.nav.push({ ...x, c, inv: inv.get(`${x.customer_id}|${x.id}`), _s: searchKey(x.id, x.customer_id, c?.name, x.transaction) });
+    S.nav.push({ ...x, c, inv: inv.get(`${x.customer_id}|${x.id}`), _s: searchKey(x.id, x.customer_id, c?.name, x.transaction, x.obj) });
   }
 }
 

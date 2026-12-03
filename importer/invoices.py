@@ -100,6 +100,7 @@ def build_invoices(path, cfg, by_id, blocked):
     corrections = {}   # (customer, corrective invoice no.) -> original invoice no. (from "Helyesb. infó")
     doc_kinds = {}     # (customer, invoice no.) -> "fix" (corrective invoice) or "invoice"
     docs = {}          # internal document ID -> invoice (not written to the page)
+    not_shown = set()  # document IDs left out on purpose (other document types, blocked customers)
     for r in rows:
         line = r.pop("_line")
         if not r.get("id") or not r.get("customer_id"):
@@ -122,9 +123,11 @@ def build_invoices(path, cfg, by_id, blocked):
         types[bf or "–"] = types.get(bf or "–", 0) + 1
         if has_type and bf not in invoice_types and bf not in offer_types:
             skipped_types += 1  # e.g. delivery notes: their invoice is already counted
+            not_shown.add(r.get("doc_id"))
             continue
         if id_key(r["customer_id"]) in blocked:
             of_blocked += 1
+            not_shown.add(r.get("doc_id"))
             continue
         customer = by_id.get(id_key(r["customer_id"]))
         if customer:
@@ -186,7 +189,7 @@ def build_invoices(path, cfg, by_id, blocked):
     data["invoices"] = invoices
     data["offers"] = offers
     # for the open items (what a negative item is); not written to data.json
-    data["refs"] = {"corrections": corrections, "kinds": doc_kinds, "docs": docs}
+    data["refs"] = {"corrections": corrections, "kinds": doc_kinds, "docs": docs, "not_shown": not_shown}
     sources["invoices"] = {"file": name, "rows": len(invoices),
                            "offers": len(offers), "raw_rows": raw_rows, "skipped_rows": skipped,
                            "skipped_types": skipped_types, "skipped_blocked": of_blocked, "duplicates_merged": merged,

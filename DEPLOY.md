@@ -289,7 +289,7 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   felhasználóneveit (pl. `zoltan.lovas`) a `[ugyintezok]` listában lehet az ügyintéző
   nevéhez párosítani, így a cikknél a név az ügyintéző lapjára visz.
 - **v4.9 (NAV):** új `[oszla]` szakasz az `oszlopok.toml`-ban, új `[oszla_allapotok]` lista a
-  `kodlistak.toml`-ban (0, 1, 2, 6; ha kiderül a 3, 5 jelentése, ide kell beírni). Az OSZLA
+  `kodlistak.toml`-ban (0, 1, 2, 3, 6; ha kiderül az 5 jelentése, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
 - **Ellenőrzés:** a ⚠ oldal alján a „Verzió: oldal v2.x · importer v2.x” sor (a két szám egyezzen). Ha a kettő

@@ -307,6 +307,9 @@ def write_oszla(path, sent, columns, seed=15):
         if st == 2 and r.random() < 0.03:
             row(doc, d, 1, d, d)   # an earlier row of the same invoice
         row(doc, d, st, d, changed, "2 - elfogadva" if st == 2 and r.random() < 0.1 else "")
+    for _ in range(6):   # invoices newer than the invoice export: OSZLA rows only
+        d = today - timedelta(days=r.randint(0, 1))
+        row(f"PA1106:z:{r.getrandbits(128):032x}", d, r.choice([0, 1, 5]), d, d)
     r.shuffle(rows)
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f, delimiter=";", quoting=csv.QUOTE_ALL)

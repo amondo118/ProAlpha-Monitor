@@ -728,10 +728,13 @@ class NavTest(Base):
         docs = {"PA1106:z:a": {"id": "11000001", "customer_id": "3000000", "date": "2026-12-01"},
                 "PA1106:z:b": {"id": "11000002", "customer_id": "3000001", "date": "2026-12-03"}}
         data, source, _ = nav.build_nav(path, cfg, docs)
-        by = {x["id"]: x for x in data["nav"]}
+        by = {x.get("id"): x for x in data["nav"]}
         self.assertEqual((by["11000001"]["status"], by["11000001"]["changed"]), ("2", "2026-12-02T10:00:00"))
         self.assertEqual((by["11000002"]["status"], by["11000002"]["customer_id"]), ("0", "3000001"))
-        self.assertEqual((source["rows"], source["unlinked"], source["earlier_rows"]), (2, 1, 1))
+        self.assertEqual({x.get("obj"): x for x in data["nav"]}["PA1106:z:x"]["date"], "2026-12-03")   # not in the invoice export: kept
+        self.assertEqual((source["rows"], source["missing"], source["unlinked"], source["earlier_rows"]), (3, 1, 0, 1))
+        _, source, _ = nav.build_nav(path, cfg, docs, {"PA1106:z:x"})   # left out on purpose: only counted
+        self.assertEqual((source["rows"], source["unlinked"]), (2, 1))
 
 
 class SettleTest(unittest.TestCase):

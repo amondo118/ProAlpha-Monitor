@@ -40,7 +40,7 @@ INTERVAL = int(os.environ.get("IMPORT_INTERVAL", "60"))
 STABLE_SECONDS = int(os.environ.get("STABLE_SECONDS", "60"))
 FAKE = os.environ.get("FAKE_DATA", "0") == "1"
 SCHEMA_VERSION = 5
-VERSION = "4.9.2"  # keep equal to the VERSION file
+VERSION = "4.9.3"  # keep equal to the VERSION file
 
 
 def log(msg):
@@ -143,7 +143,7 @@ def build(files, cfg):
         try:
             if refs is None:
                 raise ValueError("the invoice export is needed to link the OSZLA rows (Owning_Obj = V_BelegKopf_Obj)")
-            part, source, w = nav.build_nav(found["oszla"], cfg, refs.get("docs", {}))
+            part, source, w = nav.build_nav(found["oszla"], cfg, refs.get("docs", {}), refs.get("not_shown", set()))
             warnings += w
             data.update(part)
             sources["nav"] = {**source, "exported_at": stamp(found["oszla"])}
