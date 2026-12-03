@@ -63,8 +63,7 @@ function index(data) {
     currencyLabel: c.currency || c.currency_code || null,
     isNew: !!c.created && c.created >= PERIOD.new,
     invoices: [],
-    _s: [c.id, c.name, c.search_term, c.tax_number, c.eu_vat_number, c.group, c.supplier_id, c.account_manager, c.city]
-      .filter(Boolean).join(" ").toLowerCase(),
+    _s: searchKey(c.id, c.name, c.search_term, c.tax_number, c.eu_vat_number, c.group, c.supplier_id, c.account_manager, c.city),   // core/search.js
   }));
   S.byId = new Map(S.customers.map((c) => [c.id, c]));
   S.groups = new Map();
@@ -146,7 +145,7 @@ function index(data) {
     else if (inPrev(x.date)) m.offersPrev++;
   }
   for (const m of S.managers.values()) m.offers.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id, undefined, { numeric: true }));
-  for (const m of S.managers.values()) m._s = pmName(m.key).toLowerCase();
+  for (const m of S.managers.values()) m._s = searchKey(pmName(m.key));
 
   // Open items (Kintlévőségek): a snapshot from the open-items exports. One row per
   // open payment term; overdue = its due date is before today; dunnable = the dunning

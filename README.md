@@ -184,6 +184,14 @@ web/public/js/    plain scripts in load order (no build step), see index.html
 | ? tab (next to ⚠) | Help: a short guide to the whole site (search, tabs, sales controls, sorting/moving/resizing columns, filters and links, export, data and figures, settings). On the first visit a welcome message in the corner points to it (closes with ✕ or by itself) |
 | ⚠ tab (right end of the tab bar) | Import status: the file time of every export (customers, invoices, open items, payment terms; an export older than 30 hours, weekends not counted, is marked and turns the icon red), warnings from the last import (searchable), stale-data alert, data sources with row counts, skipped blocked customers. The icon is grey when all is well, amber with a count when there are warnings, red when the export is overdue |
 
+**Search** (top bar and every list's search box) forgives the spelling: accents
+(`szabo` = Szabó), punctuation (`aap` = A.A.P., `A-B` = AB), spaces (`proform` = Pro Form),
+company forms in the query (`kft szamos` finds Szamos Zrt.), leading zeros in numbers, tax
+numbers with or without hyphens, EU VAT numbers with or without the country code; words in
+any order. The top bar ranks the exact number first, then names starting with the query.
+In Értékesítés the box also finds invoice numbers. Code: `core/search.js`, tests:
+`node web/tests/search_test.js`.
+
 Filters, sorting and the open customer are in the URL: links can be shared and bookmarked.
 
 Tables (Vevők, Ügyintézők): click a header to sort, drag a header to move the column,

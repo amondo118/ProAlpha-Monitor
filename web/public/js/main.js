@@ -3,15 +3,12 @@
 /* ---------- global search (top bar) ---------- */
 
 function searchCustomers(q, limit = 8) {
-  const s = q.trim().toLowerCase();
-  if (!s) return [];
-  const words = s.split(/\s+/);
+  const words = searchWords(q);   // core/search.js: accents, punctuation, spaces, company forms, leading zeros
+  if (!words.length) return [];
   const scored = [];
   for (const c of S.customers) {
-    if (!words.every((w) => c._s.includes(w))) continue;
-    const name = (c.name || "").toLowerCase();
-    const score = c.id === q.trim() ? 0 : c.id.startsWith(s) ? 1 : name.startsWith(s) ? 2 : (c.search_term || "").toLowerCase().startsWith(s) ? 3 : 4;
-    scored.push([score, c]);
+    if (!searchMatch(words, c._s)) continue;
+    scored.push([searchRank(q, c.id, c.name, c.search_term), c]);
   }
   scored.sort((a, b) => a[0] - b[0] || (a[1].name || "").localeCompare(b[1].name || "", F.loc));
   return scored.slice(0, limit).map(([, c]) => c);

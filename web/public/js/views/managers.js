@@ -44,8 +44,8 @@ function renderManagers(main) {
   const none = S.managers.get(NONE);
   let rows = [];
   filteredView(main, fSearch("q", "f.searchManagers"), (host) => {
-    const q = (p.get("q") || "").toLowerCase();
-    rows = managers.filter((m) => !q || m._s.includes(q));
+    const words = searchWords(p.get("q") || "");
+    rows = managers.filter((m) => !words.length || searchMatch(words, m._s));
     rows = drawTable(host, { id: MANAGER_TABLE, columns: managerColumns(), rows, defaultSort: S.hasInvoices ? "-ytd" : "-count", total: managers.length,
       totals: S.hasInvoices ? esc(t("mgr.hufNote")) : "" });
   }, () => exportCsv("ugyintezok", layoutColumns(MANAGER_TABLE, managerColumns()), rows));

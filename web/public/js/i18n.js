@@ -340,7 +340,7 @@ const I18N = {
     "chart.newN": "{n} új vevő",
 
     "f.searchCustomers": "Név, vevőszám, keresőfogalom, adószám, város…",
-    "f.searchManagers": "Ügyintéző neve…",
+    "f.searchManagers": "Ügyintéző neve…", "f.searchSales": "Név, vevőszám, adószám, számlaszám…",
     "f.allManagers": "Minden ügyintéző",
     "f.allCountries": "Minden ország",
     "f.allRegions": "Minden régió",
@@ -758,7 +758,7 @@ const I18N = {
     "chart.newN": "{n} new customers",
 
     "f.searchCustomers": "Name, customer no., search term, tax no., city…",
-    "f.searchManagers": "Account manager name…",
+    "f.searchManagers": "Account manager name…", "f.searchSales": "Name, customer no., tax no., invoice no.…",
     "f.allManagers": "All account managers",
     "f.allCountries": "All countries",
     "f.allRegions": "All regions",
@@ -847,6 +847,7 @@ const I18N = {
 const HELP = {
   hu: [
     { title: "Keresés és navigálás", items: [
+      "A keresés elnéző: ékezet, írásjel, szóköz és cégforma nélkül is talál (pl. <b>szabo</b> = Szabó, <b>aap</b> = A.A.P., <b>proform</b> = Pro Form); vevőszám vezető nullákkal, adószám kötőjellel vagy anélkül; a szavak sorrendje mindegy.",
       "Felső keresőmező: vevőszám vagy név (részlet is elég), <kbd>Enter</kbd> megnyitja.",
       "Vevő vagy ügyintéző nevére kattintva megnyílik a saját oldala; vissza: <b>←</b>.",
       "<b>Időszak</b> (a kereső mellett): mindig teljes naptári egység (pl. IV. negyedév = okt. 1. – dec. 31.). <b>◀ ▶</b> lapoz; a közepére kattintva: lépték (év … nap), egy kattintás egy egység, második kattintás intervallum. Minden szám ehhez igazodik, és az előtte lévő ugyanilyen időszakkal hasonlít.",
@@ -895,6 +896,7 @@ const HELP = {
   ],
   en: [
     { title: "Search and navigation", items: [
+      "Search is forgiving: it ignores accents, punctuation, spaces and company forms (e.g. <b>szabo</b> = Szabó, <b>aap</b> = A.A.P., <b>proform</b> = Pro Form); customer numbers with leading zeros, tax numbers with or without hyphens; words in any order.",
       "Search box at the top: customer number or name (a part is enough), <kbd>Enter</kbd> opens it.",
       "Click a customer or account manager name to open their page; back: <b>←</b>.",
       "<b>Period</b> (next to the search): always whole calendar units (e.g. Q4 = 1 Oct – 31 Dec). <b>◀ ▶</b> step; click the middle for the scale (year … day): one click one unit, a second click a range. Every figure follows it and is compared with the same period right before.",

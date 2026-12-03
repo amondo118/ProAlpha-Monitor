@@ -1,25 +1,12 @@
 # Teendők (később)
 
-## Keresés: speciális esetek
+## Keresés: amit még érdemes lehet
 
-A felső keresőmező és a listák keresője legyen elnézőbb az írásmódra.
-
-- **Írásjelek:** az `A.A.P.` nevű vevőt találja meg `aap`-ra is, és fordítva. A pontokat,
-  vesszőket, kötőjeleket, perjeleket és `&`-et hagyja figyelmen kívül
-  (pl. `A-B Kft` = `AB Kft` = `A.B. Kft.`).
-- **Ékezetek:** `szabo` találja a `Szabó`-t, `gepgyar` a `Gépgyár`-t.
-- **Szóközök:** dupla vagy hiányzó szóköz ne számítson (`ProForm` = `Pro Form`).
-- **Cégforma:** a `Kft`, `Kft.`, `Zrt.`, `GmbH` stb. ne zavarja a találatot; a név
-  önmagában is elég legyen.
-- **Szavak sorrendje:** a `kft szamos` is találja a „Szamos … Kft.”-t (részben már így van).
-- **Számok:**
-  - vevőszám vezető nullákkal vagy nélkülük;
-  - adószám kötőjelekkel vagy nélkülük (`12345678-2-13` = `12345678213`);
-  - EU-adószám országkóddal vagy anélkül.
-- **Rangsor:** a pontos egyezés kerüljön előre, a névkezdet után a szó közbeni egyezés.
-- **Egyéb esetek összegyűjtése:** amit a használat közben találunk, ide írjuk.
-- Az ügyintéző-, partner- és számlaszám-keresésre is ugyanez vonatkozzon (Értékesítés,
-  Kintlévőségek, Ügyintézők).
+A megengedő keresés a v4.7-ben elkészült (`web/public/js/core/search.js`, teszt:
+`node web/tests/search_test.js`): ékezetek, írásjelek, szóközök, cégforma, vezető nullák,
+adószám kötőjelekkel vagy nélkül, EU-adószám országkóddal vagy nélkül, rangsor; minden
+keresőmezőben, az Értékesítésben számlaszámra is. Ha használat közben új eset jön elő,
+ide írjuk (pl. elírások, rövidítések: „Szolg.” = „Szolgáltató”).
 
 ## Belépés: később
 

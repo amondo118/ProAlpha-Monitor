@@ -77,10 +77,10 @@ function renderReceivables(main) {
     fSearch("q", "rv.search"),
     fSelect("pm", "f.allManagers", [...pms.map((k) => [k, k]), ...(S.managers.has(NONE) ? [[NONE, t("none")]] : [])]),
   ].join(""), (host) => {
-    const words = (p.get("q") || "").toLowerCase().split(/\s+/).filter(Boolean);
+    const words = searchWords(p.get("q") || "");
     // the filters (Ügyintéző, search) apply to everything below; the age choice only to the table
     const base = S.receivables.filter((r) => (!p.get("pm") || pmKey(r.c) === p.get("pm")) &&
-      words.every((w) => r.c._s.includes(w) || String(r.id).toLowerCase().includes(w) || (r.pair || "").toLowerCase().includes(w)));
+      searchMatch(words, r.c._s, searchKey(r.id, r.external, r.corrects), searchKey(r.pair)));
     const age = RV_AGES.find(([k]) => k === (p.get("age") || "")) || RV_AGES[0];
     const rows = base.filter(age[1]);
     const late = base.filter((r) => r.late > 0), dun = base.filter((r) => r.dunnable);

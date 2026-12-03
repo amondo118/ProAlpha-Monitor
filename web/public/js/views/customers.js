@@ -42,7 +42,7 @@ function renderCustomers(main) {
     fSelect("industry", "f.allIndustries", sortedSet("industryLabel").map((i) => [i, i])),
     fDate("from", "f.from"), fDate("to", "f.to"),
   ].join(""), (host) => {
-    const words = (p.get("q") || "").toLowerCase().split(/\s+/).filter(Boolean);
+    const words = searchWords(p.get("q") || "");
     rows = S.customers.filter((c) =>
       (!p.get("pm") || pmKey(c) === p.get("pm")) &&
       (!p.get("country") || c.country === p.get("country")) &&
@@ -50,7 +50,7 @@ function renderCustomers(main) {
       (!p.get("industry") || c.industryLabel === p.get("industry")) &&
       (!p.get("from") || (c.created && c.created >= p.get("from"))) &&
       (!p.get("to") || (c.created && c.created <= p.get("to"))) &&
-      words.every((w) => c._s.includes(w)));
+      searchMatch(words, c._s));
     rows = drawTable(host, { id: CUSTOMER_TABLE, columns: customerColumns(), rows, defaultSort: S.hasInvoices ? "-ytd" : "name",
       total: S.customers.length, totals: S.hasInvoices ? esc(t("t.mixed")) : "" });
   }, () => exportCsv("vevok", layoutColumns(CUSTOMER_TABLE, customerColumns()), rows));

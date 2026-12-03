@@ -59,7 +59,7 @@ function renderSales(main) {
         ${pills("g", GRANS.map((g) => [g, t("gran." + g)]), p.get("g") || autoGran(range0.from, range0.to))}
       </div>
       <div class="filters">
-        ${fSearch("q", "f.searchCustomers")}
+        ${fSearch("q", "f.searchSales")}
         ${fSelect("pm", "f.allManagers", [...pms.map((k) => [k, k]), ...(S.managers.has(NONE) ? [[NONE, t("none")]] : [])])}
         ${fSelect("region", "f.allRegions", sortedSet("regionLabel").map((r) => [r, r]))}
         ${fSelect("industry", "f.allIndustries", sortedSet("industryLabel").map((i) => [i, i]))}
@@ -144,11 +144,12 @@ function drawSales(host, currencies) {
   const amt = isGross() ? "gross" : "net";
   const by = BREAKDOWNS.includes(p.get("by")) ? p.get("by") : "customer";
   const amount = sum ? hufVal : val;
-  const words = (p.get("q") || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const words = searchWords(p.get("q") || "");
   const customerOk = (c) => (!p.get("cust") || c.id === p.get("cust")) &&
     (!p.get("pm") || pmKey(c) === p.get("pm")) && (!p.get("region") || c.regionLabel === p.get("region")) &&
-    (!p.get("industry") || c.industryLabel === p.get("industry")) && (!p.get("country") || c.country === p.get("country")) &&
-    words.every((w) => c._s.includes(w));
+    (!p.get("industry") || c.industryLabel === p.get("industry")) && (!p.get("country") || c.country === p.get("country"));
+  // the search box: the customer (name, number, tax no. …) or the invoice number (core/search.js)
+  const textOk = (i) => !words.length || searchMatch(words, i.c._s, i._k || (i._k = searchKey(i.id)));
   const pFrom = range.prevFrom, pTo = range.prevTo;
 
   const keys = periodKeys(range.from, range.to, g);
@@ -160,7 +161,7 @@ function drawSales(host, currencies) {
   let hTotal = 0, hPrevTotal = 0, hPositive = 0;
   const list = [], hufByCur = new Map();
   for (const i of S.invoices) {
-    if (!i.date || !customerOk(i.c)) continue;
+    if (!i.date || !customerOk(i.c) || !textOk(i)) continue;
     const inRange = i.date >= range.from && i.date <= range.to;
     const inPrev = !!pFrom && i.date >= pFrom && i.date <= pTo;
     if (!inRange && !inPrev) continue;
