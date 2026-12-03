@@ -134,9 +134,9 @@ function latestInvoicesHtml(c) {
   if (!c.invoices.length) return `<div class="empty-state">${esc(t("cust.noInvoices"))}</div>`;
   const shown = c.invoices.slice(0, 15);
   return `<div class="table-wrap plain"><table>
-    <thead><tr><th>${esc(t("col.invNumber"))}</th><th>${esc(t("col.invDate"))}</th><th class="num">${esc(amtWord())}</th><th></th></tr></thead>
+    <thead><tr><th>${esc(t("col.invNumber"))}</th><th>${esc(t("col.invDate"))}</th><th class="num">${esc(amtWord())}</th><th class="fit"></th></tr></thead>
     <tbody>${shown.map((i) => `<tr><td class="mono">${esc(i.id)}</td><td>${esc(F.date(i.date))}</td>
-      <td class="num">${fxInv(i)}</td><td>${i.credit ? `<span class="pill warn">${esc(t("cust.credit"))}</span>` : ""}${i.origin && i.origin !== "R" ? ` <span class="pill ok">${esc(i.origin)}</span>` : ""}</td></tr>`).join("")}</tbody>
+      <td class="num">${fxInv(i)}</td><td class="fit">${i.credit ? `<span class="pill warn">${esc(t("cust.credit"))}</span>` : ""}${i.origin && i.origin !== "R" ? ` <span class="pill ok">${esc(i.origin)}</span>` : ""}</td></tr>`).join("")}</tbody>
   </table></div>
   <div class="card-foot"><a href="#sales?from=${esc(c.st.firstDate || TODAY)}&to=${TODAY}&cur=${encodeURIComponent(c.st.cur)}&cust=${encodeURIComponent(c.id)}">${esc(t("cust.allSales", { n: F.num(c.invoices.length) }))}</a></div>`;
 }

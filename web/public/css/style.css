@@ -110,7 +110,8 @@ a:hover { text-decoration: underline; }
 .eyebrow { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
 input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+/* page width: wide screens keep about half of the old side margins; narrow ones a 16–40 px gutter */
+.wrap { max-width: 1640px; margin: 0 auto; padding: 0 clamp(16px, 3vw, 40px); }
 
 /* ---------- top bar ---------- */
 .topbar { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
@@ -272,6 +273,8 @@ th.dragging { opacity: .45; }
 th.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
 th.drop-after { box-shadow: inset -3px 0 0 var(--accent); }
 table.fixed { table-layout: fixed; }
+/* a narrow last column (e.g. a tag): the others take the width */
+th.fit, td.fit { width: 1%; white-space: nowrap; }
 table.fixed th, table.fixed td { overflow: hidden; text-overflow: ellipsis; }
 table.fixed td.cell-wrap { min-width: 0; }
 .link-btn { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 400; cursor: pointer; }
