@@ -222,7 +222,7 @@ figures are not shown, and articles are not linked to invoices (yet).
 | no statistics | `Vevőstat.` = Nem vezet | kept, flagged |
 
 The tab lists and filters them (kind, made / bought, group and business line trees,
-product manager, statistics), clickable tiles and a breakdown above the table; each article has its own page, and the
+product manager, statistics), clickable tiles and an Items / Breakdown switch (remembered); each article has its own page, and the
 Ügyintéző page gets a "Termékei (cikkek)" card. A failing article export only hides
 the tab (the previous import's articles are kept), like every other export.
 

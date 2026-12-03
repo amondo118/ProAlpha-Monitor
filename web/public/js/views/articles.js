@@ -78,32 +78,50 @@ function renderArticles(main) {
       return items.length ? hbars(items, (v) => F.num(v)) : `<div class="empty-state">–</div>`;
     };
     const g = S.articleCodes.group, br = S.articleCodes.branch;
+    // Tételesen / Bontás: the table or the breakdown in the same card; the choice is remembered
+    let saved = null;
+    try { saved = localStorage.getItem("artView"); } catch { /* no storage */ }
+    const view = (p.get("v") || saved) === "by" ? "by" : "list";
     host.innerHTML = `
       <section class="kpis art-kpis">${tiles.map(tileHtml).join("")}</section>
       <section class="card">
-        <div class="card-head"><h2>${esc(t("art.view.by"))}</h2>
+        <div class="row rv-viewrow"><div class="seg" role="group">${[["list", t("art.view.list")], ["by", t("art.view.by")]].map(([v, l]) =>
+          `<button type="button" data-artv="${v}" aria-pressed="${v === view}">${esc(l)}</button>`).join("")}</div>
           <span class="muted rv-note">${esc(t("art.note", { date: F.dateTime(new Date(S.meta.sources?.articles?.exported_at || S.meta.generated_at)) }))}</span></div>
-        <div class="grid-3">
-          <div><h3>${esc(t("art.col.group"))}</h3>${by((c) => g[c] || c, (a) => a.groupPath[1], "group")}</div>
-          <div><h3>${esc(t("art.col.branch"))}</h3>${by((c) => br[c] || c, (a) => a.branchPath[1], "branch")}</div>
-          <div><h3>${esc(t("art.col.manager"))}</h3>${by((m) => m, (a) => a.manager, "pm")}</div></div>
-      </section>
-      <section class="card"><div id="art-body"></div></section>`;
+        <div id="art-body"></div>
+      </section>`;
     host._artTiles = tiles;
     shownCols = articleColumns();
-    shown = drawTable($("#art-body", host), { id: "articles", columns: shownCols, rows, defaultSort: "id", pageSize: 50,
-    });
+    const body = $("#art-body", host);
+    if (view === "by") {
+      body.innerHTML = `<div class="grid-3">
+          <div><h3>${esc(t("art.col.group"))}</h3>${by((c) => g[c] || c, (a) => a.groupPath[1], "group")}</div>
+          <div><h3>${esc(t("art.col.branch"))}</h3>${by((c) => br[c] || c, (a) => a.branchPath[1], "branch")}</div>
+          <div><h3>${esc(t("art.col.manager"))}</h3>${by((m) => m, (a) => a.manager, "pm")}</div></div>`;
+      shown = rows;
+      return;
+    }
+    shown = drawTable(body, { id: "articles", columns: shownCols, rows, defaultSort: "id", pageSize: 50 });
   }, () => exportCsv("cikkek", shownCols, shown), { outside: true });
 
   // tiles and breakdown bars set a filter, and the filter row shows it
   const results = $(".results", main);
   results.addEventListener("click", (e) => {
+    const vb = e.target.closest("[data-artv]");
+    if (vb) {
+      const v = vb.dataset.artv === "by" ? "by" : "list";
+      try { localStorage.setItem("artView", v); } catch { /* no storage */ }
+      setParams({ v: v === "by" ? "by" : "" });
+      viewUpdate();
+      return;
+    }
     const tile = e.target.closest("[data-arttile]"), bar = e.target.closest("[data-artset]");
     if (!tile && !bar) return;
     e.preventDefault();
     const x = tile && results._artTiles[+tile.dataset.arttile];
     const set = tile ? (x.on && +tile.dataset.arttile ? { kind: "", state: "" } : x.set) : { [bar.dataset.artset]: bar.dataset.artval };
     setParams({ ...set, v: "" });
+    if (bar) try { localStorage.setItem("artView", "list"); } catch { /* no storage */ }
     for (const [k, v] of Object.entries(set)) {
       const el = main.querySelector(`[data-param="${k}"]`);
       if (el) el.value = v;

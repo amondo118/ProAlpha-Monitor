@@ -914,7 +914,7 @@ const HELP = {
     { title: "Cikkek", items: [
       "A <b>Cikkek</b> fül a proALPHA cikktörzse (cikkexport): cikkszám, megnevezés, régi kód, cikkfajta, cikkcsoport, üzletág, termékmenedzser.",
       "<b>Gyártott / beszerzett</b> a cikkfajta csoportja szerint; a cikkcsoport és az üzletág fa: a szűrő egy főcsoportra az alcsoportjait is mutatja.",
-      "A <b>zárolt</b> és a <b>hibás cikkszámú</b> cikkek nem jelennek meg (számuk a ⚠ oldalon). A csempék és a <b>Bontás</b> sávjai (cikkcsoport, üzletág, termékmenedzser) kattintásra szűrnek.",
+      "A <b>zárolt</b> és a <b>hibás cikkszámú</b> cikkek nem jelennek meg (számuk a ⚠ oldalon). <b>Tételesen / Bontás</b>: a lista vagy a darabszám cikkcsoport, üzletág és termékmenedzser szerint (megjegyzi); a csempék és a sávok kattintásra szűrnek.",
       "A cikk lapján az alapadatok és az azonos keresőfogalmú cikkek; az ügyintéző lapján a <b>Termékei (cikkek)</b> kártya.",
     ] },
     { title: "Kintlévőségek", items: [
@@ -969,7 +969,7 @@ const HELP = {
     { title: "Articles", items: [
       "The <b>Articles</b> tab is the proALPHA article master (article export): number, name, old code, article kind, group, business line, product manager.",
       "<b>Made / bought</b> follows the kind's group; groups and business lines are trees: filtering a main group shows its subgroups too.",
-      "<b>Blocked</b> articles and <b>wrong article numbers</b> are left out (their count is on the ⚠ page). The tiles and the <b>Breakdown</b> bars (group, business line, product manager) filter on click.",
+      "<b>Blocked</b> articles and <b>wrong article numbers</b> are left out (their count is on the ⚠ page). <b>Items / Breakdown</b>: the list or the counts by group, business line and product manager (remembered); tiles and bars filter on click.",
       "The article page shows the basic data and articles with the same search term; the account manager page has a <b>Products (articles)</b> card.",
     ] },
     { title: "Receivables", items: [
