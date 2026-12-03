@@ -124,7 +124,7 @@ function articleColumns() {
       html: (a) => (a.manager ? (S.managers.has(a.manager) ? pmLink(a.manager) : esc(a.manager)) : "") },
     { key: "selection", label: t("art.col.selection"), value: (a) => a.selection || "", csvOnly: true },
     { key: "unit", label: t("art.col.unit"), value: (a) => a.unit || "" },
-    { key: "weight", label: t("art.col.weight"), num: true, value: (a) => a.weight ?? null, html: (a) => (a.weight ? esc(F.num(a.weight)) : "") },
+    { key: "weight", label: t("art.col.weight"), value: (a) => a.weight ?? "", csvOnly: true },
     { key: "old", label: t("art.col.old"), value: (a) => a.old_code || "", csvOnly: true },
     { key: "search", label: t("art.col.search"), value: (a) => a.search_term || "", csvOnly: true },
     { key: "made", label: t("art.col.made"), value: (a) => madeLabel(a), csvOnly: true },
