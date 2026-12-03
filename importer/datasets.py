@@ -61,6 +61,28 @@ FIELDS = {
         "remark": "text",        # Észrevétel1 (e.g. "Stornózva")
         "external": "text",      # Külső bizonylat: e.g. the old system's number of a migrated item (MOD-…, V-DEV-…)
     },
+    # Article master (proALPHA Cikkek): one row per article
+    "cikkek": {
+        "id": "text",            # Cikk: article number
+        "name1": "text", "name2": "text", "name3": "text",   # Megnevezés1-3: the name (30 characters a line)
+        "old_code": "text",      # Megnevezés4: the old system's code (or "hibás cikkszám")
+        "kind": "code:cikkfajtak",          # CF: Végtermék, Vásárolt cikkek, …
+        "group": "code:cikkcsoportok",      # CCs: a tree (PB0122 -> PB012 -> PB01 -> PB)
+        "branch": "code:uzletagak",         # Üzletág: a tree (PA01 -> PA)
+        "unit": "code:mertekegysegek",      # RME: stock unit (kg, db, …)
+        "search_term": "text",   # Keresőfogalom (finished goods: the start of the customer's name)
+        "selection": "text",     # Kiválasztás: a short key or the customer's part number
+        "manager": "text",       # TermékM: product manager (user name; paired like the Ügyintézők)
+        "stats": "text",         # Vevőstat.: kept in the customer statistics (Vezet / Nem vezet)
+        "batch": "text",         # SarzsF: batch type
+        "weight": "amount",      # Tömeg/RME: weight of one stock unit (kg)
+        "volume": "amount",      # Térfogat (dm³)
+        "material": "text",      # Alapanyag
+        "origin_country": "text",   # SzOr: country of origin
+        "archived": "text",      # Arch (I/N)
+        "created": "date", "creator": "text",   # FelvDátum, Adatrögzítő
+        "changed": "date", "changer": "text",   # MódDátum, Módosító
+    },
     # Payment terms of the open items (proALPHA FO_ZahlZiel): one or more per item
     "fizetesi_hataridok": {
         "op_id": "text",         # FO_OP_Obj of the item
@@ -78,10 +100,11 @@ FIELDS = {
 MAY_BE_EMPTY = {
     "szamlak": {"corrected_by"},
     "nyitott_tetelek": {"settled", "remark", "external"},
+    "cikkek": {"name2", "name3", "old_code", "selection", "material", "weight", "volume", "batch", "archived", "search_term", "manager", "unit"},
     "fizetesi_hataridok": {"settled", "dunning_level", "dunning_due", "blocked", "discount", "discount_huf", "paid", "paid_huf"},
 }
 # The data.json key for each export
-OUTPUT_KEY = {"vevok": "customers", "szamlak": "invoices", "nyitott_tetelek": "receivables"}
+OUTPUT_KEY = {"vevok": "customers", "szamlak": "invoices", "nyitott_tetelek": "receivables", "cikkek": "articles"}
 
 
 class ConfigError(Exception):
@@ -109,6 +132,8 @@ def ref_of(name, rec):
     """The record a parse warning is about: a customer, or an invoice with its customer."""
     if name == "vevok" and rec.get("id"):
         return {"t": "cust", "id": rec["id"]}
+    if name == "cikkek" and rec.get("id"):
+        return {"t": "art", "id": rec["id"]}
     if name == "szamlak" and rec.get("id"):
         return {"t": "inv", "id": rec["id"], "c": rec.get("customer_id"), "d": rec.get("date"), "cur": rec.get("currency")}
     return None

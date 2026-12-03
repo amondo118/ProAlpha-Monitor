@@ -363,6 +363,68 @@ def write_open_items(items_path, terms_path, customers, items_cols, terms_cols, 
     return docs
 
 
+def write_articles(path, customers, columns, seed=14):
+    """Fake article export (;-separated, the configured column titles), with the patterns of
+    the real one: finished goods per customer (Keresőfogalom = the start of the customer's
+    name), sheets and films by material, bought granulate, packaging; a few blocked ones and
+    "hibás cikkszám"; names longer than 30 characters broken into Megnevezés1 and 2."""
+    import csv
+    r = random.Random(seed)
+    head = list(dict.fromkeys(spec.partition("#")[0] for spec in columns.values()))
+    col = {field: head.index(spec.partition("#")[0]) for field, spec in columns.items()}
+    managers = sorted({m for *_, m in customers if m}) or ["Kovács Péter"]
+    rows, n = [], {"91": 100, "31": 100, "41": 100, "11": 100, "62": 100}
+    colors = [("Víztiszta", "A"), ("Fehér", "B"), ("Fekete", "C")]
+
+    def add(prefix, cf, ccs, branch, name, search, old, unit, manager, weight=0, extra=None):
+        n[prefix] += 1
+        name1, name2 = name[:30], name[30:60]
+        v = {"id": f"{prefix}{n[prefix]:06d}", "name1": name1, "name2": name2, "name3": "", "old_code": old, "kind": cf,
+             "group": ccs, "branch": branch, "unit": unit, "search_term": search[:12], "selection": name[:20],
+             "manager": manager, "stats": "Vezet", "batch": "kt-02" if prefix == "91" else "aa-02",
+             "weight": hu_amount(weight) if weight else "0,0000", "volume": "1,000", "material": "", "origin_country": "HU",
+             "archived": "N", "created": "2026.04.14", "creator": "admin", "changed": "2026.11.12", "changer": "admin"}
+        v.update(extra or {})
+        row = [""] * len(head)
+        for f, i in col.items():
+            row[i] = v.get(f, "")
+        rows.append(row)
+
+    shapes = ["tálca", "doboz", "fedél", "betét", "bliszter", "Tray", "Insert", "Abdeckung"]
+    for cid, created, cur, terms, manager in r.sample(customers, min(160, len(customers))):
+        cust = f"Vevő {cid}"
+        branch = r.choice(["PA01", "PA02", "PA04", "PC01", "PC02", "PH01", "PH02", "PE02", "PG01", "PM01"])
+        ccs = r.choice(["PB0121", "PB0122", "PB0111", "PA01ZZ"])
+        for k in range(r.randint(1, 6)):
+            shape = r.choice(shapes)
+            name = f"{shape.capitalize()} {r.randint(2, 24)} fészkes {r.choice(['natúr', 'fekete', 'víztiszta', 'fehér'])} {r.randint(100, 999)}g"
+            add("91", "9", ccs, branch, name, cust, f"KT{cid[-4:]}{k:03d}", "0", manager, round(r.uniform(0.005, 0.2), 4),
+                {"name3": str(r.randint(100000, 999999)) if r.random() < 0.3 else ""})
+    for mat in ("PET", "PS", "PP", "ABS", "PE"):
+        for color, code in colors:
+            for _ in range(r.randint(4, 14)):
+                w, t = r.choice([515, 565, 570, 680, 760, 810]), r.choice(["0,27", "0,37", "0,5", "2,5", "4,2"])
+                film = mat in ("PET", "PP") and r.random() < 0.6
+                group = {"PET": "PCCAC", "PS": "PCCBC", "PP": "PCCAB" if film else "PCCBB", "ABS": "PCCBD", "PE": "PCCBA"}[mat] + code
+                add("31" if film else "41", "6", group, "PL02", f"{color} {mat.lower()} {w}*{t} {'fólia' if film else 'lemez'} koextrudált szilikonos",
+                    f"{color} {mat}", f"A{'F' if film else 'L'}{mat}{r.randint(100, 1999)}", "10", "Kovács Péter")
+    for i in range(60):
+        add("11", "10", r.choice(["PCAAZZ", "PCABBB", "PCBAZZ"]), "PL02", f"Granulátum {r.choice(['PET', 'PP', 'ABS', 'HDPE'])} {r.randint(100, 999)} natúr",
+            "Granulátum", f"AM{i:03d}", "10", "Kovács Péter")
+    for i in range(15):
+        add("62", "19", "PE01ZZ", "PL02", f"Raklap {r.choice(['EUR', '1200x800', 'Gitterbox'])} {i}", "csomagolás", f"CSA{i:03d}", "0", "Nagy Eszter")
+    for k in r.sample(range(len(rows)), 8):   # blocked and wrong ones, as in the real export
+        rows[k][col["name3"]] = "ZÁROLT"
+    for k in r.sample(range(len(rows)), 4):
+        rows[k][col["old_code"]] = "hibás cikkszám"
+    for k in r.sample(range(len(rows)), 30):
+        rows[k][col["stats"]] = "Nem vezet"
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f, delimiter=";", quoting=csv.QUOTE_ALL)
+        w.writerow(head)
+        w.writerows(rows)
+
+
 def write_all(folder, cfg):
     folder = Path(folder)
     customers = write_customers(folder / "vevok_minta.csv")
@@ -377,6 +439,10 @@ def write_all(folder, cfg):
     if inv:
         write_invoices(folder / "szamlak_minta.csv", customers, inv, extra=docs)
         files.append(folder / "szamlak_minta.csv")
+    art = cfg["columns"].get("cikkek", {}).get("oszlopok")
+    if art:
+        write_articles(folder / "cikkek_minta.csv", customers, art)
+        files.append(folder / "cikkek_minta.csv")
     return files
 
 

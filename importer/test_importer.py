@@ -670,6 +670,43 @@ class DunningConfigTest(unittest.TestCase):
             self.assertIsNone(datasets.load_dunning(Path(tmp) / "missing.toml"))
 
 
+class ArticlesTest(Base):
+    """Cikkek: name joining, flags, kind groups and code names from the real config."""
+
+    HEADER = ["Cikk", "Megnevezés1", "Megnevezés2", "Megnevezés3", "Megnevezés4", "CF", "CCs", "Üzletág", "RME",
+              "Keresőfogalom", "Kiválasztás", "TermékM", "Vevőstat."]
+
+    def setUp(self):
+        super().setUp()
+        cfg_dir = Path(__file__).resolve().parent.parent / "config"
+        if not (cfg_dir / "oszlopok.toml").is_file():
+            cfg_dir = Path("/app/config")
+        self.cfg = datasets.load_config(cfg_dir)
+
+    def test_join_name(self):
+        import articles
+        self.assertEqual(articles.join_name(["Hőformázott tálca fehér Szilikono", "s fedél", None]),
+                         "Hőformázott tálca fehér Szilikonos fedél")
+        self.assertEqual(articles.join_name(["Rövid név", "folytatás", ""]), "Rövid név folytatás")
+        self.assertEqual(articles.join_name(["Hőformázott tálca fehér Szilikono", "PET", ""]),
+                         "Hőformázott tálca fehér Szilikono PET")
+
+    def test_flags_and_codes(self):
+        import articles
+        path = self.write("cikkek.csv", self.HEADER, [
+            ["91000101", "Tálca", "", "", "KT1", "9", "", "", "0", "", "", "", "Vezet"],
+            ["91000102", "Doboz", "", "ZÁROLT", "hibás cikkszám", "9", "", "", "10", "", "", "", "Nem vezet"],
+            ["91000101", "Másolat", "", "", "", "9", "", "", "0", "", "", "", ""],
+        ], delimiter=";", encoding="utf-8")
+        data, source, warnings = articles.build_articles(path, self.cfg)
+        a, b = data["articles"]
+        self.assertEqual((a["name"], a["old_code"], a["unit"], a["made"]), ("Tálca", "KT1", "db", True))
+        self.assertNotIn("blocked", a)
+        self.assertEqual((b["name"], b.get("old_code"), b["blocked"], b["bad"], b["nostats"]), ("Doboz", None, True, True, True))
+        self.assertEqual((source["rows"], source["blocked"], source["bad"], source["made"]), (2, 1, 1, 2))
+        self.assertEqual(sum("more than once" in str(w) for w in warnings), 1)
+
+
 class RunImportTest(Base):
     """The whole import run, as in production: writes data.json and meta.json, log line included."""
 
@@ -684,5 +721,6 @@ class RunImportTest(Base):
             importer.run_import(files)
         meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
         self.assertIn("receivables", meta["sources"])
+        self.assertIn("articles", meta["sources"])
         self.assertGreater(meta["checks"]["receivables"], 0)
         self.assertEqual(meta["warning_count"], 0, meta["warnings"][:5])

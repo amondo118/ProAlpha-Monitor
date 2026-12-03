@@ -307,6 +307,7 @@ function warnTitle(w) {
 /* One record as a link: a customer opens its page, an invoice opens that day's invoices
    of its customer on the Sales tab (the invoice is in the list), an Ügyintéző their page. */
 function refLink(r) {
+  if (r.t === "art") return `<a class="ref" href="#article?id=${encodeURIComponent(r.id)}">${esc(r.id)}</a>`;
   if (r.t === "mgr") return `<a class="ref" href="${managerHref(r.id)}">${esc(r.id)}</a>`;
   if (r.t === "cust") {
     const c = S.byId.get(r.id);

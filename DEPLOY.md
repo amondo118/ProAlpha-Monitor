@@ -93,7 +93,8 @@ WEB_PORT=100
 ```
 
 Ebbe a mappába kerül minden export: vevők, számlák, és a Kintlévőségek fülhöz a
-**nyitott tételek** és a **fizetési határidők** exportja (pontosvesszővel tagolt CSV).
+**nyitott tételek** és a **fizetési határidők** exportja (pontosvesszővel tagolt CSV), a
+Cikkek fülhöz a **cikkexport** (`parts_webd`).
 A fájlneveknek nincs jelentősége: a program az oszlopaikról ismeri fel őket. A
 Kintlévőségek fül csak akkor jelenik meg, ha mindkét export ott van.
 
@@ -280,6 +281,12 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   add hozzá kézzel.
 - **Táblák:** a Vevők, az Ügyintézők és az ügyintéző vevői táblája egyszer visszaáll az
   alap oszlopsorrendre (új oszlopok).
+- **v4.8 (Cikkek):** új `[cikkek]` szakasz az `oszlopok.toml`-ban és új kódlisták a
+  `kodlistak.toml`-ban (`[cikkfajtak]`, `[cikkfajta_tar]`, `[cikkcsoportok]`, `[uzletagak]`,
+  `[mertekegysegek]`); a `git pull` hozza. A cikkexportot (`parts_webd.csv`) az exports
+  mappába kell tenni; amíg nincs ott, a Cikkek fül nem jelenik meg. A termékmenedzserek
+  felhasználóneveit (pl. `zoltan.lovas`) a `[ugyintezok]` listában lehet az ügyintéző
+  nevéhez párosítani, így a cikknél a név az ügyintéző lapjára visz.
 - **Ellenőrzés:** a ⚠ oldal alján a „Verzió: oldal v2.x · importer v2.x” sor (a két szám egyezzen). Ha a kettő
   eltér, valamelyik konténer nem épült újra.
 
@@ -296,7 +303,7 @@ A v4-től az oldal és az adatok **csak belépés után** érhetők el. A szoká
 3. **Ellenőrzés:** belépés nélkül a `http://<szerver>/data/data.json` címre 401-et kell
    kapni (`curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:100/data/data.json`).
 
-### Frissítés v4.x-en belül (v4.0 → v4.3)
+### Frissítés v4.x-en belül (v4.0 → v4.8)
 
 A szokásos frissítés elég (`git pull`, indító parancs `--build`-del). Amire figyelni kell:
 
@@ -309,6 +316,12 @@ A szokásos frissítés elég (`git pull`, indító parancs `--build`-del). Amir
 - **v4.5:** a levélsablonok és a felszólítási napló az `auth` adatbázisába kerülnek (az
   `auth-data` kötetbe, a fiókok mellé). Az új táblákat az `auth` induláskor magától
   létrehozza, a meglévő fiókokhoz nem nyúl. Mentéskor ez is benne van (lásd 7b).
+- **v4.8 (Cikkek):** új `[cikkek]` szakasz az `oszlopok.toml`-ban és új kódlisták a
+  `kodlistak.toml`-ban (`[cikkfajtak]`, `[cikkfajta_tar]`, `[cikkcsoportok]`, `[uzletagak]`,
+  `[mertekegysegek]`); a `git pull` hozza. A cikkexportot (`parts_webd.csv`) az exports
+  mappába kell tenni; amíg nincs ott, a Cikkek fül nem jelenik meg. A termékmenedzserek
+  felhasználóneveit (pl. `zoltan.lovas`) a `[ugyintezok]` listában lehet az ügyintéző
+  nevéhez párosítani, így a cikknél a név az ügyintéző lapjára visz.
 - **Ellenőrzés:** a ⚠ oldal alján „Verzió: oldal v4.x · importer v4.x”, a kettő egyezzen;
   belépés nélkül a `data/data.json` 401-et ad (lásd fent).
 

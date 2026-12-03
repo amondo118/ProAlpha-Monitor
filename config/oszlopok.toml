@@ -153,3 +153,41 @@ discount_huf  = "Fiz. skontó SP"
 settled       = "Kiegyenl."
 dunning_level = "FsSz"              # felszólítási szint
 blocked       = "Zárolt összeg"
+
+
+# -----------------------------------------------------------------------------
+#  Cikkek (Cikkek fül): a proALPHA cikktörzs exportja (`;`-vel elválasztva)
+# -----------------------------------------------------------------------------
+#  A kódok nevei a kodlistak.toml-ban: [cikkfajtak], [cikkfajta_tar], [cikkcsoportok],
+#  [uzletagak], [mertekegysegek]. A termékmenedzser felhasználónevét az [ugyintezok]
+#  párosítja névvel, mint a bizonylatok ügyintézőjét.
+[cikkek]
+felismeres = ["id", "kind", "group", "name1"]
+# Ezek a jelölések zárolt cikket jelentenek (a Megnevezés3-ban vagy a Kiválasztásban)
+zarolt_jelzok = ["ZÁROLT", "ZÁROLVA"]
+# A Megnevezés4 ezzel az értékkel: hibás cikkszám (nem régi kód)
+hibas_jelzo = "hibás cikkszám"
+[cikkek.oszlopok]
+id             = "Cikk"
+name1          = "Megnevezés1"
+name2          = "Megnevezés2"
+name3          = "Megnevezés3"
+old_code       = "Megnevezés4"
+kind           = "CF"
+group          = "CCs"
+branch         = "Üzletág"
+unit           = "RME"
+search_term    = "Keresőfogalom"
+selection      = "Kiválasztás"
+manager        = "TermékM"
+stats          = "Vevőstat."
+batch          = "SarzsF"
+weight         = "Tömeg/RME"
+volume         = "Térfogat (dm³)"
+material       = "Alapanyag"
+origin_country = "SzOr"
+archived       = "Arch"
+created        = "FelvDátum"
+creator        = "Adatrögzítő"
+changed        = "MódDátum"
+changer        = "Módosító"

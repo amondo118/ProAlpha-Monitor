@@ -1,7 +1,7 @@
 # ProAlpha Monitor
 
-Read-only customer dashboard (vevői irányítópult) for the daily SAP exports: customers now, invoices next,
-invoice lines (articles) later. Hungarian by default, English via the language
+Read-only customer dashboard (vevői irányítópult) for the daily SAP exports: customers, invoices, open items
+and the article master. Hungarian by default, English via the language
 switch. Everything runs in Docker; the host needs only Docker and Git.
 
 ```
@@ -69,7 +69,10 @@ created = "FelvDátum"      # "FelvDátum#2" = the second column with this title
 
 ### `config/kodlistak.toml` – code → name lists
 
-`[penznemek]` (Pn → ISO currency), `[agazatok]`, `[regiok]`, `[fizetesi_modok]`.
+`[penznemek]` (Pn → ISO currency), `[agazatok]`, `[regiok]`, `[fizetesi_modok]`; for the
+Cikkek tab `[cikkfajtak]`, `[cikkfajta_tar]` (kind → `Term` made / `Besz` bought),
+`[cikkcsoportok]`, `[uzletagak]` (both trees: a code's parent is the longest listed code
+it starts with) and `[mertekegysegek]` (RME → unit).
 Leading zeros don't matter ("05" = "5"). An unknown code is shown as the code
 (dashed underline) and reported once per code. An empty list (FizM for now) shows
 the raw code without warnings.
@@ -102,7 +105,8 @@ own or shared; each user picks a default per language) and stored by the auth se
 no restart. Use it to switch off a new part that misbehaves:
 `ertekesites` (Sales tab), `ugyintezok` (Ügyintézők tab and pages), `havi_tabla`
 (dashboard table by period), `valtozasok` (biggest changes + lapsed customers),
-`ajanlatok` (offers everywhere).
+`ajanlatok` (offers everywhere), `cikkek` (Cikkek tab, article pages and the account
+manager's article card).
 
 ## Sign-in and roles
 
@@ -199,6 +203,27 @@ drag a header's right edge to resize it (double-click the edge: automatic widths
 The layout is saved per table in the browser; "Oszlopok alaphelyzetbe" resets it.
 CSV export uses the displayed column order. The theme switch (Automatikus / Világos /
 Sötét) is next to the language switch.
+
+## Cikkek (article master)
+
+The proALPHA article export (`parts_webd`, `;`-separated UTF-8), placed in the exports
+folder; recognised by the `Cikk`, `CF`, `CCs`, `Megnevezés1` columns (`[cikkek]` in
+`config/oszlopok.toml`). Only fields with real values are read; stock and revenue
+figures are not shown, and articles are not linked to invoices (yet).
+
+| Field | Column | Notes |
+|---|---|---|
+| number, name | `Cikk`, `Megnevezés1–3` | proALPHA breaks names at 30 characters, often mid-word; a line starting in lower case after a full line is glued on |
+| old code | `Megnevezés4` | `hibás cikkszám` there marks a bad article number instead |
+| kind, group, business line, unit | `CF`, `CCs`, `Üzletág`, `RME` | names from `kodlistak.toml`; made / bought from `[cikkfajta_tar]` |
+| product manager | `TermékM` | user name; pair it with the Ügyintéző name in `[ugyintezok]` so it links to the Ügyintéző page |
+| search term, selection | `Keresőfogalom`, `Kiválasztás` | |
+| flags | `Megnevezés3` / `Kiválasztás` / `Keresőfogalom` = `ZÁROLT`, `Arch`; `Vevőstat.` = Nem vezet | blocked, bad, no customer statistics: listed dimmed, not dropped |
+
+The tab lists and filters them (kind, made / bought, group and business line trees,
+product manager, state), with a breakdown view; each article has its own page, and the
+Ügyintéző page gets a "Termékei (cikkek)" card. A failing article export only hides
+the tab (the previous import's articles are kept), like every other export.
 
 ## Kintlévőségek (open items)
 

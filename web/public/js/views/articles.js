@@ -1,0 +1,251 @@
+"use strict";
+
+/* ---------- Cikkek (article master) ----------
+   The article export, as it is in proALPHA: the list with filters (kind, group and
+   branch trees, product manager, state), a breakdown by group / branch / manager, and
+   each article's own page. Only the fields that carry values are shown. */
+
+const artName = (a) => a.name || a.id;
+const artHref = (id) => `#article?id=${encodeURIComponent(id)}`;
+const artLink = (a, text = artName(a)) => `<a href="${artHref(a.id)}">${esc(text)}</a>`;
+const ART_STATES = [
+  ["active", (a) => a.active],
+  ["blocked", (a) => !!a.blocked],
+  ["bad", (a) => !!a.bad],
+  ["nostats", (a) => !!a.nostats],
+];
+/* "Gyártott" / "Beszerzett" (the kind's group) */
+const madeLabel = (a) => (a.made === true ? t("art.made") : a.made === false ? t("art.bought") : "");
+/* The tree path of a code as text: "Extruder › Extruder lemez › PET lemez" */
+const treePath = (path, names, from = 1) => path.slice(from).map((c) => names[c] || c).join(" › ");
+/* the badges of an article's state */
+const artBadges = (a) => [a.blocked && `<span class="pill bad">${esc(t("art.st.blocked"))}</span>`,
+  a.bad && `<span class="pill warn">${esc(t("art.st.bad"))}</span>`,
+  a.nostats && `<span class="pill">${esc(t("art.st.nostats"))}</span>`].filter(Boolean).join(" ");
+
+/* Options of a tree filter: every code used by an article and its parents, indented, with counts */
+function treeOptions(list, key, names) {
+  const count = new Map();
+  for (const a of list) for (const c of a[key]) count.set(c, (count.get(c) || 0) + 1);
+  const codes = [...count.keys()].filter((c) => c !== "P").sort();
+  const depth = (c) => list.find((a) => a[key].includes(c))?.[key].indexOf(c) ?? 1;
+  return codes.map((c) => [c, `${"   ".repeat(Math.max(0, depth(c) - 1))}${names[c] || c} (${F.num(count.get(c))})`]);
+}
+
+function renderArticles(main) {
+  if (!S.hasArticles) {
+    main.innerHTML = `<section class="card"><div class="empty-state">${esc(t("art.noExport"))}</div></section>`;
+    return;
+  }
+  const p = current.params;
+  const all = S.articles;
+  const kinds = new Map();
+  for (const a of all) if (a.kind_code != null) kinds.set(a.kind_code, a.kind || a.kind_code);
+  const managers = [...new Set(all.map((a) => a.manager).filter(Boolean))].sort((x, y) => x.localeCompare(y, F.loc));
+  let shown = [], shownCols = [];
+  filteredView(main, [
+    fSearch("q", "art.search"),
+    fSelect("kind", "art.allKinds", [["made", `${t("art.made")} (${t("art.allOf")})`], ["bought", `${t("art.bought")} (${t("art.allOf")})`],
+      ...[...kinds].sort((a, b) => +a[0] - +b[0]).map(([c, n]) => [c, `${c} · ${n}`])]),
+    fSelect("group", "art.allGroups", treeOptions(all, "groupPath", S.articleCodes.group)),
+    fSelect("branch", "art.allBranches", treeOptions(all, "branchPath", S.articleCodes.branch)),
+    fSelect("pm", "art.allManagers", managers.map((m) => [m, m])),
+    fSelect("state", "art.allStates", ART_STATES.map(([k]) => [k, t("art.st." + k)])),
+  ].join(""), (host) => {
+    const words = searchWords(p.get("q") || "");
+    const kind = p.get("kind"), state = ART_STATES.find(([k]) => k === p.get("state"));
+    const rows = all.filter((a) => (!words.length || searchMatch(words, a._s))
+      && (!kind || (kind === "made" ? a.made === true : kind === "bought" ? a.made === false : a.kind_code === kind))
+      && (!p.get("group") || a.groupPath.includes(p.get("group")))
+      && (!p.get("branch") || a.branchPath.includes(p.get("branch")))
+      && (!p.get("pm") || a.manager === p.get("pm"))
+      && (!state || state[1](a)));
+    const tile = (label, value, sub, hl = false) => `<div class="kpi${hl ? " hl" : ""}"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+    const n = (f) => rows.filter(f).length;
+    const view = p.get("v") === "by" ? "by" : "list";
+    host.innerHTML = `
+      <section class="kpis">
+        ${tile(t("art.kpi.all"), esc(F.num(rows.length)), esc(rows.length === all.length ? t("art.kpi.allSub") : t("art.kpi.ofAll", { n: F.num(all.length) })), true)}
+        ${tile(t("art.made"), esc(F.num(n((a) => a.made === true))), esc(t("art.kpi.finished", { n: F.num(n((a) => a.kind_code === "9")) })))}
+        ${tile(t("art.bought"), esc(F.num(n((a) => a.made === false))), "")}
+        ${tile(t("art.kpi.blocked"), esc(F.num(n((a) => !a.active))), esc(t("art.kpi.blockedSub", { b: F.num(n((a) => a.blocked)), h: F.num(n((a) => a.bad)) })))}
+      </section>
+      <section class="card">
+        <div class="row rv-viewrow"><div class="seg" role="group">${[["list", t("art.view.list")], ["by", t("art.view.by")]].map(([v, l]) =>
+          `<button type="button" data-artv="${v}" aria-pressed="${v === view}">${esc(l)}</button>`).join("")}</div>
+          <span class="muted rv-note">${esc(t("art.note", { date: F.dateTime(new Date(S.meta.sources?.articles?.exported_at || S.meta.generated_at)) }))}</span></div>
+        <div id="art-body"></div>
+      </section>`;
+    const body = $("#art-body", host);
+    if (view === "by") {
+      // how many articles per group / branch / product manager (the first level of the trees), click: filter
+      const by = (label, keyOf, param, valueOf) => {
+        const m = new Map();
+        for (const a of rows) { const k = keyOf(a); if (k) m.set(k, (m.get(k) || 0) + 1); }
+        const items = [...m].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k, v]) => ({
+          label: `<a href="#articles?${param}=${encodeURIComponent(valueOf ? valueOf(k) : k)}">${esc(label(k))}</a>`, value: v, tip: `${label(k)}: ${F.num(v)}` }));
+        return items.length ? hbars(items, (v) => F.num(v)) : `<div class="empty-state">–</div>`;
+      };
+      const g = S.articleCodes.group, b = S.articleCodes.branch;
+      body.innerHTML = `<div class="grid-3">
+        <div><h3>${esc(t("art.col.group"))}</h3>${by((c) => g[c] || c, (a) => a.groupPath[1], "group")}</div>
+        <div><h3>${esc(t("art.col.branch"))}</h3>${by((c) => b[c] || c, (a) => a.branchPath[1], "branch")}</div>
+        <div><h3>${esc(t("art.col.manager"))}</h3>${by((m) => m, (a) => a.manager, "pm")}</div></div>`;
+      shown = rows;
+      shownCols = articleColumns();
+      return;
+    }
+    shownCols = articleColumns();
+    shown = drawTable(body, { id: "articles", columns: shownCols, rows, defaultSort: "id", pageSize: 50,
+      rowClass: (a) => (a.active ? "" : "dim") });
+  }, () => exportCsv("cikkek", shownCols, shown), { outside: true });
+
+  $(".results", main).addEventListener("click", (e) => {
+    const b = e.target.closest("[data-artv]");
+    if (!b) return;
+    setParams({ v: b.dataset.artv === "by" ? "by" : "" });
+    viewUpdate();
+  });
+}
+
+function articleColumns() {
+  const g = S.articleCodes.group, b = S.articleCodes.branch;
+  return [
+    { key: "id", label: t("art.col.id"), value: (a) => a.id, html: (a) => `<a class="mono" href="${artHref(a.id)}">${esc(a.id)}</a>` },
+    { key: "name", label: t("art.col.name"), value: (a) => artName(a), wrap: true,
+      html: (a) => `${artLink(a)}${a.blocked || a.bad ? ` ${artBadges(a)}` : ""}${a.old_code ? `<span class="cell-sub mono">${esc(a.old_code)}</span>` : ""}` },
+    { key: "kind", label: t("art.col.kind"), value: (a) => a.kind || a.kind_code || "",
+      html: (a) => `${esc(a.kind || a.kind_code || "")}<span class="cell-sub">${esc(madeLabel(a))}</span>` },
+    { key: "group", label: t("art.col.group"), value: (a) => a.group || "", wrap: true,
+      html: (a) => `<span title="${esc(treePath(a.groupPath, g))}">${esc(a.group || a.group_code || "")}</span><span class="cell-sub">${esc(g[a.groupPath[1]] || "")}</span>` },
+    { key: "branch", label: t("art.col.branch"), value: (a) => a.branch || "", wrap: true,
+      html: (a) => `<span title="${esc(treePath(a.branchPath, b))}">${esc(a.branch || a.branch_code || "")}</span><span class="cell-sub">${esc(b[a.branchPath[1]] || "")}</span>` },
+    { key: "pm", label: t("art.col.manager"), value: (a) => a.manager || "",
+      html: (a) => (a.manager ? (S.managers.has(a.manager) ? pmLink(a.manager) : esc(a.manager)) : "") },
+    { key: "selection", label: t("art.col.selection"), value: (a) => a.selection || "", csvOnly: true },
+    { key: "unit", label: t("art.col.unit"), value: (a) => a.unit || "" },
+    { key: "weight", label: t("art.col.weight"), num: true, value: (a) => a.weight ?? null, html: (a) => (a.weight ? esc(F.num(a.weight)) : "") },
+    { key: "old", label: t("art.col.old"), value: (a) => a.old_code || "", csvOnly: true },
+    { key: "search", label: t("art.col.search"), value: (a) => a.search_term || "", csvOnly: true },
+    { key: "made", label: t("art.col.made"), value: (a) => madeLabel(a), csvOnly: true },
+    { key: "state", label: t("art.col.state"), value: (a) => [a.blocked && t("art.st.blocked"), a.bad && t("art.st.bad"), a.nostats && t("art.st.nostats")].filter(Boolean).join(", "), csvOnly: true },
+  ];
+}
+
+/* ---------- one article ---------- */
+
+function renderArticle(main) {
+  const id = current.params.get("id");
+  const a = S.articleById?.get(id);
+  if (!a) {
+    main.innerHTML = `<div class="notice bad">${esc(t("art.notFound", { id }))}</div><a class="back" href="#articles">${esc(t("art.back"))}</a>`;
+    return;
+  }
+  document.title = `${artName(a)} – ${t("app.title")}`;
+  const g = S.articleCodes.group, b = S.articleCodes.branch;
+  const row = (label, value) => (value ? `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>` : "");
+  const chip = (label, value, href) => (value ? `<a class="chip" href="${href}"><b>${esc(label)}</b>${esc(value)}</a>` : "");
+  const tree = (path, names, param) => path.slice(1).map((c) => `<a href="#articles?${param}=${encodeURIComponent(c)}">${esc(names[c] || c)}</a>`).join(" › ");
+  const src = S.meta.sources?.articles;
+  const same = a.search_term ? S.articles.filter((x) => x !== a && x.search_term === a.search_term) : [];
+  const tile = (label, value, sub) => `<div class="kpi"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+  main.innerHTML = `
+    <a class="back" href="#articles">← ${esc(t("art.back"))}</a>
+    ${!a.active ? `<div class="notice ${a.blocked ? "bad" : ""}">${artBadges(a)} ${esc(t(a.blocked ? "art.blockedNote" : "art.badNote"))}</div>` : ""}
+    <section class="cust-head">
+      <div class="avatar" aria-hidden="true">${esc(initials(artName(a)))}</div>
+      <div>
+        <div class="eyebrow">${esc(t("art.label"))} · ${esc(a.id)}</div>
+        <h1>${esc(artName(a))}</h1>
+        <div class="chips">
+          ${chip(t("art.col.kind"), a.kind, `#articles?kind=${encodeURIComponent(a.kind_code || "")}`)}
+          ${chip(t("art.col.group"), a.group, `#articles?group=${encodeURIComponent(a.group_code || "")}`)}
+          ${chip(t("art.col.branch"), a.branch, `#articles?branch=${encodeURIComponent(a.branch_code || "")}`)}
+          ${a.nostats ? `<span class="chip"><b>${esc(t("art.st.nostats"))}</b></span>` : ""}
+        </div>
+      </div>
+      <div class="cust-contact">
+        ${a.old_code ? `<div class="eyebrow">${esc(t("art.col.old"))}</div><div class="mono">${esc(a.old_code)}</div>` : ""}
+        ${a.manager ? `<div class="eyebrow">${esc(t("art.col.manager"))}</div><div>${S.managers.has(a.manager) ? pmLink(a.manager) : esc(a.manager)}</div>` : ""}
+      </div>
+    </section>
+    <section class="kpis">
+      ${tile(t("art.col.kind"), esc(a.kind || a.kind_code || "–"), esc(madeLabel(a)))}
+      ${tile(t("art.col.unit"), esc(a.unit || "–"), a.weight ? esc(t("art.weightSub", { w: F.num(a.weight) })) : "")}
+      ${tile(t("art.col.group"), esc(a.group || "–"), esc(g[a.groupPath[1]] || ""))}
+      ${tile(t("art.col.branch"), esc(a.branch || "–"), esc(b[a.branchPath[1]] || ""))}
+    </section>
+    <div class="cust-grid">
+      <div class="stack">
+        <section class="card">
+          <div class="card-head"><h2>${esc(t("art.basic"))}</h2>${src ? `<span class="src">${esc(src.file)}</span>` : ""}</div>
+          <dl class="rows">
+            ${row(t("art.col.name"), esc(artName(a)))}
+            ${row(t("art.col.kind"), a.kind ? `${esc(a.kind_code)} · ${esc(a.kind)}` : "")}
+            ${row(t("art.col.group"), a.groupPath.length ? `${tree(a.groupPath, g, "group")} <span class="muted mono">${esc(a.group_code)}</span>` : "")}
+            ${row(t("art.col.branch"), a.branchPath.length ? `${tree(a.branchPath, b, "branch")} <span class="muted mono">${esc(a.branch_code)}</span>` : "")}
+            ${row(t("art.col.unit"), esc(a.unit))}
+            ${row(t("art.col.weight"), a.weight ? `${esc(F.num(a.weight))} kg / ${esc(a.unit || "")}` : "")}
+            ${row(t("art.col.volume"), a.volume ? `${esc(F.num(a.volume))} dm³` : "")}
+          </dl>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>${esc(t("art.material"))}</h2></div>
+          <dl class="rows">
+            ${row(t("art.col.batch"), esc(a.batch))}
+            ${row(t("art.col.material"), a.material ? `<span class="mono">${esc(a.material)}</span>` : "")}
+            ${row(t("art.col.origin"), a.origin_country ? esc(F.country(a.origin_country)) : "")}
+          </dl>
+        </section>
+        ${same.length ? `<section class="card">
+          <div class="card-head"><h2>${esc(t("art.same"))}</h2><span class="src">${esc(a.search_term)}</span></div>
+          <div class="table-wrap plain"><table><tbody>${same.slice(0, 20).map((x) => `<tr><td class="mono"><a href="${artHref(x.id)}">${esc(x.id)}</a></td>
+            <td class="cell-wrap">${artLink(x)} ${artBadges(x)}</td><td class="muted">${esc(x.group || "")}</td></tr>`).join("")}</tbody></table></div>
+          ${same.length > 20 ? `<div class="card-foot"><a href="#articles?q=${encodeURIComponent(a.search_term)}">+${F.num(same.length - 20)}</a></div>` : ""}
+        </section>` : ""}
+      </div>
+      <div class="stack">
+        <section class="card">
+          <div class="card-head"><h2>${esc(t("art.ids"))}</h2></div>
+          <dl class="rows">
+            ${row(t("art.col.id"), `<span class="mono">${esc(a.id)}</span>`)}
+            ${row(t("art.col.old"), a.old_code ? `<span class="mono">${esc(a.old_code)}</span>` : "")}
+            ${row(t("art.col.selection"), esc(a.selection))}
+            ${row(t("art.col.search"), esc(a.search_term))}
+          </dl>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>${esc(t("art.sales"))}</h2></div>
+          <dl class="rows">
+            ${row(t("art.col.manager"), a.manager ? `${S.managers.has(a.manager) ? pmLink(a.manager) : esc(a.manager)}${a.manager_user && a.manager_user !== a.manager ? ` <span class="muted mono">${esc(a.manager_user)}</span>` : ""}` : "")}
+            ${row(t("art.stats"), esc(t(a.nostats ? "art.statsNo" : "art.statsYes")))}
+          </dl>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>${esc(t("art.log"))}</h2></div>
+          <dl class="rows">
+            ${row(t("art.created"), a.created ? `${esc(F.date(a.created))}${a.creator ? ` · ${esc(a.creator)}` : ""}` : "")}
+            ${row(t("art.changed"), a.changed ? `${esc(F.date(a.changed))}${a.changer ? ` · ${esc(a.changer)}` : ""}` : "")}
+          </dl>
+          <div class="card-foot">${esc(t("art.logNote"))}</div>
+        </section>
+      </div>
+    </div>`;
+}
+
+/* The Ügyintéző page: the articles they are the product manager of */
+function managerArticlesCard(key) {
+  const m = S.managers.get(key);
+  if (!S.hasArticles || !m?.articles?.length) return "";
+  const list = m.articles;
+  const byGroup = new Map();
+  for (const a of list) { const k = S.articleCodes.group[a.groupPath[1]] || "–"; byGroup.set(k, (byGroup.get(k) || 0) + 1); }
+  return `<section class="card">
+    <div class="card-head"><h2>${esc(t("art.mgrTitle"))}</h2><span class="sub">${esc(t("art.mgrSub", { n: F.num(list.length), a: F.num(list.filter((a) => a.active).length) }))}</span></div>
+    <dl class="rows">${[...byGroup].sort((x, y) => y[1] - x[1]).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(F.num(v))}</dd></div>`).join("")}</dl>
+    <div class="card-foot"><a href="#articles?pm=${encodeURIComponent(key)}">${esc(t("art.mgrAll"))}</a></div>
+  </section>`;
+}
+
+registerView("articles", renderArticles, "cikkek");
+registerView("article", renderArticle, "cikkek");

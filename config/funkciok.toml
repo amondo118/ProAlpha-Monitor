@@ -9,3 +9,4 @@ havi_tabla    = true    # Áttekintés: forgalom havi bontásban, táblázatban
 valtozasok    = true    # Áttekintés: legnagyobb változások és elmaradt vevők
 ajanlatok     = true    # ajánlatok (Áttekintés, Ügyintézők, ügyintéző oldala)
 kintlevosegek = true    # Kintlévőségek fül (nyitott tételek), és a vevő / ügyintéző oldalán a lejárt tartozás
+cikkek        = true    # Cikkek fül (cikktörzs), és az ügyintéző oldalán a termékei

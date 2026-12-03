@@ -84,6 +84,7 @@ function renderManager(main) {
             <dd>${fx(F.money(m.ytd.get(c) / 100, c), c, m.mixCur.get(c)?.h)}</dd></div>`).join("") || `<div><dt>${esc(t("t.empty"))}</dt><dd></dd></div>`}</dl></section>
         <section class="card"><div class="card-head"><h2>${esc(t("ov.byIndustry", { p: P.short }))}</h2><span class="sub">${esc(t("mgr.hufShort"))}</span></div>
           ${hbars([...byIndustry.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: esc(k || t("none")), value: v / 100, tip: `${k || t("none")}\n${F.money(v / 100, "HUF")}` })), (v) => compactMoney(v, "HUF"))}</section>` : ""}
+        ${typeof managerArticlesCard === "function" ? safeCard(t("art.mgrTitle"), () => managerArticlesCard(key)) : ""}
         <section class="card"><div class="card-head"><h2>${esc(t("chart.latest"))}</h2></div>
           <dl class="rows">${latest.map((c) => `<div><dt>${custLink(c)}</dt><dd class="none">${newBadge(c)}</dd></div>`).join("") || `<div><dt>${esc(t("t.empty"))}</dt><dd></dd></div>`}</dl></section>
       </div>

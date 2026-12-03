@@ -26,6 +26,16 @@ mentett sablonok a Beállításokban (saját / közös, alapértelmezett nyelven
 - Szűrő a Kintlévőségekben: „felszólítva” / „még nem felszólítva”, és a napló külön listája.
 - Másolat (CC) az ügyintézőnek.
 
+## Cikkek: később
+
+Kész (v4.8): cikktörzs lista, szűrők (cikkfajta, gyártott / beszerzett, cikkcsoport- és
+üzletág-fa, termékmenedzser, állapot), bontás, cikk lapja, ügyintézőnél „Termékei” kártya.
+Később, ha kell:
+
+- Értékáramlás-csoport (a cikkexport értékáramlás oszlopai) – egyelőre kimaradt.
+- Összekötés a számlákkal / számlasorokkal (cikkenkénti forgalom) – ehhez számlasor-export kell.
+- A Keresőfogalomban szereplő vevőszám linkje a vevő lapjára.
+
 ## Könyvelési export bevezetése
 
 Új proALPHA export a könyvelésből (főkönyvi tételek), új adatforrásként, a többihez

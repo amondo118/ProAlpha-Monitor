@@ -176,6 +176,41 @@ function index(data) {
     const late = Math.max(0, ...g.map((x) => x.late));
     for (const x of g) { x.partners = g.filter((y) => y.credit !== x.credit); x.pairLate = late; }
   }
+  indexArticles(data);
+}
+
+/* Articles (Cikkek fül): the article master. Cikkcsoport and Üzletág are trees: a code's
+   parent is the longest listed code it starts with (PB0122 -> PB012 -> PB01 -> PB -> P). */
+function codePath(code, names) {
+  const path = [];
+  let c = code;
+  while (c) {
+    if (names[c] || c === code) path.unshift(c);
+    let parent = "";
+    for (let n = c.length - 1; n > 0; n--) if (names[c.slice(0, n)]) { parent = c.slice(0, n); break; }
+    c = parent;
+  }
+  return path;
+}
+function indexArticles(data) {
+  const list = expand(data.articles);
+  S.hasArticles = !!list && feature("cikkek");
+  S.articles = [];
+  S.articleById = new Map();
+  const codes = S.meta?.article_codes || {};
+  S.articleCodes = { group: codes.cikkcsoportok || {}, branch: codes.uzletagak || {}, kind: codes.cikkfajtak || {} };
+  for (const m of S.managers.values()) m.articles = [];
+  for (const a of list || []) {
+    const x = { ...a,
+      groupPath: a.group_code ? codePath(a.group_code, S.articleCodes.group) : [],
+      branchPath: a.branch_code ? codePath(a.branch_code, S.articleCodes.branch) : [],
+      active: !a.blocked && !a.bad,
+      _s: searchKey(a.id, a.name, a.old_code, a.selection, a.search_term, a.manager),
+    };
+    S.articles.push(x);
+    S.articleById.set(x.id, x);
+    if (x.manager && S.managers.has(x.manager)) S.managers.get(x.manager).articles.push(x);   // the Ügyintéző's products
+  }
 }
 /* sort order of linked items: the invoice first, then its credit(s) */
 const rvPairSort = (a, b) => (a.credit - b.credit) || (a.due || "").localeCompare(b.due || "");
