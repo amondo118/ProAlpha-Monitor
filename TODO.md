@@ -36,6 +36,20 @@ Később, ha kell:
 - Összekötés a számlákkal / számlasorokkal (cikkenkénti forgalom) – ehhez számlasor-export kell.
 - A Keresőfogalomban szereplő vevőszám linkje a vevő lapjára.
 
+## NAV adatszolgáltatás (számlák beküldése)
+
+Új export / oszlop jön arról, hogy a számla be lett-e küldve a NAV-nak (Online Számla).
+Terv, ha megvan a minta:
+
+- **Minta kell:** az export valódi oszlopaival (bizonylatszám vagy `V_BelegKopf_Obj`,
+  beküldés állapota, ideje, NAV tranzakcióazonosító, hibaüzenet, ha van).
+- **Ha csak egy oszlop a számlaexportban:** új mező a `[szamlak.oszlopok]`-ban; ha külön
+  export: saját importer-modul, `oszlopok.toml` szakasz, `funkciok.toml` kapcsoló, elszigetelve.
+- **Megjelenítés:** állapot a számla sorában (beküldve / hiba / nincs beküldve), szűrő az
+  Értékesítésben, a ⚠ oldalon ellenőrzés: régebbi, még be nem küldött vagy hibás számlák.
+- **Kérdések:** mely számlafajták kötelezők (belföldi, külföldi, helyesbítő)? Mennyi idő
+  után számít késésnek?
+
 ## Könyvelési export bevezetése
 
 Új proALPHA export a könyvelésből (főkönyvi tételek), új adatforrásként, a többihez
