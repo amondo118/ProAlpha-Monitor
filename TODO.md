@@ -38,11 +38,9 @@ Később, ha kell:
 
 ## NAV (OSZLA): később
 
-Kész (v4.9): NAV fül az OSZLA exportból (állapot számlánként, csempék, „Elakadt”, keresés,
-dátum, CSV). Később, ha kell:
+Kész (v4.9): NAV fül az OSZLA exportból (állapot számlánként, csempék, keresés, dátum, CSV). Később, ha kell:
 
 - Új állapotkód neve, ha megjelenik (`kodlistak.toml` `[oszla_allapotok]`), és hogy melyik számít rendben lévőnek.
-- Az „Elakadt” határa (most 3 nap) beállítható legyen; ellenőrzés a ⚠ oldalon is.
 - NAV állapot a számla sorában az Értékesítésben és a vevő lapján.
 - Számlák OSZLA rekord nélkül (be kellett volna küldeni, de nincs sor róla) – ehhez tudni kell,
   mely számlafajták kötelezők.

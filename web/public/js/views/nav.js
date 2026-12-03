@@ -4,15 +4,15 @@
    Whether each invoice was sent to the tax authority: the OSZLA export, joined to the
    invoices by the internal document ID (importer/nav.py). Status codes and their names
    come from kodlistak.toml [oszla_allapotok]; codes not named there yet show as the code.
-   Done: accepted (2) or processed by hand (6). "Stuck": not done for more than NAV_STUCK_DAYS days. */
+   The statuses in four groups (tiles): rejected (3), in progress (0, 1), failed (5), done (2, 6). */
 
 const NAV_ACCEPTED = "2";
 const NAV_DONE = ["2", "6"];   // accepted by NAV, or processed by hand
-const NAV_STUCK_DAYS = 3;
 /* the tiles: statuses in groups, the ones needing attention first, the accepted ones last */
 const NAV_GROUPS = [
-  { key: "failed", codes: ["3", "5"], alert: true },   // rejected by NAV, sending failed
+  { key: "rejected", codes: ["3"], alert: true },      // rejected by NAV
   { key: "pending", codes: ["0", "1"] },               // not sent yet, sent (no answer yet)
+  { key: "failed", codes: ["5"], alert: true },        // sending failed (connection error)
   { key: "done", codes: NAV_DONE },                    // accepted, processed by hand
 ];
 const navGroupOf = (key) => NAV_GROUPS.find((g) => g.key === key);
@@ -23,7 +23,6 @@ function navPill(code) {
   const cls = NAV_DONE.includes(code) ? "ok" : code === "1" ? "warn" : "bad";
   return `<span class="pill ${cls}" title="${esc(`OSZLA St ${code ?? "–"}`)}">${esc(code ?? "–")} · ${esc(navStatusName(code))}</span>`;
 }
-const navStuck = (x) => !NAV_DONE.includes(x.status) && x.date && daysBetween(x.date, TODAY) > NAV_STUCK_DAYS;
 /* a status without a name in kodlistak.toml yet (3, 5, …) */
 const navOther = (x) => x.status == null || !S.navCodes[x.status];
 /* short tile title of a status: the known ones have one, the rest use their name */
@@ -42,9 +41,11 @@ function renderNav(main) {
   let shown = [], shownCols = [];
   filteredView(main, [
     fSearch("q", "oszla.search"),
-    fSelect("st", "oszla.allStatuses", [["stuck", t("oszla.stuck", { n: NAV_STUCK_DAYS })],
+    fSelect("st", "oszla.allStatuses", [
       ...NAV_GROUPS.map((g) => [g.key, `${t("oszla.grp." + g.key)} (${g.codes.join(", ")})`]),
-      ...codes.map((c) => [c, `${c} · ${navStatusName(c)}`]), ["missing", t("oszla.kpi.missing")], ["other", t("oszla.kpi.other")]]),
+      // single codes only where a group has more than one; then the rows without an invoice and unnamed codes
+      ...codes.filter((c) => NAV_GROUPS.some((g) => g.codes.length > 1 && g.codes.includes(c))).map((c) => [c, `${c} · ${navStatusName(c)}`]),
+      ["missing", t("oszla.kpi.missing")], ...(codes.some((c) => !S.navCodes[c]) ? [["other", t("oszla.kpi.other")]] : [])]),
     fDate("from", "f.fromDate"), fDate("to", "f.toDate"),
   ].join(""), (host) => {
     const words = searchWords(p.get("q") || "");
@@ -53,22 +54,16 @@ function renderNav(main) {
     const base = all.filter((x) => (!words.length || searchMatch(words, x._s))
       && (!from || (x.date && x.date >= from)) && (!to || (x.date && x.date <= to)));
     const grp = navGroupOf(st);
-    const rows = base.filter((x) => !st || (st === "stuck" ? navStuck(x) : st === "other" ? navOther(x) : st === "missing" ? !x.id
+    const rows = base.filter((x) => !st || (st === "other" ? navOther(x) : st === "missing" ? !x.id
       : grp ? grp.codes.includes(x.status) : x.status === st));
     const n = (f) => base.filter(f).length;
     const other = codes.filter((c) => !S.navCodes[c]);
     // a group's tile: its count, and under it the count of each status in it ("3 elutasítva · 2 sikertelen")
     const group = (g) => ({ label: t("oszla.grp." + g.key), count: n((x) => g.codes.includes(x.status)), set: g.key, alert: g.alert,
-      sub: g.codes.map((c) => `${F.num(n((x) => x.status === c))} ${navShort(c).toLowerCase()}`).join(" · ") });
-    const [failed, pending, done] = NAV_GROUPS.map(group);
-    const tiles = [
-      failed,
-      { label: t("oszla.kpi.stuck"), count: n(navStuck), sub: t("oszla.kpi.stuckSub", { n: NAV_STUCK_DAYS }), set: "stuck", alert: true },
-      pending,
-      ...(n((x) => !x.id) ? [{ label: t("oszla.kpi.missing"), count: n((x) => !x.id), sub: t("oszla.kpi.missingSub"), set: "missing" }] : []),
-      ...(other.length ? [{ label: t("oszla.kpi.other"), count: n(navOther), sub: t("oszla.kpi.otherSub", { c: other.join(", ") }), set: "other" }] : []),
-      done,
-    ];
+      sub: g.codes.length === 1 ? navStatusName(g.codes[0]) : g.codes.map((c) => `${F.num(n((x) => x.status === c))} ${navShort(c).toLowerCase()}`).join(" · ") });
+    const tiles = NAV_GROUPS.map(group);
+    // a code not named in kodlistak.toml yet: its own tile, before "done"
+    if (other.length) tiles.splice(tiles.length - 1, 0, { label: t("oszla.kpi.other"), count: n(navOther), sub: t("oszla.kpi.otherSub", { c: other.join(", ") }), set: "other" });
     host._navTiles = tiles;
     const src = S.meta.sources?.nav || {};
     host.innerHTML = `
@@ -82,8 +77,7 @@ function renderNav(main) {
         <div id="nav-body"></div>
       </section>`;
     shownCols = navColumns();
-    shown = drawTable($("#nav-body", host), { id: "nav", columns: shownCols, rows, defaultSort: "-date", pageSize: 50,
-      rowClass: (x) => (navStuck(x) ? "nav-stuck" : "") });
+    shown = drawTable($("#nav-body", host), { id: "nav", columns: shownCols, rows, defaultSort: "-date", pageSize: 50 });
   }, () => exportCsv("nav", shownCols, shown), { outside: true });
 
   const results = $(".results", main);
