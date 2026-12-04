@@ -422,7 +422,7 @@ def write_articles(path, customers, columns, seed=14):
     head = list(dict.fromkeys(spec.partition("#")[0] for spec in columns.values()))
     col = {field: head.index(spec.partition("#")[0]) for field, spec in columns.items()}
     managers = sorted({m for *_, m in customers if m}) or ["Kovács Péter"]
-    rows, n = [], {"91": 100, "31": 100, "41": 100, "11": 100, "62": 100}
+    rows, n = [], {"91": 100, "31": 100, "41": 100, "11": 100, "62": 100, "92": 100}
     colors = [("Víztiszta", "A"), ("Fehér", "B"), ("Fekete", "C")]
 
     def add(prefix, cf, ccs, branch, name, search, old, unit, manager, weight=0, extra=None):
@@ -462,6 +462,9 @@ def write_articles(path, customers, columns, seed=14):
             "Granulátum", f"AM{i:03d}", "10", "Kovács Péter")
     for i in range(15):
         add("62", "19", "PE01ZZ", "PL02", f"Raklap {r.choice(['EUR', '1200x800', 'Gitterbox'])} {i}", "csomagolás", f"CSA{i:03d}", "0", "Nagy Eszter")
+    for i, (name, cf) in enumerate([("Szállítás (Transport)", "62"), ("Bérmunka", "50"), ("Szerszám (Tool)", "9"), ("Tervezés (Design)", "9"),
+                                    ("Előleg", "60"), ("Bérleti díj", "50"), ("Darálás", "50"), ("Vas hulladék", "17")]):
+        add("92", cf, "PF01ZZ", "PL99", name, "szolgáltatás", "", "0", "Nagy Eszter")   # services and other items, as 92… in the real export
     for k in r.sample(range(len(rows)), 8):   # blocked and wrong ones, as in the real export
         rows[k][col["name3"]] = "ZÁROLT"
     for k in r.sample(range(len(rows)), 4):

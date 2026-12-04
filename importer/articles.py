@@ -6,7 +6,11 @@ or the same everywhere) is not read. Per article:
                 often inside a word ("…Szilikono" + "s"), so a line that continues a word is
                 glued on, anything else is added after a space
     old_code    Megnevezés4: the old system's code (KTTOMS144, AFPET1199, …)
-    kind        Cikkfajta (CF) with its group: Term = made here, Besz = bought (cikkfajta_tar)
+    type        the article type by the start of the article number (kodlistak [cikkszam_fajtak],
+                longest prefix wins): 91… Késztermék, 31… Fólia, … – shown as "Cikkfajta"
+    made        Term = made here, Besz = bought: by the number's start ([cikkszam_tar]), else by
+                the CF's group ([cikkfajta_tar])
+    kind        the proALPHA Cikkfajta (CF), shown as its own column
     group       Cikkcsoport (CCs), branch: Üzletág (both trees; the page builds the tree)
     manager     the product manager's user name, paired with a name like the Ügyintézők
     skipped     blocked (ZÁROLT / ZÁROLVA in Megnevezés3, Kiválasztás or Keresőfogalom, or
@@ -34,6 +38,14 @@ def join_name(parts):
     return out
 
 
+def by_prefix(number, table):
+    """The longest key of `table` that `number` starts with -> (key, value), or (None, None)"""
+    for n in range(len(number), 0, -1):
+        if number[:n] in table:
+            return number[:n], table[number[:n]]
+    return None, None
+
+
 def build_articles(path, cfg):
     """-> ({"articles": [...]}, source meta, warnings)"""
     rows, warnings = datasets.parse(path, "cikkek", cfg)
@@ -42,6 +54,9 @@ def build_articles(path, cfg):
     bad_mark = datasets.fold(section.get("hibas_jelzo", "hibás cikkszám"))
     managers = {k.casefold(): v for k, v in cfg["codes"].get("ugyintezok", {}).items()}
     tar = cfg["codes"].get("cikkfajta_tar", {})
+    types = cfg["codes"].get("cikkszam_fajtak", {})
+    type_tar = cfg["codes"].get("cikkszam_tar", {})
+    untyped = {}   # unknown number start -> article numbers
     out, seen, dup = [], set(), []
     counts = {"skipped_blocked": 0, "skipped_bad": 0, "nostats": 0, "made": 0, "bought": 0}
     for r in rows:
@@ -63,11 +78,15 @@ def build_articles(path, cfg):
             continue
         nostats = (r.get("stats") or "").strip().lower().startswith("nem")
         user = (r.get("manager") or "").strip()
-        group_tar = tar.get(r.get("kind_code") or "")
+        type_code, type_name = by_prefix(aid, types)
+        if not type_code:
+            untyped.setdefault(aid[:2], []).append(aid)
+        group_tar = by_prefix(aid, type_tar)[1] or tar.get(r.get("kind_code") or "")
         a = {
             "id": aid,
             "name": join_name([r.get("name1"), r.get("name2"), name3]),
             "old_code": r.get("old_code"),
+            "type": type_name, "type_code": type_code or aid[:2],
             "kind": r.get("kind"), "kind_code": r.get("kind_code"),
             "made": {"Term": True, "Besz": False}.get(group_tar),
             "group": r.get("group"), "group_code": r.get("group_code"),
@@ -91,5 +110,8 @@ def build_articles(path, cfg):
     if dup:
         warnings.append(datasets.Warn(f"{path.name}: {len(dup)} article numbers appear more than once (first kept): "
                                       f"{datasets.id_list(x['id'] for x in dup)}", dup))
+    for start, ids in sorted(untyped.items()):
+        warnings.append(datasets.Warn(f"{path.name}: {len(ids)} article numbers start with {start}…, which is not in kodlistak.toml "
+                                      f"[cikkszam_fajtak] (shown by that start): {datasets.id_list(ids)}", [{"t": "art", "id": i} for i in ids[:200]]))
     source = {"file": path.name, "rows": len(out), **counts}
     return {"articles": out}, source, warnings

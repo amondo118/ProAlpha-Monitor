@@ -40,7 +40,7 @@ INTERVAL = int(os.environ.get("IMPORT_INTERVAL", "60"))
 STABLE_SECONDS = int(os.environ.get("STABLE_SECONDS", "60"))
 FAKE = os.environ.get("FAKE_DATA", "0") == "1"
 SCHEMA_VERSION = 5
-VERSION = "4.9.6"  # keep equal to the VERSION file
+VERSION = "4.10.0"  # keep equal to the VERSION file
 
 
 def log(msg):
@@ -230,7 +230,7 @@ def run_import(files):
         "features": cfg["features"],  # parts of the page switched on/off (config/funkciok.toml)
         "dunning": cfg.get("dunning"),  # dunning letter template (config/felszolitas.toml)
         # names of the article codes (trees: the page finds each code's parent by prefix)
-        "article_codes": {k: cfg["codes"].get(k, {}) for k in ("cikkcsoportok", "uzletagak", "cikkfajtak", "cikkfajta_tar")},
+        "article_codes": {k: cfg["codes"].get(k, {}) for k in ("cikkcsoportok", "uzletagak", "cikkfajtak", "cikkfajta_tar", "cikkszam_fajtak")},
         "nav_codes": cfg["codes"].get("oszla_allapotok", {}),
         # a warning about specific records carries them, so the page can link to them
         "warnings": [{"text": str(w), "refs": w.refs[:200]} if getattr(w, "refs", None) else str(w) for w in warnings[:500]],

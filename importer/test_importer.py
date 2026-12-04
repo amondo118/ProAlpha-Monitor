@@ -704,8 +704,23 @@ class ArticlesTest(Base):
         a, d = data["articles"]   # the blocked and the bad one are left out
         self.assertEqual((a["name"], a["old_code"], a["unit"], a["made"]), ("Tálca", "KT1", "db", True))
         self.assertEqual((d["id"], d["nostats"]), ("91000104", True))
+        self.assertEqual((a["type"], a["type_code"], a["kind"]), ("Késztermék", "91", "Végtermék"))   # type by the number's start, CF kept
         self.assertEqual((source["rows"], source["skipped_blocked"], source["skipped_bad"], source["nostats"]), (2, 1, 1, 1))
         self.assertEqual(sum("more than once" in str(w) for w in warnings), 1)
+
+    def test_type_by_number_start(self):
+        import articles
+        path = self.write("cikkek.csv", self.HEADER, [
+            ["11000101", "Granulátum", "", "", "", "9", "", "", "10", "", "", "", ""],   # CF says made, the number says bought
+            ["92000101", "Bérmunka", "", "", "", "50", "", "", "0", "", "", "", ""],
+            ["77000101", "Ismeretlen", "", "", "", "9", "", "", "0", "", "", "", ""],
+        ], delimiter=";", encoding="utf-8")
+        data, _, warnings = articles.build_articles(path, self.cfg)
+        g, sv, u = data["articles"]
+        self.assertEqual((g["type"], g["made"]), ("Alapanyag", False))
+        self.assertEqual((sv["type"], sv.get("made")), ("Szolgáltatás, egyéb", None))
+        self.assertEqual((u.get("type"), u["type_code"]), (None, "77"))
+        self.assertEqual(sum("start with 77" in str(w) for w in warnings), 1)
 
 
 class NavTest(Base):

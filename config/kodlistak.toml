@@ -109,6 +109,26 @@
 #  Cikkek (Cikkek fül): proALPHA kódlisták. Új kód: ide kell felvenni.
 # -----------------------------------------------------------------------------
 
+# Cikkfajta a cikkszám eleje szerint (ezt mutatja az oldal „Cikkfajta”-ként; a proALPHA CF
+# külön oszlop). Mindig a leghosszabb illeszkedő kezdet számít (pl. „921” megelőzi a „92”-t).
+[cikkszam_fajtak]
+"91" = "Késztermék"
+"31" = "Fólia (tekercs)"
+"41" = "Lemez (tábla)"
+"11" = "Alapanyag"
+"92" = "Szolgáltatás, egyéb"
+"62" = "Göngyöleg"
+
+# Gyártott (Term) vagy beszerzett (Besz), a cikkszám eleje szerint; „Egyéb” = egyik sem.
+# Ami nincs itt, annál a CF csoportja (cikkfajta_tar) dönt.
+[cikkszam_tar]
+"91" = "Term"
+"31" = "Term"
+"41" = "Term"
+"11" = "Besz"
+"62" = "Besz"
+"92" = "Egyéb"
+
 # Cikkfajták (CF). A „Tar” a csoportja: Term = gyártott, Besz = beszerzett (lásd cikkfajta_tar).
 [cikkfajtak]
 "0" = "Gyártott cikk"

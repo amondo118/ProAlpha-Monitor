@@ -12,7 +12,11 @@ const ART_STATES = [
   ["stats", (a) => !a.nostats],
   ["nostats", (a) => !!a.nostats],
 ];
-/* "Gyártott" / "Beszerzett" (the kind's group) */
+/* The article type by the start of the number (kodlistak [cikkszam_fajtak]): shown as "Cikkfajta" */
+const artType = (a) => a.type || t("art.typeUnknown", { c: a.type_code || "?" });
+/* the proALPHA Cikkfajta (CF): "9 · Végtermék" */
+const artCf = (a) => (a.kind_code != null ? `${a.kind_code} · ${a.kind || a.kind_code}` : "");
+/* "Gyártott" / "Beszerzett" (by the number's start, else the CF's group) */
 const madeLabel = (a) => (a.made === true ? t("art.made") : a.made === false ? t("art.bought") : "");
 /* The tree path of a code as text: "Extruder › Extruder lemez › PET lemez" */
 const treePath = (path, names, from = 1) => path.slice(from).map((c) => names[c] || c).join(" › ");
@@ -35,14 +39,20 @@ function renderArticles(main) {
   }
   const p = current.params;
   const all = S.articles;
-  const kinds = new Map();
-  for (const a of all) if (a.kind_code != null) kinds.set(a.kind_code, a.kind || a.kind_code);
+  // the types (by the number's start), most articles first; the proALPHA CFs for their own filter
+  const typeCount = new Map();
+  for (const a of all) typeCount.set(a.type_code, (typeCount.get(a.type_code) || 0) + 1);
+  const types = [...typeCount].sort((x, y) => y[1] - x[1]).map(([c]) => c);
+  const typeName = (c) => S.articleCodes.type?.[c] || t("art.typeUnknown", { c });
+  const cfs = new Map();
+  for (const a of all) if (a.kind_code != null) cfs.set(a.kind_code, a.kind || a.kind_code);
   const managers = [...new Set(all.map((a) => a.manager).filter(Boolean))].sort((x, y) => x.localeCompare(y, F.loc));
   let shown = [], shownCols = [];
   filteredView(main, [
     fSearch("q", "art.search"),
-    fSelect("kind", "art.allKinds", [["made", `${t("art.made")} (${t("art.allOf")})`], ["bought", `${t("art.bought")} (${t("art.allOf")})`],
-      ...[...kinds].sort((a, b) => +a[0] - +b[0]).map(([c, n]) => [c, `${c} · ${n}`])]),
+    fSelect("kind", "art.allKinds", [...types.map((c) => [c, `${typeName(c)} (${c}…)`]),
+      ["made", `${t("art.made")} (${t("art.allOf")})`], ["bought", `${t("art.bought")} (${t("art.allOf")})`]]),
+    fSelect("cf", "art.allCfs", [...cfs].sort((a, b) => +a[0] - +b[0]).map(([c, n]) => [c, `${c} · ${n}`])),
     fSelect("group", "art.allGroups", treeOptions(all, "groupPath", S.articleCodes.group)),
     fSelect("branch", "art.allBranches", treeOptions(all, "branchPath", S.articleCodes.branch)),
     fSelect("pm", "art.allManagers", managers.map((m) => [m, m])),
@@ -54,18 +64,16 @@ function renderArticles(main) {
     const base = all.filter((a) => (!words.length || searchMatch(words, a._s))
       && (!p.get("group") || a.groupPath.includes(p.get("group")))
       && (!p.get("branch") || a.branchPath.includes(p.get("branch")))
-      && (!p.get("pm") || a.manager === p.get("pm")));
-    const rows = base.filter((a) => (!kind || (kind === "made" ? a.made === true : kind === "bought" ? a.made === false : a.kind_code === kind))
+      && (!p.get("pm") || a.manager === p.get("pm"))
+      && (!p.get("cf") || a.kind_code === p.get("cf")));
+    const rows = base.filter((a) => (!kind || (kind === "made" ? a.made === true : kind === "bought" ? a.made === false : a.type_code === kind))
       && (!state || state[1](a)));
     const n = (f) => base.filter(f).length;
-    // clickable tiles: each sets the kind or state filter (again: off); the first clears both
-    const kindName = (c) => S.articleCodes.kind?.[c] || c;
+    // clickable tiles: all, then one per type (number start); each sets the kind filter (again: off)
     const tiles = [
       { label: t("art.kpi.all"), count: base.length, sub: base.length === all.length ? t("art.kpi.allSub") : t("art.kpi.ofAll", { n: F.num(all.length) }),
         set: { kind: "", state: "" }, on: !kind && !state },
-      { label: kindName("9"), count: n((a) => a.kind_code === "9"), sub: t("art.kpi.kind", { c: "9" }), set: { kind: "9", state: "" }, on: kind === "9" },
-      { label: t("art.kpi.prefab"), count: n((a) => a.kind_code === "6"), sub: `${kindName("6")} (${"6"})`, set: { kind: "6", state: "" }, on: kind === "6" },
-      { label: t("art.bought"), count: n((a) => a.made === false), sub: t("art.kpi.boughtSub"), set: { kind: "bought", state: "" }, on: kind === "bought" },
+      ...types.map((c) => ({ label: typeName(c), count: n((a) => a.type_code === c), sub: t("art.kpi.start", { c }), set: { kind: c, state: "" }, on: kind === c })),
     ];
     const tileHtml = (x, i) => `<a class="kpi${x.on ? " hl" : ""}" href="#articles" data-arttile="${i}" aria-pressed="${x.on}">
       <div class="label">${esc(x.label)}</div><div class="value">${esc(F.num(x.count))}</div><div class="sub">${esc(x.sub)}</div></a>`;
@@ -83,7 +91,7 @@ function renderArticles(main) {
     try { saved = localStorage.getItem("artView"); } catch { /* no storage */ }
     const view = (p.get("v") || saved) === "by" ? "by" : "list";
     host.innerHTML = `
-      <section class="kpis art-kpis">${tiles.map(tileHtml).join("")}</section>
+      <section class="kpis kpis-compact art-kpis">${tiles.map(tileHtml).join("")}</section>
       <section class="card">
         <div class="row rv-viewrow"><div class="seg" role="group">${[["list", t("art.view.list")], ["by", t("art.view.by")]].map(([v, l]) =>
           `<button type="button" data-artv="${v}" aria-pressed="${v === view}">${esc(l)}</button>`).join("")}</div>
@@ -137,8 +145,9 @@ function articleColumns() {
     { key: "id", label: t("art.col.id"), value: (a) => a.id, html: (a) => `<a class="mono" href="${artHref(a.id)}">${esc(a.id)}</a>` },
     { key: "name", label: t("art.col.name"), value: (a) => artName(a), wrap: true,
       html: (a) => `${artLink(a)}${a.old_code ? `<span class="cell-sub mono">${esc(a.old_code)}</span>` : ""}` },
-    { key: "kind", label: t("art.col.kind"), value: (a) => a.kind || a.kind_code || "",
-      html: (a) => `${esc(a.kind || a.kind_code || "")}<span class="cell-sub">${esc(madeLabel(a))}</span>` },
+    { key: "kind", label: t("art.col.kind"), value: (a) => artType(a),
+      html: (a) => `${esc(artType(a))}<span class="cell-sub">${esc(madeLabel(a))}</span>` },
+    { key: "cf", label: t("art.col.cf"), value: (a) => artCf(a), html: (a) => esc(a.kind || a.kind_code || ""), wrap: true },
     { key: "group", label: t("art.col.group"), value: (a) => a.group || "", wrap: true,
       html: (a) => `<span title="${esc(treePath(a.groupPath, g))}">${esc(a.group || a.group_code || "")}</span><span class="cell-sub">${esc(g[a.groupPath[1]] || "")}</span>` },
     { key: "branch", label: t("art.col.branch"), value: (a) => a.branch || "", wrap: true,
@@ -180,7 +189,8 @@ function renderArticle(main) {
         <div class="eyebrow">${esc(t("art.label"))} · ${esc(a.id)}</div>
         <h1>${esc(artName(a))}</h1>
         <div class="chips">
-          ${chip(t("art.col.kind"), a.kind, `#articles?kind=${encodeURIComponent(a.kind_code || "")}`)}
+          ${chip(t("art.col.kind"), artType(a), `#articles?kind=${encodeURIComponent(a.type_code || "")}`)}
+          ${chip(t("art.col.cf"), a.kind, `#articles?cf=${encodeURIComponent(a.kind_code || "")}`)}
           ${chip(t("art.col.group"), a.group, `#articles?group=${encodeURIComponent(a.group_code || "")}`)}
           ${chip(t("art.col.branch"), a.branch, `#articles?branch=${encodeURIComponent(a.branch_code || "")}`)}
           ${a.nostats ? `<span class="chip"><b>${esc(t("art.st.nostats"))}</b></span>` : ""}
@@ -192,7 +202,7 @@ function renderArticle(main) {
       </div>
     </section>
     <section class="kpis">
-      ${tile(t("art.col.kind"), esc(a.kind || a.kind_code || "–"), esc(madeLabel(a)))}
+      ${tile(t("art.col.kind"), esc(artType(a)), esc([madeLabel(a), a.kind && `CF: ${a.kind}`].filter(Boolean).join(" · ")))}
       ${tile(t("art.col.unit"), esc(a.unit || "–"), a.weight ? esc(t("art.weightSub", { w: F.num(a.weight) })) : "")}
       ${tile(t("art.col.group"), esc(a.group || "–"), esc(g[a.groupPath[1]] || ""))}
       ${tile(t("art.col.branch"), esc(a.branch || "–"), esc(b[a.branchPath[1]] || ""))}
@@ -203,7 +213,8 @@ function renderArticle(main) {
           <div class="card-head"><h2>${esc(t("art.basic"))}</h2>${src ? `<span class="src">${esc(src.file)}</span>` : ""}</div>
           <dl class="rows">
             ${row(t("art.col.name"), esc(artName(a)))}
-            ${row(t("art.col.kind"), a.kind ? `${esc(a.kind_code)} · ${esc(a.kind)}` : "")}
+            ${row(t("art.col.kind"), `${esc(artType(a))} <span class="muted mono">${esc(a.type_code || "")}…</span>`)}
+            ${row(t("art.col.cf"), esc(artCf(a)))}
             ${row(t("art.col.group"), a.groupPath.length ? `${tree(a.groupPath, g, "group")} <span class="muted mono">${esc(a.group_code)}</span>` : "")}
             ${row(t("art.col.branch"), a.branchPath.length ? `${tree(a.branchPath, b, "branch")} <span class="muted mono">${esc(a.branch_code)}</span>` : "")}
             ${row(t("art.col.unit"), esc(a.unit))}

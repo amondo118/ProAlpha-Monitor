@@ -213,7 +213,7 @@ function indexArticles(data) {
   S.articles = [];
   S.articleById = new Map();
   const codes = S.meta?.article_codes || {};
-  S.articleCodes = { group: codes.cikkcsoportok || {}, branch: codes.uzletagak || {}, kind: codes.cikkfajtak || {} };
+  S.articleCodes = { group: codes.cikkcsoportok || {}, branch: codes.uzletagak || {}, kind: codes.cikkfajtak || {}, type: codes.cikkszam_fajtak || {} };
   for (const m of S.managers.values()) m.articles = [];
   for (const a of list || []) {
     const x = { ...a,

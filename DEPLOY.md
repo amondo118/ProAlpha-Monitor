@@ -292,6 +292,8 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v4.10 (cikkfajta a cikkszám elejéből):** új `[cikkszam_fajtak]` és `[cikkszam_tar]` lista a
+  `kodlistak.toml`-ban. Ha új cikkszám-kezdet jelenik meg, a ⚠ oldal jelzi; ide kell beírni.
 - **Ellenőrzés:** a ⚠ oldal alján a „Verzió: oldal v2.x · importer v2.x” sor (a két szám egyezzen). Ha a kettő
   eltér, valamelyik konténer nem épült újra.
 

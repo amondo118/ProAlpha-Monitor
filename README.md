@@ -70,7 +70,8 @@ created = "FelvDátum"      # "FelvDátum#2" = the second column with this title
 ### `config/kodlistak.toml` – code → name lists
 
 `[penznemek]` (Pn → ISO currency), `[agazatok]`, `[regiok]`, `[fizetesi_modok]`; for the
-Cikkek tab `[cikkfajtak]`, `[cikkfajta_tar]` (kind → `Term` made / `Besz` bought),
+Cikkek tab `[cikkszam_fajtak]` and `[cikkszam_tar]` (article number start → type, made / bought),
+`[cikkfajtak]`, `[cikkfajta_tar]` (CF → `Term` made / `Besz` bought),
 `[cikkcsoportok]`, `[uzletagak]` (both trees: a code's parent is the longest listed code
 it starts with) and `[mertekegysegek]` (RME → unit); for the NAV tab `[oszla_allapotok]` (OSZLA St → name).
 Leading zeros don't matter ("05" = "5"). An unknown code is shown as the code
@@ -215,7 +216,8 @@ figures are not shown, and articles are not linked to invoices (yet).
 |---|---|---|
 | number, name | `Cikk`, `Megnevezés1–3` | proALPHA breaks names at 30 characters, often mid-word; a line starting in lower case after a full line is glued on |
 | old code | `Megnevezés4` | `hibás cikkszám` there marks a bad article number instead |
-| kind, group, business line, unit | `CF`, `CCs`, `Üzletág`, `RME` | names from `kodlistak.toml`; made / bought from `[cikkfajta_tar]` |
+| type ("Cikkfajta") | `Cikk` | by the start of the article number: `[cikkszam_fajtak]` (91… Késztermék, 31… Fólia, 41… Lemez, 11… Alapanyag, 92… Szolgáltatás, 62… Göngyöleg; longest start wins); made / bought from `[cikkszam_tar]`, else from the CF's group (`[cikkfajta_tar]`) |
+| CF, group, business line, unit | `CF`, `CCs`, `Üzletág`, `RME` | names from `kodlistak.toml`; the proALPHA CF is its own column |
 | product manager | `TermékM` | user name; pair it with the Ügyintéző name in `[ugyintezok]` so it links to the Ügyintéző page |
 | search term, selection | `Keresőfogalom`, `Kiválasztás` | |
 | left out | `Megnevezés3` / `Kiválasztás` / `Keresőfogalom` = `ZÁROLT`, `Arch`; `Megnevezés4` = `hibás cikkszám` | blocked and bad articles are skipped, only counted (⚠ page) |
