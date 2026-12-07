@@ -14,19 +14,46 @@ function searchCustomers(q, limit = 8) {
   return scored.slice(0, limit).map(([, c]) => c);
 }
 
+/* Numbers in the top search: invoices, open items (document numbers) and articles whose number
+   starts with the query (leading zeros ignored), exact ones first. Only for a query that looks
+   like a number or code (no spaces, at least 3 characters, a digit in it). */
+function searchNumbers(q) {
+  const s = q.trim().toLowerCase();
+  if (s.length < 3 || /\s/.test(s) || !/\d/.test(s)) return [];
+  const z = s.replace(/^0+/, "");
+  const hit = (id) => { const v = String(id ?? "").toLowerCase(); return v === s || v.replace(/^0+/, "") === z ? 0 : v.replace(/^0+/, "").startsWith(z) ? 1 : -1; };
+  const take = (list, idOf, limit) => list.map((x) => [hit(idOf(x)), x]).filter(([h]) => h >= 0)
+    .sort((a, b) => a[0] - b[0] || (b[1].date || "").localeCompare(a[1].date || "")).slice(0, limit).map(([h, x]) => ({ h, x }));
+  const out = [];
+  for (const { h, x } of take(S.invoices || [], (i) => i.id, 4)) {
+    const q2 = new URLSearchParams({ cust: x.c.id, from: x.date || "", to: x.date || "", q: x.id, ...(x.cur ? { cur: x.cur } : {}) });
+    out.push({ h, kind: "inv", id: x.id, name: x.c.name || x.c.id, extra: x.date ? F.date(x.date) : "", href: x.date ? `#sales?${q2}` : customerHref(x.c.id) });
+  }
+  for (const { h, x } of take(S.receivables || [], (r) => r.id, 3))
+    out.push({ h, kind: "doc", id: x.id, name: x.c.name || x.c.id, extra: x.date ? F.date(x.date) : "", href: `#receivables?q=${encodeURIComponent(x.id)}` });
+  for (const { h, x } of take(S.articles || [], (a) => a.id, 4))
+    out.push({ h, kind: "art", id: x.id, name: artName(x), extra: "", href: artHref(x.id) });
+  // an old article code (KT1526000, …) too
+  if (/[a-z]/.test(s)) for (const { h, x } of take(S.articles || [], (a) => a.old_code, 3)) out.push({ h, kind: "art", id: x.id, name: artName(x), extra: x.old_code, href: artHref(x.id) });
+  return out.sort((a, b) => a.h - b.h);
+}
+
 (function setupSearch() {
   const input = $("#global-q"), list = $("#suggest");
   let items = [], sel = -1;
   const close = () => { list.hidden = true; sel = -1; input.setAttribute("aria-expanded", "false"); };
+  // one list: customers first (as before), then the numbers
+  const find = (q) => [...searchCustomers(q, 6).map((c) => ({ kind: "cust", id: c.id, name: c.name || "", extra: c.city || "", href: customerHref(c.id), c })),
+    ...searchNumbers(q)].slice(0, 12);
   const draw = () => {
     if (!items.length) return close();
-    list.innerHTML = items.map((c, i) => `<li role="option" data-id="${esc(c.id)}" aria-selected="${i === sel}">
-      <span class="sid">${esc(c.id)}</span><span class="sname">${esc(c.name || "")}</span><span class="scity">${esc(c.city || "")}</span></li>`).join("");
+    list.innerHTML = items.map((x, i) => `<li role="option" data-i="${i}" aria-selected="${i === sel}">
+      <span class="sid">${esc(x.id)}</span><span class="sname">${esc(x.name)}</span>${x.kind !== "cust" ? `<span class="skind">${esc(t("search.kind." + x.kind))}</span>` : ""}<span class="scity">${esc(x.extra)}</span></li>`).join("");
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
   };
-  const go = (c) => { close(); input.value = ""; input.blur(); location.hash = customerHref(c.id); };
-  input.addEventListener("input", () => { items = searchCustomers(input.value); sel = -1; draw(); });
+  const go = (x) => { close(); input.value = ""; input.blur(); location.hash = x.href; };
+  input.addEventListener("input", () => { items = find(input.value); sel = -1; draw(); });
   input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!items.length) return;
@@ -36,17 +63,21 @@ function searchCustomers(q, limit = 8) {
     } else if (e.key === "Escape") close();
   });
   list.addEventListener("mousedown", (e) => {
-    const li = e.target.closest("li[data-id]");
-    if (li) { e.preventDefault(); go(S.byId.get(li.dataset.id)); }
+    const li = e.target.closest("li[data-i]");
+    if (li) { e.preventDefault(); go(items[+li.dataset.i]); }
   });
   input.addEventListener("blur", () => setTimeout(close, 100));
   $("#search-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const q = input.value.trim();
     if (!q) return;
-    // Exact customer number, selected suggestion, or a single match opens the customer; else the filtered list
+    // Exact customer number, selected suggestion, an exact number (invoice, document, article)
+    // or a single match opens it; else the filtered customer list
     const exact = S.byId.get(q);
-    const pick = exact || (sel >= 0 ? items[sel] : null) || (searchCustomers(q, 2).length === 1 ? searchCustomers(q, 1)[0] : null);
+    const found = find(q);
+    const exactNo = found.filter((x) => x.kind !== "cust" && x.h === 0);
+    const pick = (exact && { href: customerHref(exact.id) }) || (sel >= 0 ? items[sel] : null)
+      || exactNo[0] || (found.length === 1 ? found[0] : null);   // an invoice before its open item
     if (pick) go(pick);
     else { close(); location.hash = `#customers?q=${encodeURIComponent(q)}`; input.value = ""; }
   });

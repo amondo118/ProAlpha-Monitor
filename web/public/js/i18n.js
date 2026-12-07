@@ -93,7 +93,7 @@ const I18N = {
     "code.unknown": "Ismeretlen kód – hiányzik a config/kodlistak.toml listából",
 
     "search.open": "Megnyitás",
-    "search.placeholder": "Vevőszám vagy név, pl. {id}",
+    "search.placeholder": "Vevő, számlaszám, bizonylatszám, cikkszám…", "search.kind.inv": "számla", "search.kind.doc": "nyitott tétel", "search.kind.art": "cikk",
 
     "nav.overview": "Áttekintés",
     "nav.managers": "Ügyintézők", "nav.receivables": "Kintlévőségek",
@@ -544,7 +544,7 @@ const I18N = {
     "code.unknown": "Unknown code – missing from config/kodlistak.toml",
 
     "search.open": "Open",
-    "search.placeholder": "Customer no. or name, e.g. {id}",
+    "search.placeholder": "Customer, invoice no., document no., article no.…", "search.kind.inv": "invoice", "search.kind.doc": "open item", "search.kind.art": "article",
 
     "nav.overview": "Overview",
     "nav.managers": "Account managers", "nav.receivables": "Receivables",
@@ -913,7 +913,7 @@ const HELP = {
   hu: [
     { title: "Keresés és navigálás", items: [
       "A keresés elnéző: ékezet, írásjel, szóköz és cégforma nélkül is talál (pl. <b>szabo</b> = Szabó, <b>aap</b> = A.A.P., <b>proform</b> = Pro Form); vevőszám vezető nullákkal, adószám kötőjellel vagy anélkül; a szavak sorrendje mindegy.",
-      "Felső keresőmező: vevőszám vagy név (részlet is elég), <kbd>Enter</kbd> megnyitja.",
+      "Felső keresőmező: vevőszám vagy név, <b>számlaszám</b>, <b>bizonylatszám</b> (nyitott tétel), <b>cikkszám</b> vagy régi cikkkód (részlet is elég); <kbd>Enter</kbd> megnyitja (a számla az Értékesítésben, a cikk a saját lapján).",
       "Vevő vagy ügyintéző nevére kattintva megnyílik a saját oldala; vissza: <b>←</b>.",
       "<b>Időszak</b> (a kereső mellett): mindig teljes naptári egység (pl. IV. negyedév = okt. 1. – dec. 31.). <b>◀ ▶</b> lapoz; a közepére kattintva: lépték (év … nap), egy kattintás egy egység, második kattintás intervallum. Minden szám ehhez igazodik, és az előtte lévő ugyanilyen időszakkal hasonlít.",
       "<b>Nettó / Bruttó</b> (az időszak mellett): minden összeg ehhez igazodik.",

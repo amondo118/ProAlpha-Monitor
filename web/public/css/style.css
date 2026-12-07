@@ -129,6 +129,7 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .suggest .sid { font-family: var(--font-mono); font-size: 12px; color: var(--text-3); min-width: 64px; }
 .suggest .sname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .suggest .scity { color: var(--text-3); font-size: 12px; }
+.suggest .skind { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--text-2); white-space: nowrap; }
 /* period picker: ◀ [period] ▶ and its panel */
 .period-ctl { position: relative; display: inline-flex; align-items: center; gap: 6px; }
 .pp-arrow { width: 34px; height: 36px; padding: 0; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 8px; font-size: 12px; font-weight: 400; }
