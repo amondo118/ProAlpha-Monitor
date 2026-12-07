@@ -38,13 +38,29 @@ function searchNumbers(q) {
   return out.sort((a, b) => a.h - b.h);
 }
 
+/* Articles by name (and search term, selection: the article's own search key), best first */
+function searchArticles(q, limit = 5) {
+  const words = searchWords(q);
+  if (!words.length || !S.articles?.length) return [];
+  const scored = [];
+  for (const a of S.articles) if (searchMatch(words, a._s)) scored.push([searchRank(q, a.id, artName(a), a.search_term), a]);
+  scored.sort((x, y) => x[0] - y[0] || artName(x[1]).localeCompare(artName(y[1]), F.loc));
+  return scored.slice(0, limit).map(([, a]) => a);
+}
+
 (function setupSearch() {
   const input = $("#global-q"), list = $("#suggest");
   let items = [], sel = -1;
   const close = () => { list.hidden = true; sel = -1; input.setAttribute("aria-expanded", "false"); };
-  // one list: customers first (as before), then the numbers
-  const find = (q) => [...searchCustomers(q, 6).map((c) => ({ kind: "cust", id: c.id, name: c.name || "", extra: c.city || "", href: customerHref(c.id), c })),
-    ...searchNumbers(q)].slice(0, 12);
+  // one list: customers first (as before), then the numbers, then articles by name
+  const find = (q) => {
+    const nums = searchNumbers(q);
+    const seen = new Set(nums.filter((x) => x.kind === "art").map((x) => x.id));
+    const arts = searchArticles(q, 5).filter((a) => !seen.has(a.id))
+      .map((a) => ({ kind: "art", id: a.id, name: artName(a), extra: a.type || "", href: artHref(a.id) }));
+    const cust = searchCustomers(q, arts.length ? 5 : 8).map((c) => ({ kind: "cust", id: c.id, name: c.name || "", extra: c.city || "", href: customerHref(c.id), c }));
+    return [...cust, ...nums, ...arts].slice(0, 13);
+  };
   const draw = () => {
     if (!items.length) return close();
     list.innerHTML = items.map((x, i) => `<li role="option" data-i="${i}" aria-selected="${i === sel}">
@@ -79,7 +95,10 @@ function searchNumbers(q) {
     const pick = (exact && { href: customerHref(exact.id) }) || (sel >= 0 ? items[sel] : null)
       || exactNo[0] || (found.length === 1 ? found[0] : null);   // an invoice before its open item
     if (pick) go(pick);
-    else { close(); location.hash = `#customers?q=${encodeURIComponent(q)}`; input.value = ""; }
+    else {   // the filtered list: customers, or the articles when only articles match
+      const toArticles = !searchCustomers(q, 1).length && searchArticles(q, 1).length;
+      close(); location.hash = `#${toArticles ? "articles" : "customers"}?q=${encodeURIComponent(q)}`; input.value = "";
+    }
   });
 })();
 
