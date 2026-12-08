@@ -25,3 +25,25 @@ kapcsoló, ellenőrzések a ⚠ fülön).
   nyitott tételeknél), és a proALPHA-ban egy összeg, amivel ellenőrizni lehet.
 - **Összekötés:** a meglévő adatokkal bizonylatszám, vevőszám és főkönyvi szám szerint.
 - **Megjelenés:** külön fül vagy az Áttekintés / Értékesítés kiegészítése, a céltól függően.
+
+## Cashflow lap (likviditás-előrejelzés)
+
+Mai pénzkészlet + várható befizetések − várható kifizetések, naponta / hetente a jövőbe,
+egyenleggörbe csúszkákkal.
+
+- **Kiindulás:** a mai bank- és pénztáregyenleg (pénznemenként, HUF-ra váltva is).
+- **Bejövő:** a vevői nyitott tételek a fizetési határidő szerint (ez megvan: Kintlévőségek),
+  a lejártak „ma + késés” napra; később a nyitott vevői rendelések várható számlázása.
+- **Kimenő:** a szállítói nyitott tételek a fizetési határidő szerint; ismétlődő kiadások
+  (bér, járulék, ÁFA, hitel, bérleti díj) kézzel, `config/cashflow.toml`-ban vagy a Beállításokban.
+- **Csúszkák:** időtáv (1–26 hét), vevői késés (+0…60 nap, vagy vevőnkénti átlag a befizetésekből),
+  behajtási arány a lejártakra (pl. 90+ nap 50%), EUR árfolyam; minimum-egyenleg vonal, figyelmeztetés,
+  ha a görbe alá megy. Hover: az adott nap/hét be- és kifizetései; kattintás: a tételek listája.
+- **Exportok:** bank/pénztár egyenleg (főkönyv 38x számlák vagy bankkivonat: számla, pénznem,
+  egyenleg, dátum); szállítói nyitott tételek + fizetési határidők (FO_OP / FO_ZahlZiel szállítói
+  oldala – lehet, hogy a mostani nyitott tételek exportban már benne van, az importer most kihagyja);
+  befizetések előzménye (FO_Zahlung, a késési szokásokhoz); később vevői és beszerzési rendelések.
+- **Lépések:** 1) csak vevői oldal + kézzel megadott kezdő egyenleg (export nélkül is megy);
+  2) bankegyenleg-export; 3) szállítói tételek; 4) ismétlődő kiadások és késési modell.
+- **Tisztázni:** mi számít „tőkének” (csak bank + pénztár, vagy a folyószámlahitel-keret is)?
+  Pénznemenként vagy összevonva? Ki láthatja (csak vezető / admin)?
