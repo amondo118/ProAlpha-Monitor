@@ -17,6 +17,11 @@ const artType = (a) => a.type || t("art.typeUnknown", { c: a.type_code || "?" })
 /* the proALPHA Cikkfajta (CF): "9 · Végtermék" */
 const artCf = (a) => (a.kind_code != null ? `${a.kind_code} · ${a.kind || a.kind_code}` : "");
 /* "Gyártott" / "Beszerzett" (by the number's start, else the CF's group) */
+/* Késztermék (article numbers 91…): they show the unit weight in grams instead of the unit */
+const ART_FINISHED = "91";
+const isFinished = (a) => a.type_code === ART_FINISHED;
+/* "343,1 g/db": the weight of one unit in grams, not rounded; "" for no weight */
+const gramsText = (a) => (a.grams ? `${F.exact(a.grams)} g/${a.unit || "db"}` : "");
 const madeLabel = (a) => (a.made === true ? t("art.made") : a.made === false ? t("art.bought") : "");
 /* The tree path of a code as text: "Extruder › Extruder lemez › PET lemez" */
 const treePath = (path, names, from = 1) => path.slice(from).map((c) => names[c] || c).join(" › ");
@@ -57,6 +62,7 @@ function renderArticles(main) {
     fSelect("branch", "art.allBranches", treeOptions(all, "branchPath", S.articleCodes.branch)),
     fSelect("pm", "art.allManagers", managers.map((m) => [m, m])),
     fSelect("state", "art.allStates", ART_STATES.map(([k]) => [k, t("art.st." + k)])),
+    fSelect("w", "art.allWeights", [["set", t("art.w.set")], ["empty", t("art.w.empty")]]),
   ].join(""), (host) => {
     const words = searchWords(p.get("q") || "");
     const kind = p.get("kind"), state = ART_STATES.find(([k]) => k === p.get("state"));
@@ -65,7 +71,8 @@ function renderArticles(main) {
       && (!p.get("group") || a.groupPath.includes(p.get("group")))
       && (!p.get("branch") || a.branchPath.includes(p.get("branch")))
       && (!p.get("pm") || a.manager === p.get("pm"))
-      && (!p.get("cf") || a.kind_code === p.get("cf")));
+      && (!p.get("cf") || a.kind_code === p.get("cf"))
+      && (!p.get("w") || (isFinished(a) && (p.get("w") === "set" ? !!a.grams : !a.grams))));
     const rows = base.filter((a) => (!kind || (kind === "made" ? a.made === true : kind === "bought" ? a.made === false : a.type_code === kind))
       && (!state || state[1](a)));
     const n = (f) => base.filter(f).length;
@@ -148,6 +155,8 @@ function articleColumns() {
     { key: "kind", label: t("art.col.kind"), value: (a) => artType(a),
       html: (a) => `${esc(artType(a))}<span class="cell-sub">${esc(madeLabel(a))}</span>` },
     { key: "cf", label: t("art.col.cf"), value: (a) => artCf(a), html: (a) => esc(a.kind || a.kind_code || ""), wrap: true },
+    { key: "grams", label: t("art.col.grams"), value: (a) => (isFinished(a) ? a.grams ?? "" : ""), num: true,
+      html: (a) => (isFinished(a) ? (a.grams ? esc(gramsText(a)) : `<span class="muted">–</span>`) : "") },
     { key: "group", label: t("art.col.group"), value: (a) => a.group || "", wrap: true,
       html: (a) => `<span title="${esc(treePath(a.groupPath, g))}">${esc(a.group || a.group_code || "")}</span><span class="cell-sub">${esc(g[a.groupPath[1]] || "")}</span>` },
     { key: "branch", label: t("art.col.branch"), value: (a) => a.branch || "", wrap: true,
@@ -156,7 +165,7 @@ function articleColumns() {
       html: (a) => (a.manager ? (S.managers.has(a.manager) ? pmLink(a.manager) : esc(a.manager)) : "") },
     { key: "selection", label: t("art.col.selection"), value: (a) => a.selection || "", csvOnly: true },
     { key: "unit", label: t("art.col.unit"), value: (a) => a.unit || "" },
-    { key: "weight", label: t("art.col.weight"), value: (a) => a.weight ?? "", csvOnly: true },
+    { key: "weight", label: t("art.col.gramsAll"), value: (a) => a.grams ?? "", csvOnly: true },
     { key: "old", label: t("art.col.old"), value: (a) => a.old_code || "", csvOnly: true },
     { key: "search", label: t("art.col.search"), value: (a) => a.search_term || "", csvOnly: true },
     { key: "made", label: t("art.col.made"), value: (a) => madeLabel(a), csvOnly: true },
@@ -203,7 +212,8 @@ function renderArticle(main) {
     </section>
     <section class="kpis">
       ${tile(t("art.col.kind"), esc(artType(a)), esc([madeLabel(a), a.kind && `CF: ${a.kind}`].filter(Boolean).join(" · ")))}
-      ${tile(t("art.col.unit"), esc(a.unit || "–"), a.weight ? esc(t("art.weightSub", { w: F.num(a.weight) })) : "")}
+      ${isFinished(a) ? tile(t("art.col.grams"), esc(gramsText(a) || "–"), a.grams ? "" : esc(t("art.w.empty")))
+        : tile(t("art.col.unit"), esc(a.unit || "–"), a.grams ? esc(gramsText(a)) : "")}
       ${tile(t("art.col.group"), esc(a.group || "–"), esc(g[a.groupPath[1]] || ""))}
       ${tile(t("art.col.branch"), esc(a.branch || "–"), esc(b[a.branchPath[1]] || ""))}
     </section>
@@ -217,8 +227,8 @@ function renderArticle(main) {
             ${row(t("art.col.cf"), esc(artCf(a)))}
             ${row(t("art.col.group"), a.groupPath.length ? `${tree(a.groupPath, g, "group")} <span class="muted mono">${esc(a.group_code)}</span>` : "")}
             ${row(t("art.col.branch"), a.branchPath.length ? `${tree(a.branchPath, b, "branch")} <span class="muted mono">${esc(a.branch_code)}</span>` : "")}
-            ${row(t("art.col.unit"), esc(a.unit))}
-            ${row(t("art.col.weight"), a.weight ? `${esc(F.num(a.weight))} kg / ${esc(a.unit || "")}` : "")}
+            ${isFinished(a) ? row(t("art.col.grams"), esc(gramsText(a)) || `<span class="muted">${esc(t("art.w.empty"))}</span>`)
+              : `${row(t("art.col.unit"), esc(a.unit))}${row(t("art.col.weight"), esc(gramsText(a)))}`}
             ${row(t("art.col.volume"), a.volume ? `${esc(F.num(a.volume))} dm³` : "")}
           </dl>
         </section>

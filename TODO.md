@@ -1,6 +1,6 @@
 # Teendők (később)
 
-## Cikkek: cikkenkénti forgalom (számlasorok)
+## Számlatételek (számlasorok): cikkenkénti forgalom
 
 A Cikkek fül most a cikktörzset mutatja (v4.8–4.10). A cikkenkénti forgalomhoz a számlák
 sorai kellenek:
@@ -11,6 +11,31 @@ sorai kellenek:
 - **Megjelenés:** a cikk lapján forgalom időszakonként és vevőnként; a vevő lapján a vett
   cikkek; a Cikkek fülön forgalom szerinti rendezés. A többi exporthoz hasonlóan elszigetelve
   (saját importer-modul, `oszlopok.toml` szakasz, `funkciok.toml` kapcsoló, ellenőrzés a ⚠ fülön).
+
+## Termékár
+
+A cikkek eladási ára (árlista / vevőnkénti ár) a cikk lapján és a Cikkek táblában.
+
+- **Minta kell:** proALPHA árlista-export (cikkszám, vevő vagy árlista, ár, pénznem, árazási
+  egység, érvényesség kezdete/vége, mennyiségi sávok, ha vannak).
+- **Tisztázni:** listaár vagy vevőnkénti ár kell; melyik érvényes ár számít „a” termékárnak;
+  a számlasorokból számolt tényleges átlagár (lásd Számlatételek) elég-e helyette vagy mellé.
+- **Megjelenés:** a cikk lapján az érvényes ár(ak), a Cikkek táblában oszlopként; később
+  ár / gramm (az egységtömegből) összehasonlításhoz.
+
+## Adatgyűjtés ODBC / SQL-ből CSV helyett
+
+A proALPHA adatbázisából közvetlenül olvasni (ODBC / SQL lekérdezés), a kézi vagy ütemezett
+CSV-exportok helyett.
+
+- **Tisztázni:** milyen adatbázis és meghajtó (Progress OpenEdge ODBC?), van-e csak olvasó
+  felhasználó, elérhető-e a szerverről a hálózaton, és mennyire terheli a lekérdezés az ERP-t.
+- **Felépítés:** az importer mellé egy „gyűjtő” réteg, amely a lekérdezések eredményét
+  ugyanabba a formába teszi, mint a CSV-k (ugyanazok az oszlopnevek), így a mostani
+  importer-modulok, ellenőrzések és a ⚠ oldal változatlanul maradnak; exportonként
+  választható, hogy CSV-ből vagy SQL-ből jön.
+- **Biztonság:** a jelszó csak `.env`-ben / Docker secretben, csak olvasási jog, időkorlát
+  és sorlimit a lekérdezéseken.
 
 ## Könyvelési export bevezetése
 

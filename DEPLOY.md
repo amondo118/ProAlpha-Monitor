@@ -294,6 +294,8 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
 - **v4.10 (cikkfajta a cikkszám elejéből):** új `[cikkszam_fajtak]` és `[cikkszam_tar]` lista a
   `kodlistak.toml`-ban. Ha új cikkszám-kezdet jelenik meg, a ⚠ oldal jelzi; ide kell beírni.
+- **v4.11 (egységtömeg):** a késztermékeknél (91…) a Cikkek táblában és a cikk lapján az
+  egységtömeg grammban, kerekítés nélkül (a `Tömeg/RME` oszlopból). Beállítani nem kell semmit.
 - **Ellenőrzés:** a ⚠ oldal alján a „Verzió: oldal v2.x · importer v2.x” sor (a két szám egyezzen). Ha a kettő
   eltér, valamelyik konténer nem épült újra.
 

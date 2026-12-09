@@ -45,6 +45,8 @@ function buildFormatters() {
     },
     axis: (v) => nf({ notation: "compact", maximumFractionDigits: 1 }).format(v),
     num: (v) => (v == null ? "" : nf({ maximumFractionDigits: 2 }).format(v)),
+    // a number with all its decimals, not rounded (e.g. 1,4 or 123,45678)
+    exact: (v) => (v == null ? "" : nf({ maximumFractionDigits: 20 }).format(v)),
     pct: (v) => (v == null || !isFinite(v) ? "–" : nf({ style: "percent", maximumFractionDigits: 1 }).format(v)),
     signedPct: (v) => (v == null || !isFinite(v) ? "–" : nf({ style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" }).format(v)),
     date: (iso) => (iso ? new Date(iso.slice(0, 10) + "T00:00:00").toLocaleDateString(loc) : ""),

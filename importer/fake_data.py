@@ -431,7 +431,7 @@ def write_articles(path, customers, columns, seed=14):
         v = {"id": f"{prefix}{n[prefix]:06d}", "name1": name1, "name2": name2, "name3": "", "old_code": old, "kind": cf,
              "group": ccs, "branch": branch, "unit": unit, "search_term": search[:12], "selection": name[:20],
              "manager": manager, "stats": "Vezet", "batch": "kt-02" if prefix == "91" else "aa-02",
-             "weight": hu_amount(weight) if weight else "0,0000", "volume": "1,000", "material": "", "origin_country": "HU",
+             "weight": f"{weight:.4f}".replace(".", ",") if weight else "0,0000", "volume": "1,000", "material": "", "origin_country": "HU",
              "archived": "N", "created": "2026.04.14", "creator": "admin", "changed": "2026.11.12", "changer": "admin"}
         v.update(extra or {})
         row = [""] * len(head)
@@ -447,7 +447,7 @@ def write_articles(path, customers, columns, seed=14):
         for k in range(r.randint(1, 6)):
             shape = r.choice(shapes)
             name = f"{shape.capitalize()} {r.randint(2, 24)} fészkes {r.choice(['natúr', 'fekete', 'víztiszta', 'fehér'])} {r.randint(100, 999)}g"
-            add("91", "9", ccs, branch, name, cust, f"KT{cid[-4:]}{k:03d}", "0", manager, round(r.uniform(0.005, 0.2), 4),
+            add("91", "9", ccs, branch, name, cust, f"KT{cid[-4:]}{k:03d}", "0", manager, 0 if r.random() < 0.06 else round(r.uniform(0.0008, 0.2), 4),
                 {"name3": str(r.randint(100000, 999999)) if r.random() < 0.3 else ""})
     for mat in ("PET", "PS", "PP", "ABS", "PE"):
         for color, code in colors:

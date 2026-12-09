@@ -19,6 +19,7 @@ or the same everywhere) is not read. Per article:
 """
 
 import datasets
+from decimal import Decimal
 
 
 def join_name(parts):
@@ -36,6 +37,14 @@ def join_name(parts):
             out = f"{out} {p}" if out else p
         prev = part or ""
     return out
+
+
+def grams(kg):
+    """Weight of one stock unit in grams, exactly (kg × 1000 on the decimal digits, no float noise); 0 or none: None."""
+    if not kg:
+        return None
+    g = (Decimal(repr(kg)) * 1000).normalize()
+    return int(g) if g == g.to_integral_value() else float(g)
 
 
 def by_prefix(number, table):
@@ -97,6 +106,7 @@ def build_articles(path, cfg):
             "manager": managers.get(user.casefold(), user) or None, "manager_user": user or None,
             "batch": r.get("batch"),
             "weight": r.get("weight") or None,
+            "grams": grams(r.get("weight")),
             "volume": r.get("volume") if r.get("volume") not in (None, 0, 1) else None,   # 1 dm³ is the default
             "material": r.get("material"), "origin_country": r.get("origin_country"),
             "created": r.get("created"), "creator": r.get("creator"),

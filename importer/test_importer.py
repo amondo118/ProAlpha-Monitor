@@ -708,6 +708,18 @@ class ArticlesTest(Base):
         self.assertEqual((source["rows"], source["skipped_blocked"], source["skipped_bad"], source["nostats"]), (2, 1, 1, 1))
         self.assertEqual(sum("more than once" in str(w) for w in warnings), 1)
 
+    def test_grams(self):
+        import articles
+        path = self.write("cikkek.csv", self.HEADER + ["Tömeg/RME"], [
+            ["91000101", "Tálca", "", "", "", "9", "", "", "0", "", "", "", "", "0,3431"],
+            ["91000102", "Betét", "", "", "", "9", "", "", "0", "", "", "", "", "0,0014"],
+            ["91000103", "Doboz", "", "", "", "9", "", "", "0", "", "", "", "", "1,0000"],
+            ["91000104", "Fedél", "", "", "", "9", "", "", "0", "", "", "", "", "0,0000"],
+            ["91000105", "Tető", "", "", "", "9", "", "", "0", "", "", "", "", "0,12345678"],
+        ], delimiter=";", encoding="utf-8")
+        data, _, _ = articles.build_articles(path, self.cfg)
+        self.assertEqual([a.get("grams") for a in data["articles"]], [343.1, 1.4, 1000, None, 123.45678])   # not rounded
+
     def test_type_by_number_start(self):
         import articles
         path = self.write("cikkek.csv", self.HEADER, [
