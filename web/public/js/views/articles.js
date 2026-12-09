@@ -66,24 +66,34 @@ function renderArticles(main) {
   ].join(""), (host) => {
     const words = searchWords(p.get("q") || "");
     const kind = p.get("kind"), state = ART_STATES.find(([k]) => k === p.get("state"));
+    // the unit weight filter is only for Késztermék: hidden (and cleared) for any other kind
+    const wSel = main.querySelector('[data-param="w"]');
+    if (kind !== ART_FINISHED && p.get("w")) setParams({ w: "" });
+    if (wSel) { wSel.style.display = kind === ART_FINISHED ? "" : "none"; wSel.value = p.get("w") || ""; }
+    const w = p.get("w");
     // everything but the kind and state filters: the tiles count within this, so clicking one doesn't empty the others
     const base = all.filter((a) => (!words.length || searchMatch(words, a._s))
       && (!p.get("group") || a.groupPath.includes(p.get("group")))
       && (!p.get("branch") || a.branchPath.includes(p.get("branch")))
       && (!p.get("pm") || a.manager === p.get("pm"))
-      && (!p.get("cf") || a.kind_code === p.get("cf"))
-      && (!p.get("w") || (isFinished(a) && (p.get("w") === "set" ? !!a.grams : !a.grams))));
+      && (!p.get("cf") || a.kind_code === p.get("cf")));
     const rows = base.filter((a) => (!kind || (kind === "made" ? a.made === true : kind === "bought" ? a.made === false : a.type_code === kind))
-      && (!state || state[1](a)));
+      && (!state || state[1](a))
+      && (!w || (isFinished(a) && (w === "set" ? !!a.grams : !a.grams))));
     const n = (f) => base.filter(f).length;
     // clickable tiles: all, then one per type (number start); each sets the kind filter (again: off)
     const tiles = [
       { label: t("art.kpi.all"), count: base.length, sub: base.length === all.length ? t("art.kpi.allSub") : t("art.kpi.ofAll", { n: F.num(all.length) }),
-        set: { kind: "", state: "" }, on: !kind && !state },
-      ...types.map((c) => ({ label: typeName(c), count: n((a) => a.type_code === c), sub: t("art.kpi.start", { c }), set: { kind: c, state: "" }, on: kind === c })),
+        set: { kind: "", state: "", w: "" }, on: !kind && !state },
+      ...types.flatMap((c) => [
+        { label: typeName(c), count: n((a) => a.type_code === c), sub: t("art.kpi.start", { c }), set: { kind: c, state: "", w: "" }, on: kind === c && w !== "empty" },
+        // right after Késztermék: how many have no unit weight (0 g)
+        ...(c === ART_FINISHED ? [{ label: t("art.kpi.noGrams"), count: n((a) => isFinished(a) && !a.grams), sub: t("art.kpi.noGramsSub"), unit: true,
+          set: { kind: ART_FINISHED, state: "", w: "empty" }, on: kind === ART_FINISHED && w === "empty" }] : []),
+      ]),
     ];
     const tileHtml = (x, i) => `<a class="kpi${x.on ? " hl" : ""}" href="#articles" data-arttile="${i}" aria-pressed="${x.on}">
-      <div class="label">${esc(x.label)}</div><div class="value">${esc(F.num(x.count))}</div><div class="sub">${esc(x.sub)}</div></a>`;
+      <div class="label"${x.unit ? ' style="text-transform:none"' : ""}>${esc(x.label)}</div><div class="value">${esc(F.num(x.count))}</div><div class="sub">${esc(x.sub)}</div></a>`;
     // how many articles per group / branch / product manager (the first level of the trees), click: filter
     const by = (label, keyOf, param) => {
       const m = new Map();
@@ -134,7 +144,7 @@ function renderArticles(main) {
     if (!tile && !bar) return;
     e.preventDefault();
     const x = tile && results._artTiles[+tile.dataset.arttile];
-    const set = tile ? (x.on && +tile.dataset.arttile ? { kind: "", state: "" } : x.set) : { [bar.dataset.artset]: bar.dataset.artval };
+    const set = tile ? (x.on && +tile.dataset.arttile ? { kind: "", state: "", w: "" } : x.set) : { [bar.dataset.artset]: bar.dataset.artval };
     setParams({ ...set, v: "" });
     if (bar) try { localStorage.setItem("artView", "list"); } catch { /* no storage */ }
     for (const [k, v] of Object.entries(set)) {
