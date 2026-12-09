@@ -222,7 +222,7 @@ figures are not shown, and articles are not linked to invoices (yet).
 | search term, selection | `Keresőfogalom`, `Kiválasztás` | |
 | left out | `Megnevezés3` / `Kiválasztás` / `Keresőfogalom` = `ZÁROLT`, `Arch`; `Megnevezés4` = `hibás cikkszám` | blocked and bad articles are skipped, only counted (⚠ page) |
 | no statistics | `Vevőstat.` = Nem vezet | kept, flagged |
-| unit weight | `Tömeg/RME` | kg in the export, shown in grams, not rounded (0,0014 kg → 1,4 g/db); for Késztermék (91…) it is a table column and replaces the unit on the article page; 0 counts as missing: a "0 g" tile counts them, and the unit weight filter appears with the Késztermék kind |
+| unit weight | `Tömeg/RME` | kg in the export, shown in grams, not rounded (0,0014 kg → 1,4 g/db); for Késztermék (91…) it is a table column and replaces the unit on the article page; 0 counts as missing: red in the table, exactly 1000 g yellow (probably a default); the unit weight filter appears with the Késztermék kind |
 
 The tab lists and filters them (kind, made / bought, group and business line trees,
 product manager, statistics), clickable tiles and an Items / Breakdown switch (remembered); each article has its own page, and the

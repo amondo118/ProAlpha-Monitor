@@ -85,15 +85,10 @@ function renderArticles(main) {
     const tiles = [
       { label: t("art.kpi.all"), count: base.length, sub: base.length === all.length ? t("art.kpi.allSub") : t("art.kpi.ofAll", { n: F.num(all.length) }),
         set: { kind: "", state: "", w: "" }, on: !kind && !state },
-      ...types.flatMap((c) => [
-        { label: typeName(c), count: n((a) => a.type_code === c), sub: t("art.kpi.start", { c }), set: { kind: c, state: "", w: "" }, on: kind === c && w !== "empty" },
-        // right after Késztermék: how many have no unit weight (0 g)
-        ...(c === ART_FINISHED ? [{ label: t("art.kpi.noGrams"), count: n((a) => isFinished(a) && !a.grams), sub: t("art.kpi.noGramsSub"), unit: true,
-          set: { kind: ART_FINISHED, state: "", w: "empty" }, on: kind === ART_FINISHED && w === "empty" }] : []),
-      ]),
+      ...types.map((c) => ({ label: typeName(c), count: n((a) => a.type_code === c), sub: t("art.kpi.start", { c }), set: { kind: c, state: "", w: "" }, on: kind === c })),
     ];
     const tileHtml = (x, i) => `<a class="kpi${x.on ? " hl" : ""}" href="#articles" data-arttile="${i}" aria-pressed="${x.on}">
-      <div class="label"${x.unit ? ' style="text-transform:none"' : ""}>${esc(x.label)}</div><div class="value">${esc(F.num(x.count))}</div><div class="sub">${esc(x.sub)}</div></a>`;
+      <div class="label">${esc(x.label)}</div><div class="value">${esc(F.num(x.count))}</div><div class="sub">${esc(x.sub)}</div></a>`;
     // how many articles per group / branch / product manager (the first level of the trees), click: filter
     const by = (label, keyOf, param) => {
       const m = new Map();
@@ -165,8 +160,9 @@ function articleColumns() {
     { key: "kind", label: t("art.col.kind"), value: (a) => artType(a),
       html: (a) => `${esc(artType(a))}<span class="cell-sub">${esc(madeLabel(a))}</span>` },
     { key: "cf", label: t("art.col.cf"), value: (a) => artCf(a), html: (a) => esc(a.kind || a.kind_code || ""), wrap: true },
-    { key: "grams", label: t("art.col.grams"), value: (a) => (isFinished(a) ? a.grams ?? "" : ""), num: true,
-      html: (a) => (isFinished(a) ? (a.grams ? esc(gramsText(a)) : `<span class="muted">–</span>`) : "") },
+    { key: "grams", label: t("art.col.grams"), value: (a) => (isFinished(a) ? a.grams ?? 0 : ""), num: true,
+      html: (a) => (!isFinished(a) ? "" : !a.grams ? `<span class="pill bad" title="${esc(t("art.w.empty"))}">0 g/${esc(a.unit || "db")}</span>`
+        : a.grams === 1000 ? `<span class="pill warn" title="${esc(t("art.w.default"))}">${esc(gramsText(a))}</span>` : esc(gramsText(a))) },
     { key: "group", label: t("art.col.group"), value: (a) => a.group || "", wrap: true,
       html: (a) => `<span title="${esc(treePath(a.groupPath, g))}">${esc(a.group || a.group_code || "")}</span><span class="cell-sub">${esc(g[a.groupPath[1]] || "")}</span>` },
     { key: "branch", label: t("art.col.branch"), value: (a) => a.branch || "", wrap: true,
