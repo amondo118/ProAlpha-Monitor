@@ -10,6 +10,13 @@ view only). Everyone sees all the data; the roles only limit what one can do.
 Accounts are created only from an invitation link: one use, bound to one e-mail address,
 valid for INVITE_HOURS. The server keeps only the SHA-256 of links and session tokens.
 
+E-mail (mailer.py): invitations, password resets (also "forgot password" on the sign-in
+page) and problem reports go out from a noreply address when SMTP is set in .env;
+without it the links are shown to copy, as before.
+
+Problem reports (tickets): anyone signed in can report a bug, wrong data or an idea; every
+admin gets a mail, the reporter gets one when the status changes or an admin answers.
+
 Command line (in the container):
     python auth.py                      run the server
     python auth.py create-admin EMAIL   print a registration link for an admin
@@ -31,6 +38,8 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+
+import mailer
 
 DB_PATH = os.environ.get("DB_PATH", "/data/auth.db")
 PORT = int(os.environ.get("PORT", "8000"))
@@ -72,9 +81,25 @@ CREATE TABLE IF NOT EXISTS dunning (
   id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, user TEXT NOT NULL, user_name TEXT, customer TEXT NOT NULL,
   items TEXT NOT NULL, lang TEXT, template TEXT, recipient TEXT);
 CREATE INDEX IF NOT EXISTS dunning_customer ON dunning(customer);
+CREATE TABLE IF NOT EXISTS forgot (email TEXT NOT NULL, ip TEXT, ts INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tickets (
+  id INTEGER PRIMARY KEY, created INTEGER NOT NULL, updated INTEGER NOT NULL, kind TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new', title TEXT NOT NULL, body TEXT NOT NULL, context TEXT NOT NULL DEFAULT '{}',
+  user_id INTEGER NOT NULL, user_email TEXT NOT NULL, user_name TEXT NOT NULL, lang TEXT NOT NULL DEFAULT 'hu');
+CREATE TABLE IF NOT EXISTS ticket_notes (
+  id INTEGER PRIMARY KEY, ticket_id INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE, ts INTEGER NOT NULL,
+  user_email TEXT NOT NULL, user_name TEXT NOT NULL, text TEXT NOT NULL DEFAULT '',
+  status_from TEXT, status_to TEXT, internal INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS ticket_notes_ticket ON ticket_notes(ticket_id);
 """
 LANGS = ("hu", "en", "de")          # dunning letter languages (config/felszolitas.toml)
 CAN_DUN = ("admin", "vezeto")       # who may dun and edit letter templates
+MAIL_LANGS = ("hu", "en")           # languages of the system mails (mailer.TEXTS)
+TICKET_KINDS = ("bug", "data", "idea")
+TICKET_STATUSES = ("new", "progress", "fixed", "rejected")
+TICKET_CONTEXT = {"url": 500, "view": 40, "version": 20, "data_time": 40, "browser": 300, "warnings": 10, "lang": 5, "screen": 20}
+TICKETS_PER_HOUR = 10
+FORGOT_PER_EMAIL, FORGOT_PER_IP = 3, 10   # "forgot password" requests an hour
 
 
 class ApiError(Exception):
@@ -97,6 +122,7 @@ def init_db():
     con = db()
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMA)
+    con.executescript(mailer.SCHEMA)
     # added in v4.5: the user's default letter template per language ({"hu": 3, "en": null, ...})
     if "default_templates" not in {r[1] for r in con.execute("PRAGMA table_info(users)")}:
         con.execute("ALTER TABLE users ADD COLUMN default_templates TEXT NOT NULL DEFAULT '{}'")
@@ -209,6 +235,126 @@ def public_user(u):
             "created": u["created"], "last_login": u["last_login"], "invited_by": u["invited_by"]}
 
 
+# ---------- mails ----------
+
+def mail_lang(v):
+    return v if v in MAIL_LANGS else "hu"
+
+
+def mail_link(con, kind, email, token, expires, lang, by=None, role=None):
+    """Queue an invitation or reset mail. -> True if queued (mail switched on)."""
+    tx = mailer.texts(lang)
+    vars = {"link": mailer.link(f"auth/register?t={token}"), "until": mailer.when(expires), "email": email,
+            "by": by or "ProAlpha Monitor", "role": mailer.ROLE_NAMES[lang].get(role, role or "")}
+    return mailer.queue(con, kind, email, tx[f"{kind}_subject"], tx[kind].format(**vars))
+
+
+def admins(con):
+    return con.execute("SELECT email, name FROM users WHERE role='admin' AND status='active'").fetchall()
+
+
+# ---------- problem reports ----------
+
+def ticket_out(con, t, admin):
+    notes = con.execute("SELECT * FROM ticket_notes WHERE ticket_id=? ORDER BY id", (t["id"],)).fetchall()
+    return {**{k: t[k] for k in ("id", "created", "updated", "kind", "status", "title", "body", "user_email", "user_name")},
+            "context": json.loads(t["context"] or "{}"),
+            "notes": [{"ts": n["ts"], "user_email": n["user_email"], "user_name": n["user_name"], "text": n["text"],
+                       "status_from": n["status_from"], "status_to": n["status_to"], "internal": bool(n["internal"])}
+                      for n in notes if admin or not n["internal"]]}
+
+
+def ticket_text(body, key, n, required=True):
+    v = body.get(key)
+    v = v.strip() if isinstance(v, str) else ""
+    if (required and not v) or len(v) > n:
+        raise ApiError(400, "bad_ticket")
+    return v
+
+
+def ticket_api(con, method, path, body, user, ip):
+    """Problem reports; None if the path is not one of them."""
+    who = user["email"] if user else None
+    if method == "GET" and path == "/auth/api/tickets":
+        u = require(user)
+        admin = u["role"] == "admin"
+        rows = con.execute("SELECT * FROM tickets" + ("" if admin else " WHERE user_id=?") + " ORDER BY id DESC LIMIT 2000",
+                           () if admin else (u["id"],)).fetchall()
+        return 200, {"tickets": [ticket_out(con, t, admin) for t in rows], "admin": admin}, None
+
+    if method == "POST" and path == "/auth/api/tickets":
+        u = require(user)
+        kind = body.get("kind")
+        if kind not in TICKET_KINDS:
+            raise ApiError(400, "bad_ticket")
+        title, text = ticket_text(body, "title", 150), ticket_text(body, "body", 5000)
+        ctx = body.get("context") if isinstance(body.get("context"), dict) else {}
+        ctx = {k: str(ctx[k])[:n] for k, n in TICKET_CONTEXT.items() if ctx.get(k) not in (None, "")}   # only known, short fields
+        t = now()
+        if con.execute("SELECT COUNT(*) FROM tickets WHERE user_id=? AND created>?", (u["id"], t - 3600)).fetchone()[0] >= TICKETS_PER_HOUR:
+            raise ApiError(429, "too_many")
+        lang = mail_lang(body.get("lang"))
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            tid = con.execute("INSERT INTO tickets(created,updated,kind,title,body,context,user_id,user_email,user_name,lang) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                              (t, t, kind, title, text, json.dumps(ctx), u["id"], u["email"], u["name"], lang)).lastrowid
+            for a in admins(con):
+                tx = mailer.texts(lang)
+                mailer.queue(con, "ticket", a["email"],
+                             tx["ticket_subject"].format(id=tid, kind=tx["kinds"][kind], title=title),
+                             tx["ticket_new"].format(who=f"{u['name']} <{u['email']}>", kind=tx["kinds"][kind], title=title, body=text,
+                                                     page=ctx.get("url", "–"), version=ctx.get("version", "–"), link=mailer.link(f"#tickets?id={tid}")),
+                             reply_to=u["email"])
+            log(con, who, "ticket", f"#{tid} {title[:60]}", ip)
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+        return 200, {"id": tid, "mailed": mailer.ENABLED}, None
+
+    m = re.fullmatch(r"/auth/api/tickets/(\d+)", path)
+    if method == "POST" and m:
+        u = require(user)
+        tk = con.execute("SELECT * FROM tickets WHERE id=?", (int(m[1]),)).fetchone()
+        admin = u["role"] == "admin"
+        if tk is None or (not admin and tk["user_id"] != u["id"]):
+            raise ApiError(404, "not_found")
+        status = body.get("status") or tk["status"]
+        if status not in TICKET_STATUSES or (status != tk["status"] and not admin):
+            raise ApiError(400 if status not in TICKET_STATUSES else 403, "bad_value" if status not in TICKET_STATUSES else "forbidden")
+        note = ticket_text(body, "note", 5000, required=False)
+        internal = bool(body.get("internal")) and admin
+        if not note and status == tk["status"]:
+            raise ApiError(400, "bad_ticket")
+        t = now()
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            changed = status != tk["status"]
+            con.execute("INSERT INTO ticket_notes(ticket_id,ts,user_email,user_name,text,status_from,status_to,internal) VALUES(?,?,?,?,?,?,?,?)",
+                        (tk["id"], t, u["email"], u["name"], note, tk["status"] if changed else None, status if changed else None, int(internal)))
+            con.execute("UPDATE tickets SET status=?, updated=? WHERE id=?", (status, t, tk["id"]))
+            tx = mailer.texts(tk["lang"])
+            subject = tx["ticket_subject"].format(id=tk["id"], kind=tx["kinds"][tk["kind"]], title=tk["title"])
+            link = mailer.link(f"#tickets?id={tk['id']}")
+            if admin and not internal and tk["user_id"] != u["id"]:   # tell the reporter
+                body_txt = (tx["ticket_status"].format(id=tk["id"], title=tk["title"], status=tx["statuses"][status],
+                                                       note=f"{u['name']}:\n{note}\n\n" if note else "", link=link) if changed
+                            else tx["ticket_note"].format(id=tk["id"], title=tk["title"], who=u["name"], text=note, link=link))
+                mailer.queue(con, "ticket", tk["user_email"], subject, body_txt)
+            if not admin:   # the reporter wrote: tell the admins
+                for a in admins(con):
+                    mailer.queue(con, "ticket", a["email"], subject,
+                                 tx["ticket_note"].format(id=tk["id"], title=tk["title"], who=f"{u['name']} <{u['email']}>", text=note, link=link),
+                                 reply_to=u["email"])
+            log(con, who, "ticket_status" if changed else "ticket_note", f"#{tk['id']}" + (f" → {status}" if changed else ""), ip)
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+        return 200, {"ok": True}, None
+    return None
+
+
 # ---------- API ----------
 
 def require(user, *roles):
@@ -224,8 +370,35 @@ def api(con, method, path, body, user, ip):
     who = user["email"] if user else None
     if method == "GET" and path == "/auth/api/me":
         u = require(user)
+        new_tickets = con.execute("SELECT COUNT(*) FROM tickets WHERE status='new'").fetchone()[0] if u["role"] == "admin" else None
         return 200, {**public_user(u), "mail_client": u["mail_client"], "can_invite": list(CAN_INVITE[u["role"]]),
-                     "default_templates": json.loads(u["default_templates"] or "{}")}, None
+                     "default_templates": json.loads(u["default_templates"] or "{}"), "mail": mailer.ENABLED,
+                     "tickets_new": new_tickets}, None
+
+    if method == "GET" and path == "/auth/api/config":   # public: what the sign-in page may offer
+        return 200, {"forgot": mailer.ENABLED, "invite_hours": round(INVITE_TTL / 3600)}, None
+
+    if method == "POST" and path == "/auth/api/forgot":
+        # The same answer whether the address has an account or not (nobody can probe for
+        # accounts); at most a few requests an hour per address and per IP.
+        if not mailer.ENABLED:
+            raise ApiError(503, "no_mail")
+        email = (body.get("email") or "").strip().lower() if isinstance(body.get("email"), str) else ""
+        t = now()
+        con.execute("DELETE FROM forgot WHERE ts < ?", (t - 3600,))
+        if (con.execute("SELECT COUNT(*) FROM forgot WHERE email=?", (email,)).fetchone()[0] >= FORGOT_PER_EMAIL
+                or con.execute("SELECT COUNT(*) FROM forgot WHERE ip=?", (ip,)).fetchone()[0] >= FORGOT_PER_IP):
+            log(con, email or "?", "forgot_limited", ip=ip)
+            return 200, {"ok": True}, None
+        con.execute("INSERT INTO forgot VALUES(?,?,?)", (email, ip, t))
+        u = con.execute("SELECT * FROM users WHERE email=? AND status='active'", (email,)).fetchone() if EMAIL_RE.match(email) else None
+        if u:
+            token, expires = new_link(con, "reset", u["email"], None, "(elfelejtett jelszó)")
+            mail_link(con, "reset", u["email"], token, expires, mail_lang(body.get("lang")))
+            log(con, u["email"], "forgot", ip=ip)
+        else:
+            log(con, email or "?", "forgot_unknown", ip=ip)
+        return 200, {"ok": True}, None
 
     if method == "POST" and path == "/auth/api/login":
         email = (body.get("email") or "").strip().lower() if isinstance(body.get("email"), str) else ""
@@ -336,8 +509,9 @@ def api(con, method, path, body, user, ip):
         if con.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
             raise ApiError(409, "account_exists")
         token, expires = new_link(con, "invite", email, role, who)
-        log(con, who, "invite", f"{email} ({role})", ip)
-        return 200, {"token": token, "expires": expires, "email": email, "role": role}, None
+        mailed = bool(body.get("send")) and mail_link(con, "invite", email, token, expires, mail_lang(body.get("lang")), u["name"], role)
+        log(con, who, "invite_mailed" if mailed else "invite", f"{email} ({role})", ip)
+        return 200, {"token": token, "expires": expires, "email": email, "role": role, "mailed": mailed}, None
 
     m = re.fullmatch(r"/auth/api/invites/(\d+)/revoke", path)
     if method == "POST" and m:
@@ -359,8 +533,9 @@ def api(con, method, path, body, user, ip):
             raise ApiError(404, "not_found")
         if m[2]:
             token, expires = new_link(con, "reset", target["email"], None, who)
-            log(con, who, "reset_link", target["email"], ip)
-            return 200, {"token": token, "expires": expires, "email": target["email"]}, None
+            mailed = bool(body.get("send")) and mail_link(con, "reset", target["email"], token, expires, mail_lang(body.get("lang")))
+            log(con, who, "reset_mailed" if mailed else "reset_link", target["email"], ip)
+            return 200, {"token": token, "expires": expires, "email": target["email"], "mailed": mailed}, None
         if target["id"] == u["id"]:
             raise ApiError(400, "not_self")   # an admin can't lock themselves out
         if "role" in body:
@@ -440,6 +615,32 @@ def api(con, method, path, body, user, ip):
         rows = con.execute("SELECT ts, actor, action, target, ip FROM log ORDER BY id DESC LIMIT 300").fetchall()
         return 200, {"log": [dict(r) for r in rows]}, None
 
+    # ---- outgoing mail: settings, queue, test (admin) ----
+    if method == "GET" and path == "/auth/api/mail":
+        require(user, "admin")
+        rows = con.execute("SELECT id, created, kind, to_addr, subject, status, attempts, last_error, sent FROM outbox ORDER BY id DESC LIMIT 200")
+        return 200, {"settings": mailer.settings(), "outbox": [dict(r) for r in rows]}, None
+
+    if method == "POST" and path == "/auth/api/mail/test":
+        u = require(user, "admin")
+        if not mailer.ENABLED:
+            raise ApiError(503, "no_mail")
+        to = norm_email(body.get("to") or u["email"])
+        tx = mailer.texts(mail_lang(body.get("lang")))
+        mailer.queue(con, "test", to, tx["test_subject"], tx["test"].format(by=u["name"], link=mailer.link("")))
+        log(con, who, "mail_test", to, ip)
+        return 200, {"ok": True}, None
+
+    m = re.fullmatch(r"/auth/api/mail/(\d+)/retry", path)
+    if method == "POST" and m:
+        require(user, "admin")
+        if not con.execute("UPDATE outbox SET status='queued', next_try=?, attempts=0 WHERE id=? AND status='failed'", (now(), int(m[1]))).rowcount:
+            raise ApiError(404, "not_found")
+        return 200, {"ok": True}, None
+
+    r = ticket_api(con, method, path, body, user, ip)
+    if r is not None:
+        return r
     raise ApiError(404, "not_found")
 
 
@@ -570,7 +771,8 @@ def main():
     if len(sys.argv) > 1:
         sys.exit(cli(sys.argv[1:]))
     init_db()
-    print(f"auth listening on :{PORT} (database {DB_PATH})", flush=True)
+    mailer.start(db)
+    print(f"auth listening on :{PORT} (database {DB_PATH}); mail {'on: ' + mailer.SMTP_HOST if mailer.ENABLED else 'off (links to copy)'}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
 
 

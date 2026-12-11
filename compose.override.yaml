@@ -14,3 +14,17 @@ services:
       # Sample accounts for development: admin@minta.hu, vezeto@minta.hu,
       # ugyintezo@minta.hu, password minta1234. Never in production.
       DEV_USERS: "1"
+      # Mail goes to Mailpit, never out: read it at http://localhost:8025
+      SITE_URL: "http://localhost:${WEB_PORT:-8080}"
+      MAIL_FROM: "ProAlpha Monitor <noreply@minta.hu>"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_TLS: none
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+
+  # Development only: catches every outgoing mail (web view on port 8025)
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "8025:8025"

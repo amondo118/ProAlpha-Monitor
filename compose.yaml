@@ -29,6 +29,15 @@ services:
       SESSION_IDLE_HOURS: "${SESSION_IDLE_HOURS:-12}"
       SESSION_MAX_DAYS: "${SESSION_MAX_DAYS:-7}"
       INVITE_HOURS: "${INVITE_HOURS:-48}"
+      # E-mail from a noreply address (invitations, password resets, problem reports).
+      # Off until SITE_URL, MAIL_FROM and SMTP_HOST are set in .env (see .env.example).
+      SITE_URL: "${SITE_URL:-}"
+      MAIL_FROM: "${MAIL_FROM:-}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_TLS: "${SMTP_TLS:-starttls}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
     volumes:
       - auth-data:/data      # accounts (SQLite): back it up, never commit it
       - /etc/localtime:/etc/localtime:ro

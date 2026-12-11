@@ -292,6 +292,9 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v4.12 (e-mail, elfelejtett jelszó, hibabejelentés):** új `.env` sorok a levélküldéshez
+  (lásd 7b); beállítás nélkül is frissíthető, akkor a levelek nem mennek ki. Új adatbázis-
+  táblák (automatikusan jönnek létre). Az nginx konfiguráció is változott: `web` újraépül.
 - **v4.10 (cikkfajta a cikkszám elejéből):** új `[cikkszam_fajtak]` és `[cikkszam_tar]` lista a
   `kodlistak.toml`-ban. Ha új cikkszám-kezdet jelenik meg, a ⚠ oldal jelzi; ide kell beírni.
 - **v4.11 (egységtömeg):** a késztermékeknél (91…) a Cikkek táblában és a cikk lapján az
@@ -420,6 +423,32 @@ Hibás config esetén az importer a naplóba írja a hibát, és a legutóbbi j�
 - **Biztonság:** 5 hibás jelszó után az adott fiók 15 percre zárolódik; 12 óra
   tétlenség után, és legkésőbb 7 nap múlva újra be kell lépni (`.env`:
   `SESSION_IDLE_HOURS`, `SESSION_MAX_DAYS`).
+- **E-mail (noreply):** a meghívó, az új jelszó link, az „Elfelejtett jelszó” és a
+  hibabejelentések e-mailjei. Amíg nincs beállítva, minden a régi módon működik (másolható
+  link), és a belépő oldalon nincs „Elfelejtett jelszó”. Beállítás a `.env`-ben (az
+  `.env.example` alján a minta), az adatokat az IT adja:
+
+  ```
+  SITE_URL=http://szerver-cime:100
+  MAIL_FROM=ProAlpha Monitor <noreply@ceg.hu>
+  SMTP_HOST=smtp.ceg.hu
+  SMTP_PORT=587
+  SMTP_TLS=starttls
+  SMTP_USER=noreply@ceg.hu
+  SMTP_PASSWORD=...
+  ```
+
+  A `SITE_URL` az a cím, ahogy a felhasználók megnyitják az oldalt (alútvonallal együtt,
+  pl. `http://szerver/proalpha`); a levelekben lévő linkek erre mutatnak. Belső relay-nél
+  (jelszó nélkül, a szerver IP-címe alapján) `SMTP_PORT=25`, `SMTP_TLS=none`, a
+  felhasználó és a jelszó üres. Microsoft 365-nél a jelszavas SMTP helyett „SMTP relay
+  connector” javasolt. A feladó domainjén legyen SPF/DKIM, különben a levelek spambe
+  kerülhetnek. A szervernek ki kell jutnia a levelezőszerver portjára (587/465/25).
+  Módosítás után: `sudo docker compose -f compose.yaml -f compose.prod.yaml up -d auth`.
+  Ellenőrzés: Beállítások › **E-mail küldés** › „Próbalevél”; a kimenő levelek
+  állapota (elküldve / sorban / sikertelen, a hibaüzenettel) ugyanott látszik.
+- **Hibabejelentések:** a felső sáv zászló ikonja; minden admin e-mailt kap róla. Az
+  adminok a Bejelentések oldalon állítják az állapotot.
 - **HTTPS:** most nincs. Belső hálózaton elfogadható, de a jelszó titkosítás nélkül megy
   át a hálózaton. Ha később lesz tanúsítvány (pl. a céges belső tanúsítványkiadótól), az
   Apache-ba kerül, és a `.env`-ben `COOKIE_SECURE=1`.

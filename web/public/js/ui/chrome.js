@@ -74,6 +74,8 @@ function renderTabs() {
       ${can("status") ? `<a href="#status" class="tab-icon${st.stale ? " bad" : st.count ? " warn" : ""}"${active === "status" ? ' aria-current="page"' : ""}
         title="${esc(`${t("nav.status")}: ${label}`)}" aria-label="${esc(`${t("nav.status")}: ${label}`)}">${WARN_ICON}${
         st.count || st.stale ? `<span class="count">${st.stale && !st.count ? "!" : esc(F.num(st.count))}</span>` : ""}</a>` : ""}
+      ${S.user ? `<a href="#tickets" data-report class="tab-icon${can("tickets") && S.user.tickets_new ? " bad" : ""}"${active === "tickets" ? ' aria-current="page"' : ""}
+        title="${esc(t("tk.icon"))}" aria-label="${esc(t("tk.icon"))}">${FLAG_ICON}${can("tickets") && S.user.tickets_new ? `<span class="count">${esc(F.num(S.user.tickets_new))}</span>` : ""}</a>` : ""}
       <a href="#help" class="tab-icon"${active === "help" ? ' aria-current="page"' : ""} title="${esc(t("nav.help"))}" aria-label="${esc(t("nav.help"))}">${HELP_ICON}</a>
       <a href="#settings" class="tab-icon"${active === "settings" ? ' aria-current="page"' : ""} title="${esc(t("nav.settings"))}" aria-label="${esc(t("nav.settings"))}">${GEAR_ICON}</a>
     </span>`;

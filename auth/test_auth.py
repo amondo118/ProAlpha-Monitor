@@ -242,3 +242,173 @@ class AuthTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MailTest(unittest.TestCase):
+    """E-mail switched on (as with SMTP set in .env): what goes into the outbox."""
+
+    @classmethod
+    def setUpClass(cls):
+        auth.init_db()
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), auth.Handler)
+        cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        con = auth.db()
+        token, _ = auth.new_link(con, "invite", "mailboss@example.com", "admin", None)
+        con.close()
+        cls.admin = Client(cls.base)
+        assert cls.admin.call("POST", "/auth/api/register", {"t": token, "name": "Mail Boss", "password": "admin-pass"})[0] == 200
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def register(self, token, name="X", password="password1"):
+        c = Client(self.base)
+        return c, c.call("POST", "/auth/api/register", {"t": token, "name": name, "password": password})
+
+    def admin_emails(self):
+        con = auth.db()
+        e = {r["email"] for r in auth.admins(con)}
+        con.close()
+        return e
+
+    def setUp(self):
+        import mailer
+        self.mailer = mailer
+        self._saved = (mailer.ENABLED, mailer.SITE_URL, mailer.MAIL_FROM)
+        mailer.ENABLED, mailer.SITE_URL, mailer.MAIL_FROM = True, "https://pam.example.com/sub", "ProAlpha Monitor <noreply@example.com>"
+        con = auth.db()
+        con.execute("DELETE FROM outbox")
+        con.execute("DELETE FROM forgot")
+        con.close()
+
+    def tearDown(self):
+        self.mailer.ENABLED, self.mailer.SITE_URL, self.mailer.MAIL_FROM = self._saved
+
+    def outbox(self):
+        con = auth.db()
+        rows = [dict(r) for r in con.execute("SELECT * FROM outbox ORDER BY id")]
+        con.close()
+        return rows
+
+    def user(self, email, role):
+        status, body = self.admin.call("POST", "/auth/api/invites", {"email": email, "role": role})
+        c, (status, _) = self.register(body["token"], email.split("@")[0])
+        self.assertEqual(status, 200)
+        return c
+
+    def test_invite_and_reset_mail(self):
+        status, body = self.admin.call("POST", "/auth/api/invites", {"email": "mailme@example.com", "role": "ugyintezo", "send": True, "lang": "hu"})
+        self.assertTrue(body["mailed"])
+        m = self.outbox()[-1]
+        self.assertEqual((m["to_addr"], m["kind"], m["status"]), ("mailme@example.com", "invite", "queued"))
+        self.assertIn(f"https://pam.example.com/sub/auth/register?t={body['token']}", m["body"])
+        self.assertIn("ügyintéző", m["body"])
+        # without "send": only the link, as before
+        _, body = self.admin.call("POST", "/auth/api/invites", {"email": "nomail@example.com", "role": "ugyintezo"})
+        self.assertFalse(body["mailed"])
+        self.assertEqual(len(self.outbox()), 1)
+
+    def test_forgot_password(self):
+        self.user("forgetful@example.com", "ugyintezo")
+        anon = Client(self.base)
+        self.assertEqual(anon.call("GET", "/auth/api/config")[1]["forgot"], True)
+        status, body = anon.call("POST", "/auth/api/forgot", {"email": "nobody@example.com"})
+        self.assertEqual((status, body), (200, {"ok": True}))   # the same answer for an unknown address
+        self.assertEqual([m["kind"] for m in self.outbox()], [])
+        status, body = anon.call("POST", "/auth/api/forgot", {"email": "Forgetful@example.com", "lang": "en"})
+        self.assertEqual((status, body), (200, {"ok": True}))
+        m = self.outbox()[-1]
+        self.assertEqual((m["to_addr"], m["kind"]), ("forgetful@example.com", "reset"))
+        self.assertIn("A new password was requested", m["body"])
+        token = m["body"].split("register?t=")[1].split()[0]
+        _, (status, _) = self.register(token, password="new-password-1")
+        self.assertEqual(status, 200)
+        # at most 3 an hour for one address
+        for _ in range(4):
+            anon.call("POST", "/auth/api/forgot", {"email": "forgetful@example.com"})
+        self.assertEqual(len(self.outbox()), 3)
+        self.mailer.ENABLED = False
+        self.assertEqual(anon.call("POST", "/auth/api/forgot", {"email": "forgetful@example.com"})[0], 503)
+        self.assertEqual(anon.call("GET", "/auth/api/config")[1]["forgot"], False)
+
+    def test_tickets(self):
+        rep = self.user("reporter@example.com", "ugyintezo")
+        other = self.user("other@example.com", "vezeto")
+        status, body = rep.call("POST", "/auth/api/tickets", {"kind": "data", "title": "Rossz összeg", "body": "A Kintlévőségeken…",
+                                                              "context": {"url": "#receivables?q=1", "version": "4.12.0", "secret": "x" * 99}})
+        self.assertEqual(status, 200, body)
+        tid = body["id"]
+        mails = self.outbox()
+        self.assertEqual({m["to_addr"] for m in mails}, self.admin_emails())   # every active admin
+        self.assertEqual(mails[0]["reply_to"], "reporter@example.com")
+        self.assertIn(f"[PAM #{tid}] Hibás adat: Rossz összeg", mails[0]["subject"])
+        self.assertIn(f"https://pam.example.com/sub/#tickets?id={tid}", mails[0]["body"])
+        # only known context fields are kept
+        _, mine = rep.call("GET", "/auth/api/tickets")
+        t = next(x for x in mine["tickets"] if x["id"] == tid)
+        self.assertEqual(t["context"], {"url": "#receivables?q=1", "version": "4.12.0"})
+        # others don't see it; the admin sees everything and gets the count of new ones
+        self.assertNotIn(tid, [x["id"] for x in other.call("GET", "/auth/api/tickets")[1]["tickets"]])
+        self.assertIn(tid, [x["id"] for x in self.admin.call("GET", "/auth/api/tickets")[1]["tickets"]])
+        self.assertGreaterEqual(self.admin.call("GET", "/auth/api/me")[1]["tickets_new"], 1)
+        self.assertEqual(rep.call("GET", "/auth/api/me")[1]["tickets_new"], None)
+        self.assertEqual(other.call("POST", f"/auth/api/tickets/{tid}", {"note": "én is"})[0], 404)
+        # the reporter can't change the status, can add a note (-> admins get a mail)
+        self.assertEqual(rep.call("POST", f"/auth/api/tickets/{tid}", {"status": "fixed"})[0], 403)
+        n = len(self.outbox())
+        self.assertEqual(rep.call("POST", f"/auth/api/tickets/{tid}", {"note": "Még egy részlet"})[0], 200)
+        n += len(self.admin_emails())
+        self.assertEqual(len(self.outbox()), n)
+        # an internal admin note: no mail; a status change: the reporter gets one
+        self.assertEqual(self.admin.call("POST", f"/auth/api/tickets/{tid}", {"note": "belső", "internal": True})[0], 200)
+        self.assertEqual(len(self.outbox()), n)
+        self.assertEqual(self.admin.call("POST", f"/auth/api/tickets/{tid}", {"status": "fixed", "note": "Javítva a 4.12.1-ben"})[0], 200)
+        m = self.outbox()[-1]
+        self.assertEqual(m["to_addr"], "reporter@example.com")
+        self.assertIn("Javítva", m["body"])
+        _, mine = rep.call("GET", "/auth/api/tickets")
+        t = next(x for x in mine["tickets"] if x["id"] == tid)
+        self.assertEqual((t["status"], [x["text"] for x in t["notes"]]), ("fixed", ["Még egy részlet", "Javítva a 4.12.1-ben"]))   # internal hidden
+        # bad input and too many
+        self.assertEqual(rep.call("POST", "/auth/api/tickets", {"kind": "other", "title": "x", "body": "y"})[0], 400)
+        self.assertEqual(rep.call("POST", "/auth/api/tickets", {"kind": "bug", "title": "", "body": "y"})[0], 400)
+        for _ in range(9):
+            rep.call("POST", "/auth/api/tickets", {"kind": "idea", "title": "x", "body": "y"})
+        self.assertEqual(rep.call("POST", "/auth/api/tickets", {"kind": "idea", "title": "x", "body": "y"})[0], 429)
+
+    def test_admin_mail_page_and_sender(self):
+        status, body = self.admin.call("GET", "/auth/api/mail")
+        self.assertEqual((status, body["settings"]["enabled"]), (200, True))
+        self.assertNotIn("password", body["settings"])
+        self.assertEqual(self.user("plain@example.com", "vezeto").call("GET", "/auth/api/mail")[0], 403)
+        self.assertEqual(self.admin.call("POST", "/auth/api/mail/test", {})[0], 200)
+        sent, fail = [], {"on": False}
+
+        def fake(msgs):
+            if fail["on"]:
+                raise OSError("connection refused")
+            sent.extend(msgs)
+        real, self.mailer.deliver = self.mailer.deliver, fake
+        try:
+            con = auth.db()
+            self.assertEqual(self.mailer.send_due(con), (len(self.outbox()), 0))
+            self.assertEqual(sent[-1]["To"], "mailboss@example.com")
+            self.assertEqual(sent[-1]["Auto-Submitted"], "auto-generated")
+            self.admin.call("POST", "/auth/api/mail/test", {"to": "x@example.com"})
+            fail["on"] = True
+            self.assertEqual(self.mailer.send_due(con), (0, 1))
+            row = self.outbox()[-1]
+            self.assertEqual((row["status"], row["attempts"]), ("queued", 1))
+            self.assertEqual(self.mailer.send_due(con), (0, 0))   # not due yet
+            for k in range(len(self.mailer.RETRY)):
+                self.mailer.send_due(con, now=10**10 + k * 10**6)   # each try after the pause
+            row = self.outbox()[-1]
+            self.assertEqual(row["status"], "failed")
+            self.assertEqual(self.admin.call("POST", f"/auth/api/mail/{row['id']}/retry")[0], 200)
+            fail["on"] = False
+            self.assertEqual(self.mailer.send_due(con), (1, 0))
+            con.close()
+        finally:
+            self.mailer.deliver = real

@@ -2,7 +2,7 @@
 
 /* ---------- routing & URL state ---------- */
 
-const VIEWS = ["overview", "sales", "managers", "receivables", "customers", "customer", "manager", "articles", "article", "nav", "status", "help", "settings"];
+const VIEWS = ["overview", "sales", "managers", "receivables", "customers", "customer", "manager", "articles", "article", "nav", "status", "help", "settings", "tickets"];
 const TABS = ["overview", "sales", "customers", "articles", "managers", "receivables", "nav"];
 let current = { view: "overview", params: new URLSearchParams() };
 let viewUpdate = null;

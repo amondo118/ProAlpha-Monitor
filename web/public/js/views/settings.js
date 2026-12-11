@@ -44,9 +44,11 @@ function renderSettings(main) {
     </div>
     ${safeCard("settings: account", accountCard)}
     ${can("dunning") && S.user ? `<div id="tpl-box"></div>` : ""}
-    ${can("invite") && S.user ? `<div id="users-box">${usersSkeleton()}</div>` : ""}`;
+    ${can("invite") && S.user ? `<div id="users-box">${usersSkeleton()}</div>` : ""}
+    ${can("tickets") && S.user ? `<div id="mail-box"></div>` : ""}`;
   wireAccount(main);
   if (can("invite") && S.user) loadUsers();
+  if (can("tickets") && S.user) loadMail();
   if (can("dunning") && S.user) drawTemplates();
   if (current.params.get("s") === "account") $("#account")?.scrollIntoView({ block: "start" });
 
@@ -223,6 +225,7 @@ function usersCard(list, log) {
       <input name="email" type="email" required maxlength="200" placeholder="${esc(t("usr.emailPh"))}" aria-label="${esc(t("usr.email"))}">
       <select name="role" aria-label="${esc(t("usr.role"))}">${me.can_invite.slice().reverse().map((r) => `<option value="${r}">${esc(roleName(r))}</option>`).join("")}</select>
       <button type="submit">${esc(t("usr.invite"))}</button>
+      ${me.mail ? `<label class="dun-check"><input type="checkbox" name="send" checked> ${esc(t("usr.sendMail"))}</label>` : ""}
     </form>
     <div id="link-box">${lastLink ? linkBox(lastLink) : ""}</div>
     <div class="card-foot" id="usr-msg"></div>
@@ -247,10 +250,11 @@ function usersCard(list, log) {
 function linkBox(l) {
   return `<div class="link-box">
     <div>${esc(t(l.kind === "reset" ? "usr.resetMade" : "usr.inviteMade", { email: l.email, until: fmtTs(l.expires) }))}</div>
+    ${l.mailed ? `<div class="notice ok">${esc(t("usr.mailed", { email: l.email }))}</div>` : ""}
     <div class="link-row"><input id="link-url" readonly value="${esc(l.url)}" aria-label="${esc(t("usr.link"))}">
       <button type="button" data-mail>${esc(t("usr.openMail", { app: t("mail." + mailClient()) }))}</button>
       <button type="button" class="secondary" data-copy>${esc(t("usr.copy"))}</button></div>
-    <div class="muted set-hint">${esc(t("usr.linkHint"))}</div>
+    <div class="muted set-hint">${esc(t(l.mailed ? "usr.linkHintMailed" : "usr.linkHint"))}</div>
   </div>`;
 }
 
@@ -265,8 +269,8 @@ document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target, msg = $("#usr-msg");
   try {
-    const r = await authCall("POST", "auth/api/invites", { email: f.email.value, role: f.role.value });
-    lastLink = { kind: "invite", email: r.email, role: r.role, expires: r.expires, url: appUrl(`auth/register?t=${r.token}`) };
+    const r = await authCall("POST", "auth/api/invites", { email: f.email.value, role: f.role.value, send: !!f.send?.checked, lang: LANG });
+    lastLink = { kind: "invite", email: r.email, role: r.role, expires: r.expires, mailed: r.mailed, url: appUrl(`auth/register?t=${r.token}`) };
     await loadUsers();
   } catch (err) { if (msg) { msg.textContent = authError(err); msg.classList.add("bad-text"); } }
 });
@@ -295,10 +299,69 @@ document.addEventListener("click", async (e) => {
       await authCall("POST", `auth/api/users/${b.dataset.status}`, { status: b.dataset.to });
     }
     if (b.dataset.reset) {
-      const r = await authCall("POST", `auth/api/users/${b.dataset.reset}/reset`);
-      lastLink = { kind: "reset", email: r.email, expires: r.expires, url: appUrl(`auth/register?t=${r.token}`) };
+      const send = !!S.user.mail && confirm(t("usr.resetMailAsk"));
+      const r = await authCall("POST", `auth/api/users/${b.dataset.reset}/reset`, { send, lang: LANG });
+      lastLink = { kind: "reset", email: r.email, expires: r.expires, mailed: r.mailed, url: appUrl(`auth/register?t=${r.token}`) };
     }
     await loadUsers();
+  } catch (err) { alert(authError(err)); }
+});
+
+/* ---------- outgoing e-mail (admin): settings from .env, the queue, a test mail ---------- */
+
+async function loadMail() {
+  const box = $("#mail-box");
+  if (!box) return;
+  try {
+    const r = await authCall("GET", "auth/api/mail");
+    if (!$("#mail-box")) return;
+    box.innerHTML = safeCard("settings: mail", () => mailCard(r));
+  } catch (e) {
+    box.innerHTML = `<section class="card"><div class="card-head"><h2>${esc(t("ml.title"))}</h2></div><div class="notice bad">${esc(authError(e))}</div></section>`;
+  }
+}
+
+function mailCard({ settings: s, outbox }) {
+  const pill = { sent: "ok", queued: "warn", failed: "bad" };
+  const row = (k, v) => `<div><dt>${esc(t(k))}</dt><dd>${v}</dd></div>`;
+  return `<section class="card" id="mail">
+    <div class="card-head"><h2>${esc(t("ml.title"))}</h2>
+      <span class="head-right"><span class="pill ${s.enabled ? "ok" : "warn"}">${esc(t(s.enabled ? "ml.on" : "ml.off"))}</span>
+      ${s.enabled ? `<button type="button" class="dun-btn" data-mail-test>${esc(t("ml.test"))}</button>` : ""}</span></div>
+    ${s.enabled ? "" : `<div class="notice">${esc(t("ml.offHint"))}</div>`}
+    <dl class="rows">
+      ${row("ml.from", esc(s.from || "–"))}${row("ml.server", s.host ? `<span class="mono">${esc(`${s.host}:${s.port}`)}</span> · ${esc(s.tls)}` : "–")}
+      ${row("ml.user", s.user ? `${esc(s.user)} · ${esc(t(s.password_set ? "ml.pwSet" : "ml.pwNone"))}` : esc(t("ml.noUser")))}
+      ${row("ml.site", s.site_url ? `<span class="mono">${esc(s.site_url)}</span>` : "–")}
+    </dl>
+    <div class="card-foot" id="ml-msg"></div>
+    <h3>${esc(t("ml.outbox"))}</h3>
+    <div class="table-wrap plain"><table>
+      <thead><tr><th class="num">${esc(t("usr.when"))}</th><th>${esc(t("ml.kind"))}</th><th>${esc(t("ml.to"))}</th><th>${esc(t("ml.subject"))}</th><th>${esc(t("usr.state"))}</th><th></th></tr></thead>
+      <tbody>${outbox.map((m) => `<tr><td class="num">${esc(fmtTs(m.sent || m.created))}</td><td>${esc(t("ml.k." + m.kind))}</td><td>${esc(m.to_addr)}</td>
+        <td class="cell-wrap">${esc(m.subject)}</td>
+        <td><span class="pill ${pill[m.status] || ""}"${m.last_error ? ` title="${esc(m.last_error)}"` : ""}>${esc(t("ml.st." + m.status))}${m.attempts > 1 ? ` · ${m.attempts}×` : ""}</span>
+          ${m.last_error && m.status !== "sent" ? `<span class="cell-sub">${esc(m.last_error)}</span>` : ""}</td>
+        <td class="num">${m.status === "failed" ? `<button type="button" class="link-btn" data-mail-retry="${m.id}">${esc(t("ml.retry"))}</button>` : ""}</td></tr>`).join("")
+        || `<tr class="empty-row"><td colspan="6">${esc(t("ml.empty"))}</td></tr>`}</tbody></table></div>
+  </section>`;
+}
+
+document.addEventListener("click", async (e) => {
+  if (!$("#mail")) return;
+  const test = e.target.closest("[data-mail-test]"), retry = e.target.closest("[data-mail-retry]");
+  if (!test && !retry) return;
+  try {
+    if (test) {
+      const to = prompt(t("ml.testAsk"), S.user.email);
+      if (!to) return;
+      await authCall("POST", "auth/api/mail/test", { to, lang: LANG });
+    }
+    if (retry) await authCall("POST", `auth/api/mail/${retry.dataset.mailRetry}/retry`);
+    await loadMail();
+    const m = $("#ml-msg");
+    if (m) m.textContent = t(test ? "ml.testQueued" : "ml.retried");
+    setTimeout(loadMail, 12000);   // the sender runs every 10 seconds: show the result
   } catch (err) { alert(authError(err)); }
 });
 

@@ -24,6 +24,8 @@
     .auth .notice { margin-top: 14px; }
     .auth .hint { font-size: 12px; color: var(--text-3); margin-top: 4px; }
     .auth .foot { margin-top: 16px; font-size: 12px; color: var(--text-3); text-align: center; }
+    .auth .foot .link-btn { width: auto; margin: 0; padding: 0; font-size: 13px; }
+    .auth .notice.ok { margin-top: 4px; }
   </style>
 </head>
 <body>
@@ -45,13 +47,18 @@
         reset: "Új jelszó", resetSub: "Adj meg egy új jelszót. A régi jelszó és a belépések érvényüket vesztik.",
         save: "Mentés és belépés", pwHint: "Legalább 8 karakter.", mismatch: "A két jelszó nem egyezik.",
         noAccount: "Nincs fiókod? Kérj meghívót egy vezetőtől vagy adminisztrátortól.",
+        forgot: "Elfelejtetted a jelszavad?", forgotTitle: "Elfelejtett jelszó",
+        forgotSub: "Add meg a fiókod e-mail-címét: küldünk egy linket, amellyel új jelszót adhatsz meg.",
+        forgotSend: "Link küldése", back: "Vissza a belépéshez",
+        forgotDone: "Ha ehhez a címhez tartozik fiók, elküldtük rá a linket ({h} óráig érvényes). Nézd meg a postafiókodat, a levélszemét mappát is.",
         roles: { admin: "admin", vezeto: "vezető", ugyintezo: "ügyintéző" },
         errors: {
           bad_login: "Hibás e-mail-cím vagy jelszó.", locked: "Túl sok sikertelen próbálkozás. Próbáld újra 15 perc múlva.",
           link_invalid: "Ez a link érvénytelen vagy visszavonták. Kérj újat.", link_used: "Ezt a linket már felhasználták. Jelentkezz be, vagy kérj újat.",
           link_expired: "Ez a link lejárt. Kérj újat attól, aki küldte.", account_exists: "Ehhez az e-mail-címhez már van fiók. Jelentkezz be.",
           password_length: "A jelszó legalább 8 karakter legyen.", bad_name: "Add meg a neved.",
-          server: "Hiba történt. Próbáld újra később.", network: "Nem érhető el a szerver."
+          no_mail: "A levélküldés nincs beállítva. Kérj új jelszó linket egy adminisztrátortól.",
+          server: "Hiba történt. Próbáld újra később.", network: "Nem érhető el a szerver.", bad_email: "Érvénytelen e-mail-cím."
         }
       },
       en: {
@@ -61,13 +68,18 @@
         reset: "New password", resetSub: "Choose a new password. The old password and open sign-ins stop working.",
         save: "Save and sign in", pwHint: "At least 8 characters.", mismatch: "The two passwords differ.",
         noAccount: "No account? Ask a team lead or an administrator for an invitation.",
+        forgot: "Forgot your password?", forgotTitle: "Forgot password",
+        forgotSub: "Enter your account's e-mail address: we send a link to set a new password.",
+        forgotSend: "Send link", back: "Back to sign-in",
+        forgotDone: "If this address has an account, the link is on its way (valid for {h} hours). Check your inbox, and the spam folder too.",
         roles: { admin: "admin", vezeto: "team lead", ugyintezo: "account manager" },
         errors: {
           bad_login: "Wrong e-mail address or password.", locked: "Too many failed attempts. Try again in 15 minutes.",
           link_invalid: "This link is not valid or was withdrawn. Ask for a new one.", link_used: "This link was already used. Sign in, or ask for a new one.",
           link_expired: "This link has expired. Ask the sender for a new one.", account_exists: "This e-mail address already has an account. Sign in.",
           password_length: "The password must be at least 8 characters.", bad_name: "Enter your name.",
-          server: "Something went wrong. Try again later.", network: "The server can't be reached."
+          no_mail: "Sending mail is not set up. Ask an administrator for a reset link.",
+          server: "Something went wrong. Try again later.", network: "The server can't be reached.", bad_email: "Not a valid e-mail address."
         }
       }
     };
@@ -107,13 +119,45 @@
         '<input id="pw" name="password" type="password" autocomplete="current-password" required>' +
         '<button type="submit">' + esc(L.enter) + '</button>' +
         '<div id="msg" class="notice bad" role="alert" hidden></div></form>' +
+        '<div class="foot" id="forgot-row" hidden><button type="button" class="link-btn" id="forgot">' + esc(L.forgot) + '</button></div>' +
         '<div class="foot">' + esc(L.noAccount) + '</div>';
+      // "forgot password" only when the server can send mail
+      call("GET", "api/config").then(function (c) {
+        if (!c.forgot || !$("#forgot-row")) return;
+        $("#forgot-row").hidden = false;
+        $("#forgot").addEventListener("click", function () { renderForgot($("#email").value, c.invite_hours); });
+      }, function () {});
       $("#f").addEventListener("submit", function (e) {
         e.preventDefault();
         var f = e.target;
         busy(f, true);
         call("POST", "api/login", { email: f.email.value, password: f.password.value })
           .then(goHome, function (code) { busy(f, false); f.password.value = ""; showError(code); f.password.focus(); });
+      });
+    }
+
+    function renderForgot(email, hours) {
+      document.title = L.forgotTitle + " – ProAlpha Monitor";
+      $("#content").innerHTML =
+        '<h1>' + esc(L.forgotTitle) + '</h1><p>' + esc(L.forgotSub) + '</p>' +
+        '<form id="f" novalidate><label for="email">' + esc(L.email) + '</label>' +
+        '<input id="email" name="email" type="email" autocomplete="username" required autofocus value="' + esc(email || "") + '">' +
+        '<button type="submit">' + esc(L.forgotSend) + '</button>' +
+        '<div id="msg" class="notice bad" role="alert" hidden></div></form>' +
+        '<div class="foot"><button type="button" class="link-btn" id="back">' + esc(L.back) + '</button></div>';
+      $("#back").addEventListener("click", renderLogin);
+      $("#email").focus();
+      $("#f").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var f = e.target;
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.value.trim())) return showError("bad_email");
+        busy(f, true);
+        call("POST", "api/forgot", { email: f.email.value.trim(), lang: lang }).then(function () {
+          $("#content").innerHTML = '<h1>' + esc(L.forgotTitle) + '</h1>' +
+            '<div class="notice ok" role="status">' + esc(L.forgotDone.replace("{h}", hours || 48)) + '</div>' +
+            '<div class="foot"><button type="button" class="link-btn" id="back">' + esc(L.back) + '</button></div>';
+          $("#back").addEventListener("click", renderLogin);
+        }, function (code) { busy(f, false); showError(code); });
       });
     }
 

@@ -126,7 +126,9 @@ fonts and icon are public.
   | View the data | ✅ | ✅ | ✅ |
   | Invite (lead: leads and Ügyintézők) | ✅ | ✅ | – |
   | Dunning e-mails (later) | ✅ | ✅ | – |
+  | Report problems, see own reports | ✅ | ✅ | ✅ |
   | Change roles, disable, password reset links, sign-in log, ⚠ page | ✅ | – | – |
+  | All problem reports and their state, mail settings and queue | ✅ | – | – |
 
 - **Mail program** per user (Settings › Account): desktop Outlook (an unsent `.eml`,
   the default), Outlook on the web, Gmail, or the computer's default (`mailto:`).
@@ -138,6 +140,20 @@ fonts and icon are public.
 - **Relative paths:** the page, the sign-in page and the invitation links use paths relative
   to the site, so it also runs under a sub-path behind a proxy (Apache `/proalpha/`); nginx
   looks `auth` up in Docker's DNS on every request, so a restarted `auth` container is found.
+- **E-mail** (`auth/mailer.py`): invitations, password reset links (also self-service
+  "forgot password" on the sign-in page) and problem reports go out from a noreply address.
+  Off until `SITE_URL`, `MAIL_FROM` and `SMTP_HOST` are set in `.env` (`.env.example`); then
+  links are only shown to copy, as before. Mails are queued in the database and sent by a
+  background thread with retries (1 min … 6 h), so a slow mail server never holds up the
+  page; Settings › E-mail küldés (admin) shows the settings, the queue and sends a test mail.
+  "Forgot password" answers the same for unknown addresses and allows 3 requests an hour
+  per address (10 per IP). Development: every mail goes to Mailpit, http://localhost:8025.
+- **Problem reports (tickets):** the flag icon in the top bar (everyone signed in): type
+  (bug / wrong data / idea), subject, description, plus the page address, version, data
+  date and browser (no business data). Every active admin gets a mail (Reply-To: the
+  reporter); the reporter gets one when an admin answers or changes the state (New, In
+  progress, Fixed, Rejected; internal notes send nothing). `#tickets`: one's own reports,
+  admins see all; at most 10 reports an hour per user.
 - **The service:** `auth/auth.py`, standard library only, SQLite in the `auth-data`
   volume. Tests: `cd auth && python3 -m unittest`. Command line in the container:
   `python auth.py create-admin EMAIL | reset EMAIL | list`.

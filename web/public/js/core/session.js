@@ -12,6 +12,7 @@ const CAN = {
   dunning: ["admin", "vezeto"],   // dunning e-mails (later)
   users: ["admin"],               // change role, disable, reset link, sign-in log
   status: ["admin"],              // the ⚠ import status page
+  tickets: ["admin"],             // all problem reports, their status; the outgoing mail settings
 };
 const role = () => S.user?.role || "admin";
 const can = (what) => (CAN[what] || []).includes(role());
