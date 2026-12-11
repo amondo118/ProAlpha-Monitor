@@ -547,3 +547,97 @@ class RolesAndDataTest(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(req)
         self.assertEqual(e.exception.code, 304)
+
+
+class OsTicketTest(unittest.TestCase):
+    """Reports also created in osTicket through its API (a stand-in osTicket here)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import osticket
+        from http.server import BaseHTTPRequestHandler
+        cls.osticket, cls.got, cls.answer = osticket, [], {"code": 201, "text": "184522"}
+
+        class Fake(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                cls.got.append({"path": self.path, "key": self.headers.get("X-API-Key"), "body": json.loads(self.rfile.read(n))})
+                out = cls.answer["text"].encode()
+                self.send_response(cls.answer["code"])
+                self.send_header("Content-Length", str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
+        cls.fake = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=cls.fake.serve_forever, daemon=True).start()
+        cls._saved = (osticket.ENABLED, osticket.URL, osticket.API_KEY, osticket.TOPIC_ID)
+        osticket.ENABLED, osticket.URL, osticket.API_KEY, osticket.TOPIC_ID = True, f"http://127.0.0.1:{cls.fake.server_address[1]}/helpdesk", "KEY123", "7"
+        auth.init_db()
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), auth.Handler)
+        cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        con = auth.db()
+        token, _ = auth.new_link(con, "invite", "osboss@example.com", "admin", None)
+        token2, _ = auth.new_link(con, "invite", "osuser@example.com", "ugyintezo", "osboss@example.com")
+        con.close()
+        cls.admin, cls.rep = Client(cls.base), Client(cls.base)
+        assert cls.admin.call("POST", "/auth/api/register", {"t": token, "name": "OS Boss", "password": "admin-pass"})[0] == 200
+        assert cls.rep.call("POST", "/auth/api/register", {"t": token2, "name": "Kovács Éva", "password": "password1"})[0] == 200
+
+    @classmethod
+    def tearDownClass(cls):
+        o = cls.osticket
+        o.ENABLED, o.URL, o.API_KEY, o.TOPIC_ID = cls._saved
+        cls.server.shutdown()
+        cls.fake.shutdown()
+
+    def report(self, title):
+        status, body = self.rep.call("POST", "/auth/api/tickets", {"kind": "bug", "title": title, "body": "Nem tölt be.\nÁrvíztűrő tükörfúrógép + 100%",
+                                                                   "context": {"url": "#sales", "version": "4.14.0"}})
+        self.assertEqual((status, body["osticket"]), (200, True))
+        return body["id"]
+
+    def mine(self, tid, who=None):
+        return next(x for x in (who or self.admin).call("GET", "/auth/api/tickets")[1]["tickets"] if x["id"] == tid)
+
+    def test_created_in_osticket(self):
+        tid = self.report("Üres a Értékesítés lap")
+        con = auth.db()
+        self.assertEqual(self.osticket.push_due(con, lambda i: f"https://pam.example.com/#tickets?id={i}"), (1, 0))
+        con.close()
+        req = self.got[-1]
+        self.assertEqual((req["path"], req["key"]), ("/helpdesk/api/tickets.json", "KEY123"))
+        b = req["body"]
+        self.assertEqual((b["name"], b["email"], b["topicId"], b["source"]), ("Kovács Éva", "osuser@example.com", 7, "API"))
+        self.assertEqual(b["subject"], f"[PAM #{tid}] Hiba: Üres a Értékesítés lap")
+        import base64
+        text = base64.b64decode(b["message"].split("base64,", 1)[1]).decode()
+        self.assertIn("Árvíztűrő tükörfúrógép + 100%", text)
+        self.assertIn("Oldal: #sales", text)
+        self.assertIn(f"Megnyitás: https://pam.example.com/#tickets?id={tid}", text)
+        x = self.mine(tid)
+        self.assertEqual((x["ext_status"], x["ext_id"]), ("sent", "184522"))
+        self.assertEqual(self.mine(tid, self.rep)["ext_id"], "184522")   # the reporter sees the number
+        self.assertNotIn("ext_error", self.mine(tid, self.rep))
+
+    def test_failure_retry_and_resync(self):
+        tid = self.report("Rossz kulcs")
+        self.answer.update(code=401, text="API key not authorized")
+        con = auth.db()
+        self.assertEqual(self.osticket.push_due(con), (0, 1))
+        x = self.mine(tid)
+        self.assertEqual((x["ext_status"], x["ext_attempts"]), ("pending", 1))
+        self.assertIn("API key not authorized", x["ext_error"])
+        for k in range(len(self.osticket.RETRY)):
+            self.osticket.push_due(con, now=10**10 + k * 10**6)
+        self.assertEqual(self.mine(tid)["ext_status"], "failed")
+        # fixed in osTicket: the admin sends it again
+        self.answer.update(code=201, text="184530")
+        self.assertEqual(self.rep.call("POST", f"/auth/api/tickets/{tid}/resync")[0], 403)
+        self.assertEqual(self.admin.call("POST", f"/auth/api/tickets/{tid}/resync")[0], 200)
+        self.assertEqual(self.osticket.push_due(con), (1, 0))
+        self.assertEqual(self.mine(tid)["ext_id"], "184530")
+        self.assertEqual(self.admin.call("POST", f"/auth/api/tickets/{tid}/resync")[0], 404)   # already there
+        con.close()

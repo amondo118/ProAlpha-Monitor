@@ -292,6 +292,8 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v4.14 (osTicket):** új, nem kötelező `.env` sorok (`OSTICKET_URL`, `OSTICKET_API_KEY`,
+  lásd 7b); nélkülük minden a régi módon működik.
 - **v4.13 (szerepkörök, adatszűkítés):** a szerepkörök az adatbázisba kerülnek; az első
   induláskor létrejönnek (Admin, Vezető, Ügyintéző – a régi jogokkal –, plusz Könyvelés,
   Műszakvezető, Gyári munkás, Vendég), a meglévő felhasználók szerepköre nem változik. Az
@@ -460,6 +462,28 @@ Hibás config esetén az importer a naplóba írja a hibát, és a legutóbbi j�
   állapota (elküldve / sorban / sikertelen, a hibaüzenettel) ugyanott látszik.
 - **Hibabejelentések:** a felső sáv zászló ikonja; minden admin e-mailt kap róla. Az
   adminok a Bejelentések oldalon állítják az állapotot.
+- **osTicket:** a bejelentések az osTicketben is létrejönnek, a bejelentő nevével (az
+  osTicket küldi neki a visszaigazolást, és ott válaszoltok). Beállítás:
+  1. osTicketben: Admin Panel › Manage › **API Keys** › Add New API Key: IP-cím = a
+     ProAlpha Monitor szerverének címe (ahogy az osTicket látja), „Can Create Tickets” be.
+  2. A `.env`-ben:
+
+     ```
+     OSTICKET_URL=https://helpdesk.ceg.hu
+     OSTICKET_API_KEY=a-kapott-kulcs
+     OSTICKET_TOPIC_ID=
+     ```
+
+     `OSTICKET_TOPIC_ID`: ha a jegyek egy adott súgótémába (Help Topic) menjenek, annak
+     száma (Admin Panel › Manage › Help Topics, a téma szerkesztésekor az `id=` az
+     címsorban). `OSTICKET_AUTORESPOND=0`: az osTicket ne küldjön visszaigazolást.
+  3. `sudo docker compose -f compose.yaml -f compose.prod.yaml up -d auth`, majd egy próba-
+     bejelentés: a Bejelentések oldalon megjelenik az osTicket-szám. Ha nem, ugyanott a
+     hibaüzenet (pl. „API key not authorized”: rossz kulcs vagy IP-cím); javítás után
+     „Újraküldés”.
+
+  Az osTicket API csak létrehozni tud jegyet: a további munka és az állapot az osTicketben
+  követhető, a ProAlpha Monitor Bejelentések oldala ettől függetlenül megmarad.
 - **HTTPS:** most nincs. Belső hálózaton elfogadható, de a jelszó titkosítás nélkül megy
   át a hálózaton. Ha később lesz tanúsítvány (pl. a céges belső tanúsítványkiadótól), az
   Apache-ba kerül, és a `.env`-ben `COOKIE_SECURE=1`.

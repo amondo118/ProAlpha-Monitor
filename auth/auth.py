@@ -18,6 +18,8 @@ without it the links are shown to copy, as before.
 
 Problem reports (tickets): anyone signed in can report a bug, wrong data or an idea; every
 admin gets a mail, the reporter gets one when the status changes or an admin answers.
+With osTicket set in .env (osticket.py) each report is also created there, in the
+reporter's name.
 
 Command line (in the container):
     python auth.py                      run the server
@@ -43,6 +45,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import access
 import mailer
+import osticket
 
 DB_PATH = os.environ.get("DB_PATH", "/data/auth.db")
 PORT = int(os.environ.get("PORT", "8000"))
@@ -124,6 +127,7 @@ def init_db():
     con.executescript(SCHEMA)
     con.executescript(mailer.SCHEMA)
     access.init(con)
+    osticket.init(con)
     # added in v4.5: the user's default letter template per language ({"hu": 3, "en": null, ...})
     if "default_templates" not in {r[1] for r in con.execute("PRAGMA table_info(users)")}:
         con.execute("ALTER TABLE users ADD COLUMN default_templates TEXT NOT NULL DEFAULT '{}'")
@@ -281,7 +285,10 @@ def admins(con):
 
 def ticket_out(con, t, admin):
     notes = con.execute("SELECT * FROM ticket_notes WHERE ticket_id=? ORDER BY id", (t["id"],)).fetchall()
-    return {**{k: t[k] for k in ("id", "created", "updated", "kind", "status", "title", "body", "user_email", "user_name")},
+    ext = {"ext_id": t["ext_id"]}
+    if admin:
+        ext.update(ext_status=t["ext_status"], ext_error=t["ext_error"], ext_attempts=t["ext_attempts"])
+    return {**{k: t[k] for k in ("id", "created", "updated", "kind", "status", "title", "body", "user_email", "user_name")}, **ext,
             "context": json.loads(t["context"] or "{}"),
             "notes": [{"ts": n["ts"], "user_email": n["user_email"], "user_name": n["user_name"], "text": n["text"],
                        "status_from": n["status_from"], "status_to": n["status_to"], "internal": bool(n["internal"])}
@@ -304,7 +311,8 @@ def ticket_api(con, method, path, body, user, ip):
         admin = u["role"] == "admin"
         rows = con.execute("SELECT * FROM tickets" + ("" if admin else " WHERE user_id=?") + " ORDER BY id DESC LIMIT 2000",
                            () if admin else (u["id"],)).fetchall()
-        return 200, {"tickets": [ticket_out(con, t, admin) for t in rows], "admin": admin}, None
+        return 200, {"tickets": [ticket_out(con, t, admin) for t in rows], "admin": admin,
+                     "osticket": osticket.settings() if admin else {"enabled": osticket.ENABLED}}, None
 
     if method == "POST" and path == "/auth/api/tickets":
         u = require(user)
@@ -322,6 +330,8 @@ def ticket_api(con, method, path, body, user, ip):
         try:
             tid = con.execute("INSERT INTO tickets(created,updated,kind,title,body,context,user_id,user_email,user_name,lang) VALUES(?,?,?,?,?,?,?,?,?,?)",
                               (t, t, kind, title, text, json.dumps(ctx), u["id"], u["email"], u["name"], lang)).lastrowid
+            if osticket.ENABLED:   # also to the helpdesk, by the background thread
+                con.execute("UPDATE tickets SET ext_status='pending', ext_next=?, ext_ip=? WHERE id=?", (t, ip, tid))
             for a in admins(con):
                 tx = mailer.texts(lang)
                 mailer.queue(con, "ticket", a["email"],
@@ -334,7 +344,18 @@ def ticket_api(con, method, path, body, user, ip):
         except BaseException:
             con.execute("ROLLBACK")
             raise
-        return 200, {"id": tid, "mailed": mailer.ENABLED}, None
+        return 200, {"id": tid, "mailed": mailer.ENABLED, "osticket": osticket.ENABLED}, None
+
+    m = re.fullmatch(r"/auth/api/tickets/(\d+)/resync", path)
+    if method == "POST" and m:   # send to osTicket again (admin), e.g. after fixing the API key
+        require(user, "admin")
+        if not osticket.ENABLED:
+            raise ApiError(503, "no_osticket")
+        if not con.execute("""UPDATE tickets SET ext_status='pending', ext_next=?, ext_attempts=0, ext_error=NULL
+                              WHERE id=? AND COALESCE(ext_status, '') != 'sent'""", (now(), int(m[1]))).rowcount:
+            raise ApiError(404, "not_found")
+        log(con, who, "ticket_resync", f"#{m[1]}", ip)
+        return 200, {"ok": True}, None
 
     m = re.fullmatch(r"/auth/api/tickets/(\d+)", path)
     if method == "POST" and m:
@@ -904,7 +925,9 @@ def main():
         sys.exit(cli(sys.argv[1:]))
     init_db()
     mailer.start(db)
-    print(f"auth listening on :{PORT} (database {DB_PATH}); mail {'on: ' + mailer.SMTP_HOST if mailer.ENABLED else 'off (links to copy)'}", flush=True)
+    osticket.start(db, lambda tid: mailer.link(f"#tickets?id={tid}") if mailer.SITE_URL else None)
+    print(f"auth listening on :{PORT} (database {DB_PATH}); mail {'on: ' + mailer.SMTP_HOST if mailer.ENABLED else 'off (links to copy)'}; "
+          f"osTicket {'on: ' + osticket.URL if osticket.ENABLED else 'off'}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
 
 

@@ -53,7 +53,8 @@ function openReport() {
     f.querySelector("[type=submit]").disabled = true;
     try {
       const r = await authCall("POST", "auth/api/tickets", { kind: f.kind.value, title: f.title.value, body: f.body.value, context: ctx, lang: LANG });
-      d.querySelector(".modal-body").innerHTML = `<div class="notice ok">${esc(t(r.mailed ? "tk.sentMail" : "tk.sent", { id: r.id }))}</div>
+      d.querySelector(".modal-body").innerHTML = `<div class="notice ok">${esc(t(r.mailed ? "tk.sentMail" : "tk.sent", { id: r.id }))}${
+        r.osticket ? ` ${esc(t("tk.sentOs"))}` : ""}</div>
         <div class="modal-foot"><a href="#tickets?id=${r.id}" data-close>${esc(t("tk.open"))}</a><button type="button" data-close>${esc(t("modal.close"))}</button></div>`;
       if (current.view === "tickets") viewUpdate?.();
     } catch (err) {
@@ -72,10 +73,11 @@ document.addEventListener("click", (e) => {
 
 /* ---------- the Bejelentések page ---------- */
 
-let TICKETS = null;
+let TICKETS = null, OSTICKET = { enabled: false };
 async function loadTickets() {
   const r = await authCall("GET", "auth/api/tickets");
   TICKETS = r.tickets;
+  OSTICKET = r.osticket || { enabled: false };
   if (S.user && r.admin) {   // keep the count on the flag icon right
     S.user.tickets_new = TICKETS.filter((x) => x.status === "new").length;
     renderTabs();
@@ -126,6 +128,7 @@ function drawTicketList(main) {
       { key: "title", label: t("tk.title"), value: (x) => x.title, wrap: true, html: (x) => `<a href="#tickets?id=${x.id}">${esc(x.title)}</a>` },
       ...(admin ? [{ key: "who", label: t("tk.who"), value: (x) => x.user_name, html: (x) => `${esc(x.user_name)}<span class="cell-sub">${esc(x.user_email)}</span>` }] : []),
       { key: "status", label: t("tk.status"), value: (x) => TICKET_STATUSES.indexOf(x.status), html: (x) => ticketPill(x.status) },
+      ...(OSTICKET.enabled || TICKETS.some((x) => x.ext_id) ? [{ key: "ext", label: "osTicket", value: (x) => x.ext_id || "", html: (x) => osCell(x) }] : []),
       { key: "updated", label: t("tk.updated"), value: (x) => x.updated, html: (x) => esc(fmtTs(x.updated)) },
     ];
     if (!rows.length) $("#tk-body", host).innerHTML = `<div class="empty-state">${esc(t(TICKETS.length ? "tk.noneFiltered" : "tk.none"))}</div>`;
@@ -144,6 +147,8 @@ function drawTicket(main, x, id) {
     ["tk.ctxVersion", esc(c.version || "")], ["tk.ctxData", c.data_time ? esc(F.dateTime(new Date(c.data_time))) : ""],
     ["tk.ctxWarnings", esc(c.warnings || "")], ["tk.ctxScreen", esc(c.screen || "")], ["tk.ctxBrowser", `<span class="muted">${esc(c.browser || "")}</span>`],
   ].filter(([, v]) => v);
+  if (OSTICKET.enabled || x.ext_id) ctxRows.unshift(["tk.osticket", `${osCell(x, true)}${admin && x.ext_status && x.ext_status !== "sent"
+    ? ` <button type="button" class="link-btn" data-resync="${x.id}">${esc(t("tk.osResend"))}</button>` : ""}`]);
   const note = (n) => `<li class="tk-note${n.internal ? " internal" : ""}">
     <div class="tk-note-head"><b>${esc(n.user_name)}</b> <span class="muted">${esc(fmtTs(n.ts))}</span>
       ${n.status_to ? `<span class="tk-change">${ticketPill(n.status_from)} → ${ticketPill(n.status_to)}</span>` : ""}
@@ -187,5 +192,21 @@ function drawTicket(main, x, id) {
     catch (err) { f.querySelector("[type=submit]").disabled = false; msg.textContent = authError(err); msg.hidden = false; }
   });
 }
+
+/* the osTicket number, or (admin) where sending it stands */
+function osCell(x, long = false) {
+  if (x.ext_id) return `<span class="mono">#${esc(x.ext_id)}</span>`;
+  if (!x.ext_status) return `<span class="muted">–</span>`;
+  const pill = x.ext_status === "failed" ? "bad" : "warn";
+  return `<span class="pill ${pill}"${x.ext_error ? ` title="${esc(x.ext_error)}"` : ""}>${esc(t("tk.os." + x.ext_status))}</span>${
+    long && x.ext_error ? `<span class="cell-sub">${esc(x.ext_error)}</span>` : ""}`;
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-resync]");
+  if (!b) return;
+  try { await authCall("POST", `auth/api/tickets/${b.dataset.resync}/resync`); b.replaceWith(document.createTextNode(` ${t("tk.osQueued")}`)); }
+  catch (err) { alert(authError(err)); }
+});
 
 registerView("tickets", renderTickets);

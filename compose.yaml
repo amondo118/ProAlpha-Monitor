@@ -37,6 +37,12 @@ services:
       SMTP_TLS: "${SMTP_TLS:-starttls}"
       SMTP_USER: "${SMTP_USER:-}"
       SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      # Problem reports also created in osTicket (the helpdesk), through its API.
+      # Off until OSTICKET_URL and OSTICKET_API_KEY are set in .env.
+      OSTICKET_URL: "${OSTICKET_URL:-}"
+      OSTICKET_API_KEY: "${OSTICKET_API_KEY:-}"
+      OSTICKET_TOPIC_ID: "${OSTICKET_TOPIC_ID:-}"
+      OSTICKET_AUTORESPOND: "${OSTICKET_AUTORESPOND:-1}"
     volumes:
       - auth-data:/data      # accounts (SQLite): back it up, never commit it
       # Clean data written by the importer: served at /data/, cut to each user's role

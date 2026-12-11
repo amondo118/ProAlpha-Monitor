@@ -164,6 +164,14 @@ fonts and icon are public.
   reporter); the reporter gets one when an admin answers or changes the state (New, In
   progress, Fixed, Rejected; internal notes send nothing). `#tickets`: one's own reports,
   admins see all; at most 10 reports an hour per user.
+- **osTicket** (`auth/osticket.py`): with `OSTICKET_URL` and `OSTICKET_API_KEY` in `.env`
+  every new report is also created in the company osTicket through its ticket API
+  (`/api/tickets.json`), in the reporter's name and e-mail (osTicket confirms it to them),
+  subject `[PAM #n] …`, the description plus the page, version and data date. Sent by a
+  background thread with retries; the osTicket number shows with the report, an admin can
+  send a failed one again. osTicket's API only creates tickets, so the later work and its
+  state stay in osTicket. Development: a stand-in at http://localhost:8026
+  (`tools/fake_osticket.py`).
 - **The service:** `auth/auth.py`, standard library only, SQLite in the `auth-data`
   volume. Tests: `cd auth && python3 -m unittest`. Command line in the container:
   `python auth.py create-admin EMAIL | reset EMAIL | list`.
