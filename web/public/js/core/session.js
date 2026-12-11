@@ -7,7 +7,7 @@
 
 S.user = null;   // {id, email, name, role, perms, roles, mail_client, can_invite, manager}; null = no sign-in service
 /* What the user's role allows (perms from the auth service, roles edited by an admin):
-     page:<tab>  the tabs: overview, sales, customers, managers, receivables, articles, nav
+     page:<tab>  the tabs: overview, sales, customers, managers, receivables, drafts, articles, nav
      invite, dunning, export, status    from the role
      users, roles, tickets              admin only (accounts, roles, all reports, mail settings)
    The server cuts the data to the role and checks every action again: hiding a button

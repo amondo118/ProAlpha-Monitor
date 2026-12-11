@@ -67,7 +67,7 @@ function renderTabs() {
   const active = current.view === "customer" ? "customers" : current.view === "manager" ? "managers" : current.view === "article" ? "articles" : current.view;
   const st = importStatus();
   const label = st.failed ? t("chk.failed", { n: st.failed }) : st.stale ? t("status.stale") : st.count ? t("status.warnings", { n: st.count }) : t("status.ok");
-  $("#tabs").innerHTML = TABS.filter((v) => viewOn(v) && can("page:" + v) && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles) && (v !== "nav" || S.hasNav)).map((v) =>
+  $("#tabs").innerHTML = TABS.filter((v) => viewOn(v) && can("page:" + v) && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles) && (v !== "nav" || S.hasNav) && (v !== "drafts" || S.hasDrafts)).map((v) =>
     `<a href="#${v}"${v === active ? ' aria-current="page"' : ""}>${esc(t("nav." + v))}</a>`).join("") +
     `<span class="tab-icons">
       <span class="data-info"><span id="fake-tag" class="tag" hidden></span><span id="freshness"></span></span>

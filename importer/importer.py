@@ -40,7 +40,7 @@ INTERVAL = int(os.environ.get("IMPORT_INTERVAL", "60"))
 STABLE_SECONDS = int(os.environ.get("STABLE_SECONDS", "60"))
 FAKE = os.environ.get("FAKE_DATA", "0") == "1"
 SCHEMA_VERSION = 5
-VERSION = "4.14.1"  # keep equal to the VERSION file
+VERSION = "4.15.0"  # keep equal to the VERSION file
 
 
 def log(msg):
@@ -255,7 +255,7 @@ def run_import(files):
 def keep_previous(data, sources):
     """An export that failed this time keeps its last good data (from the previous
     data.json), marked as such in meta, instead of disappearing from the page."""
-    parts = {"invoices": ("invoices", "offers"), "receivables": ("receivables",), "articles": ("articles",), "nav": ("nav",)}
+    parts = {"invoices": ("invoices", "offers", "drafts"), "receivables": ("receivables",), "articles": ("articles",), "nav": ("nav",)}
     failed = [f for f in sources.get("failed", []) if f in parts]
     if not failed:
         return

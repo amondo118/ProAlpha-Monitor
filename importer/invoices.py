@@ -97,6 +97,11 @@ def build_invoices(path, cfg, by_id, blocked):
     columns = section.get("oszlopok", {})
     titles = {f: datasets.split_header(columns[f])[0] if f in columns else f
               for f in ("net", "gross", "net_check", "gross_check")}
+    # Unfinalized invoices: a yes/no column; which values mean "open" is configurable
+    has_flag = "open_flag" in columns
+    open_values = {datasets.fold(str(v)) for v in section.get("nyitott_ertekek", ["Igen", "I", "Yes", "Y", "X", "1"])}
+    flag_values = {}   # value as in the export -> rows (shown on the ⚠ page)
+    drafts = []
     corrections = {}   # (customer, corrective invoice no.) -> original invoice no. (from "Helyesb. infó")
     doc_kinds = {}     # (customer, invoice no.) -> "fix" (corrective invoice) or "invoice"
     docs = {}          # internal document ID -> invoice (not written to the page)
@@ -136,6 +141,8 @@ def build_invoices(path, cfg, by_id, blocked):
             orphans[r["customer_id"]] = orphans.get(r["customer_id"], 0) + 1
         if r.get("clerk"):  # user name on the document -> Ügyintéző name, if paired
             r["clerk"] = clerks.get(r["clerk"].strip().casefold(), r["clerk"].strip())
+        flag = (r.pop("open_flag", None) or "").strip()
+        creator = r.pop("creator", None)
         if has_type and bf in offer_types:
             to_huf(r, {})  # an offer without a rate is not worth a warning
             offers.append({f: r.get(f) for f in ("id", "customer_id", "date", "net", "gross", "currency", "currency_code", "clerk",
@@ -157,8 +164,14 @@ def build_invoices(path, cfg, by_id, blocked):
                 if r.get(f) is not None:
                     r[f] = -abs(r[f])
             r["credit"] = True
-        if (r.get("cancelled") or "").strip().lower() in ("igen", "i", "yes", "x"):
+        is_cancelled = (r.get("cancelled") or "").strip().lower() in ("igen", "i", "yes", "x")
+        if is_cancelled:
             cancelled += 1
+        if has_flag:
+            flag_values[flag or "–"] = flag_values.get(flag or "–", 0) + 1
+            if flag and datasets.fold(flag) in open_values and not is_cancelled:
+                drafts.append({"id": r["id"], "customer_id": r["customer_id"], "date": r.get("date"), "perf": r.get("tax_date"),
+                               "creator": creator, "clerk": r.get("clerk"), "credit": r.get("credit")})
         if r.get("doc_id"):
             docs[r["doc_id"]] = r   # for linking other exports (OSZLA) by the internal document ID
         # Keep the page's data small: drop what was only needed here
@@ -186,8 +199,26 @@ def build_invoices(path, cfg, by_id, blocked):
             warnings.append(datasets.Warn(f"{len(refs)} invoices: {text.format(**titles)}: {datasets.id_list(x['id'] for x in refs)}", refs))
     for cid, n in sorted(orphans.items()):
         warnings.append(datasets.Warn(f"Documents for unknown customer {cid}: {n} (not in the customer export)", [{"t": "cust", "id": cid}]))
+    # the unfinalized invoices carry their amounts (a role may see this list without the invoices)
+    amounts = ("net", "gross", "currency", "currency_code", "net_local", "gross_local")
+    by_no = {(i["customer_id"], i["id"]): i for i in invoices}
+    for d in drafts:
+        inv = by_no.get((d["customer_id"], d["id"]), {})
+        d.update({f: inv.get(f) for f in amounts})
+        if d.get("currency"):
+            d.pop("currency_code", None)
+        if not d["credit"]:
+            d.pop("credit")
+    no_perf = [d for d in drafts if not d["perf"]]
+    if no_perf and "tax_date" in columns:
+        warnings.append(datasets.Warn(f"{len(no_perf)} unfinalized invoices have no performance date ({columns['tax_date']} empty): "
+                                      f"their age counts from the document date: {datasets.id_list(d['id'] for d in no_perf)}",
+                                      [{"t": "inv", "id": d["id"], "c": d["customer_id"], "d": d["date"]} for d in no_perf]))
     data["invoices"] = invoices
     data["offers"] = offers
+    has_drafts = has_flag and any(v != "–" for v in flag_values)
+    if has_drafts:
+        data["drafts"] = drafts
     # for the open items (what a negative item is); not written to data.json
     data["refs"] = {"corrections": corrections, "kinds": doc_kinds, "docs": docs, "not_shown": not_shown}
     sources["invoices"] = {"file": name, "rows": len(invoices),
@@ -196,5 +227,6 @@ def build_invoices(path, cfg, by_id, blocked):
                            "unmatched": sum(orphans.values()), "types": types, "invoice_types": sorted(invoice_types),
                            "offer_types": sorted(offer_types), "kinds": kinds, "cancelled_flagged": cancelled,
                            "has_payments": "cleared" in section.get("oszlopok", {}),
+                           "has_drafts": has_drafts, "drafts": len(drafts), "open_values": flag_values,
                            "no_rate": no_rate}
     return data, sources["invoices"], warnings

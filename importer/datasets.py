@@ -47,6 +47,8 @@ FIELDS = {
         "net_local": "amount",  # optional: net in HUF from the export; else net x rate
         "gross_local": "amount",
         "corrected_by": "text",  # Helyesb. infó: "Helyesbítette: … bizonylatszám: 12000012" (the corrective invoice)
+        "open_flag": "text",     # yes/no: the invoice is not finalized yet (values: [szamlak] nyitott_ertekek)
+        "creator": "text",       # Adatrögzítő: who entered it (shown with the unfinalized invoices)
     },
     # Open items (proALPHA FO_OP): one row per booked item of a customer or supplier
     "nyitott_tetelek": {

@@ -286,6 +286,25 @@ blocked customer's invoice, another document type) are only counted on the ⚠ p
 whose invoice is not in the invoice export at all (e.g. newer than that export) is shown
 with the OSZLA data (date = OSZLA creation date).
 
+## Nem véglegesített (unfinalized invoices)
+
+From the invoice export: the invoices (BF = R) still open in proALPHA, marked by a yes/no
+column (`open_flag` in `[szamlak.oszlopok]`; which values mean "open": `nyitott_ertekek` in
+`[szamlak]`, e.g. `["Nem"]` for a reversed "Véglegesítve" column). Without that column in the
+export the tab is hidden. Cancelled invoices (Sto) are not listed; the invoices still count
+in sales as before.
+
+| Field | Column | Notes |
+|---|---|---|
+| open | `open_flag` (title to be set) | yes/no |
+| waiting since | `Adódátum#3` (tax_date, the performance date) | empty: the document date, marked in the row and warned on the ⚠ page |
+| entered by | `Adatrögzítő` | |
+
+The tab: days waiting (today − performance date); tiles **7 napon belül**, **8–30 napja**
+(yellow), **30 napnál régebben** (red) with their HUF totals; filter by Ügyintéző and by
+who entered it; CSV. A separate page permission (`drafts`): a role can see this list
+without the rest of the invoices; on upgrade every role that sees Kintlévőségek gets it.
+
 ## Kintlévőségek (open items)
 
 A snapshot of what customers owe **today**, from two proALPHA exports placed in the

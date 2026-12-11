@@ -27,7 +27,7 @@ import unicodedata
 from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/srv/data"))
-PAGES = ("overview", "sales", "customers", "managers", "receivables", "articles", "nav")
+PAGES = ("overview", "sales", "customers", "managers", "receivables", "drafts", "articles", "nav")
 FLAGS = ("dunning", "export", "status")
 SCOPES = ("all", "own")
 ALL = {"pages": list(PAGES), "scope": "all", "invite": [], "dunning": True, "export": True, "status": True}
@@ -39,7 +39,7 @@ SEED = [
                                           "dunning": True, "export": True, "status": False}),
     ("ugyintezo", "Ügyintéző", "Account manager", 2, {"pages": list(PAGES), "scope": "all", "invite": [],
                                                       "dunning": False, "export": True, "status": False}),
-    ("konyveles", "Könyvelés", "Accounting", 3, {"pages": ["overview", "sales", "customers", "receivables", "nav"], "scope": "all",
+    ("konyveles", "Könyvelés", "Accounting", 3, {"pages": ["overview", "sales", "customers", "receivables", "drafts", "nav"], "scope": "all",
                                                  "invite": [], "dunning": False, "export": True, "status": False}),
     ("muszakvezeto", "Műszakvezető", "Shift lead", 4, {"pages": ["articles"], "scope": "all", "invite": [],
                                                        "dunning": False, "export": True, "status": False}),
@@ -53,7 +53,14 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS roles (
   key TEXT PRIMARY KEY, name_hu TEXT NOT NULL, name_en TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 99,
   perms TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS role_migrations (name TEXT PRIMARY KEY);
 """
+
+# Pages added later: existing roles get them once, by a rule (the admin can take them away after)
+NEW_PAGES = [
+    # v4.15: Nem véglegesített számlák - to every role that sees the receivables
+    ("drafts_page", "drafts", lambda pages: "receivables" in pages),
+]
 
 
 def init(con):
@@ -61,6 +68,17 @@ def init(con):
     if con.execute("SELECT COUNT(*) FROM roles").fetchone()[0] == 0:
         for key, hu, en, sort, perms in SEED:
             con.execute("INSERT INTO roles(key,name_hu,name_en,sort,perms) VALUES(?,?,?,?,?)", (key, hu, en, sort, json.dumps(perms)))
+        con.executemany("INSERT INTO role_migrations(name) VALUES(?)", [(m[0],) for m in NEW_PAGES])   # the seed has them
+    for name, page, rule in NEW_PAGES:
+        if con.execute("SELECT 1 FROM role_migrations WHERE name=?", (name,)).fetchone():
+            continue
+        for key, raw in con.execute("SELECT key, perms FROM roles").fetchall():
+            p = json.loads(raw)
+            pages = p.get("pages", [])
+            if page not in pages and rule(pages):
+                p["pages"] = [x for x in PAGES if x in pages or x == page]
+                con.execute("UPDATE roles SET perms=? WHERE key=?", (json.dumps(p), key))
+        con.execute("INSERT INTO role_migrations(name) VALUES(?)", (name,))
 
 
 def clean(perms, role_keys):
@@ -154,15 +172,17 @@ def cut_data(data, p, manager):
         out.pop("receivables", None)
     if "nav" not in pages:
         out.pop("nav", None)
+    if "drafts" not in pages:
+        out.pop("drafts", None)
     if "articles" not in pages:
         out.pop("articles", None)
-    if not pages & {"overview", "sales", "customers", "managers", "receivables", "nav"}:
+    if not pages & {"overview", "sales", "customers", "managers", "receivables", "drafts", "nav"}:
         out["customers"] = []
     if p["scope"] == "own":
         mine = [c for c in out.get("customers", []) if manager and c.get("account_manager") == manager]
         keep = {c["id"] for c in mine}
         out["customers"] = mine
-        for k in ("invoices", "offers", "receivables", "nav"):
+        for k in ("invoices", "offers", "receivables", "nav", "drafts"):
             if k in out:
                 out[k] = _rows(out[k], keep)
     return out

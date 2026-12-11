@@ -424,6 +424,7 @@ class RolesAndDataTest(unittest.TestCase):
         "receivables": {"fields": ["customer_id", "id"], "rows": [["1", "K1"], ["2", "K2"]]},
         "articles": {"fields": ["id", "name"], "rows": [["91000001", "Tálca"]]},
         "nav": {"fields": ["id", "customer_id"], "rows": [["R1", "1"]]},
+        "drafts": {"fields": ["id", "customer_id", "perf"], "rows": [["R3", "1", "2026-11-02"], ["R2", "2", "2026-11-03"]]},
     }
     META = {"generated_at": "2026-12-11T08:00:00", "warnings": [{"text": "x"}], "warning_count": 1, "checks": {"customers": 2}}
 
@@ -460,6 +461,35 @@ class RolesAndDataTest(unittest.TestCase):
     def data(self, c):
         return c.call("GET", "/data/data.json")
 
+    def test_unfinalized_invoices_page(self):
+        # the seed: accounting and everyone with the receivables see it; the guest doesn't
+        roles = {x["key"]: x["perms"]["pages"] for x in self.admin.call("GET", "/auth/api/roles")[1]["roles"]}
+        self.assertTrue(all("drafts" in roles[k] for k in ("admin", "vezeto", "ugyintezo", "konyveles")))
+        self.assertNotIn("drafts", roles["vendeg"])
+        # a role with only this page: the drafts and the customers, nothing else
+        self.admin.call("POST", "/auth/api/roles", {"name_hu": "Számlázás"})
+        self.assertEqual(self.admin.call("POST", "/auth/api/roles/szamlazas", {"perms": {"pages": ["drafts"], "scope": "all", "invite": []}})[0], 200)
+        c, _ = self.user("billing@example.com", "szamlazas")
+        d = self.data(c)[1]
+        self.assertEqual(sorted(d), ["customers", "drafts"])
+        self.assertEqual(len(d["customers"]), 2)
+        self.assertNotIn("drafts", self.data(self.user("guest.d@example.com", "vendeg")[0])[1])
+
+    def test_new_pages_reach_existing_roles_once(self):
+        import sqlite3
+        con = sqlite3.connect(":memory:")
+        con.row_factory = sqlite3.Row
+        con.executescript("CREATE TABLE users (role TEXT);" + self.access.SCHEMA.split("CREATE TABLE IF NOT EXISTS role_migrations")[0])
+        old = {"pages": ["overview", "receivables"], "scope": "all"}
+        con.execute("INSERT INTO roles VALUES('a','A','A',1,?)", (json.dumps(old),))
+        con.execute("INSERT INTO roles VALUES('b','B','B',2,?)", (json.dumps({"pages": ["articles"]}),))
+        self.access.init(con)        # an older database: no migrations table yet
+        pages = lambda k: json.loads(con.execute("SELECT perms FROM roles WHERE key=?", (k,)).fetchone()[0])["pages"]
+        self.assertEqual((pages("a"), pages("b")), (["overview", "receivables", "drafts"], ["articles"]))
+        con.execute("UPDATE roles SET perms=? WHERE key='a'", (json.dumps(old),))   # the admin took it away
+        self.access.init(con)
+        self.assertEqual(pages("a"), ["overview", "receivables"])
+
     def test_seeded_roles_and_editing(self):
         status, r = self.admin.call("GET", "/auth/api/roles")
         keys = [x["key"] for x in r["roles"]]
@@ -495,7 +525,7 @@ class RolesAndDataTest(unittest.TestCase):
         self.assertEqual(acc.call("POST", "/auth/api/invites", {"email": "g@example.com", "role": "vendeg"})[0], 200)
         self.assertEqual(acc.call("POST", "/auth/api/invites", {"email": "h@example.com", "role": "vezeto"})[0], 403)
         self.assertEqual(acc.call("GET", "/auth/api/templates")[0], 403)   # no dunning
-        self.admin.call("POST", "/auth/api/roles/konyveles", {"perms": {"pages": ["overview", "sales", "customers", "receivables", "nav"], "export": True}})
+        self.admin.call("POST", "/auth/api/roles/konyveles", {"perms": {"pages": ["overview", "sales", "customers", "receivables", "drafts", "nav"], "export": True}})
 
     def test_data_is_cut_to_the_role(self):
         status, full = self.data(self.admin)
@@ -511,7 +541,7 @@ class RolesAndDataTest(unittest.TestCase):
         # accounting: no articles; everything about every customer
         acc, _ = self.user("books@example.com", "konyveles")
         d = self.data(acc)[1]
-        self.assertEqual(set(d), {"customers", "invoices", "offers", "receivables", "nav"})
+        self.assertEqual(set(d), {"customers", "invoices", "offers", "receivables", "drafts", "nav"})
         self.assertEqual(len(d["invoices"]["rows"]), 3)
         # "own" customers: only Kiss Anna's, once the user is linked to her
         self.admin.call("POST", "/auth/api/roles", {"name_hu": "Saját ügyintéző", "copy": "ugyintezo"})

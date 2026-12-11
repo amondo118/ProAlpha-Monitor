@@ -323,7 +323,7 @@ document.addEventListener("click", async (e) => {
 
 /* ---------- roles (admin): a short list; one role edited at a time in a window ---------- */
 
-const ROLE_PAGES = ["overview", "sales", "customers", "managers", "receivables", "articles", "nav"];
+const ROLE_PAGES = ["overview", "sales", "customers", "managers", "receivables", "drafts", "articles", "nav"];
 const ROLE_FLAGS = ["dunning", "export", "status"];
 let ROLES = null;
 

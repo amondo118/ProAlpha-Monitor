@@ -203,6 +203,10 @@ def write_invoices(path, customers, columns, seed=12, extra=()):
     rows = []
     number = {"R": 11000000, "VFP": 0, "L": 0, "A": 0, "U": 0}
     sent = []   # (doc_id, date, document type): for the OSZLA export
+    # Unfinalized invoices (a separate random source, so the rest of the sample stays the same):
+    # ~20% of the last 60 days' invoices are still open, a few older ones too; entered by one of a few users
+    r2 = random.Random(seed + 100)
+    entry_users = ["szamlazas", "kovacs.eva", "csikos.tamas", "varga.peter"]
 
     def emit(bf, d, cid, cur, net, gross, clerk, kind="Számla", no=None, corrected_by=""):
         if no is None:
@@ -216,6 +220,11 @@ def write_invoices(path, customers, columns, seed=12, extra=()):
             "kind": kind, "cancelled": "Nem", "origin": bf, "clerk": clerk, "rate": hu_amount(rate),
             "corrected_by": corrected_by,
         }
+        age = (today - d).days
+        is_open = bf == "R" and (r2.random() < (0.2 if age <= 60 else 0.0004))
+        values.update(open_flag="Igen" if is_open else "Nem", creator=r2.choice(entry_users))
+        if is_open and r2.random() < 0.3:   # performance date a few days before the document date
+            values["tax_date"] = (d - timedelta(days=r2.randint(1, 12))).strftime("%Y.%m.%d")
         row = [""] * len(header)
         for field, i in slot.items():
             row[i] = values.get(field, "")

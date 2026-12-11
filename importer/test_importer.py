@@ -343,6 +343,46 @@ class DocumentTypeTest(Base):
         data, _, _ = self.build(c, d)
         self.assertEqual([o["clerk"] for o in data["offers"]], ["Csikós Tamás", "Csikós Tamás", "kzs"])
 
+    def test_unfinalized_invoices(self):
+        cols = (self.dir / "oszlopok.toml").read_text(encoding="utf-8").replace(
+            'kind = "SzlT"', 'kind = "SzlT"\ncancelled = "Sto"\ntax_date = "Teljesítés"\nopen_flag = "Nyitott"\ncreator = "Adatrögzítő"')
+        (self.dir / "oszlopok.toml").write_text(cols, encoding="utf-8")
+        self.cfg = datasets.load_config(self.dir)
+        c = self.customers([["1", "Alfa Kft.", "ALFA", "Csikós Tamás", "0"]])
+        head = ["V_BelegKopf_Obj", "BizSz", "Vevő", "Bizonylatdátum", "Végösszeg", "Br. végösszeg", "Pn", "SzlT", "BF", "Ügyintéző",
+                "Sto", "Nyitott", "Teljesítés", "Adatrögzítő"]
+        d = self.write("szamlak.csv", head, [
+            ["d1", "11", "1", "2026.11.02", "100,00", "127,00", "0", "Számla", "R", "csikos.tamas", "Nem", "Igen", "2026.10.30", "kzs"],
+            ["d2", "12", "1", "2026.11.03", "200,00", "254,00", "0", "Számla", "R", "csikos.tamas", "Nem", "Nem", "2026.11.03", "kzs"],
+            ["d3", "13", "1", "2026.11.04", "50,00", "63,50", "0", "Jóváírás", "R", "", "Nem", "i", "", ""],      # no performance date
+            ["d4", "14", "1", "2026.11.05", "70,00", "70,00", "0", "Számla", "R", "", "Igen", "Igen", "2026.11.05", "kzs"],  # cancelled
+            ["d5", "15", "1", "2026.11.05", "70,00", "70,00", "0", "Számla", "A", "", "Nem", "Igen", "2026.11.05", "kzs"],   # an offer
+        ], delimiter=",", encoding="utf-8")
+        data, sources, warnings = self.build(c, d)
+        self.assertEqual(data["drafts"], [
+            {"id": "11", "customer_id": "1", "date": "2026-11-02", "perf": "2026-10-30", "creator": "kzs", "clerk": "Csikós Tamás",
+             "net": 100, "gross": 127, "currency": "HUF", "net_local": None, "gross_local": None},
+            {"id": "13", "customer_id": "1", "date": "2026-11-04", "perf": None, "creator": None, "clerk": None, "credit": True,
+             "net": -50, "gross": -63.5, "currency": "HUF", "net_local": None, "gross_local": None}])
+        self.assertNotIn("creator", data["invoices"][0])     # kept only on the unfinalized ones
+        self.assertEqual(sorted(i["id"] for i in data["invoices"]), ["11", "12", "13", "14"])   # still counted as sales
+        s = sources["invoices"]
+        self.assertEqual((s["has_drafts"], s["drafts"], s["open_values"]), (True, 2, {"Igen": 2, "Nem": 1, "i": 1}))
+        self.assertEqual([w for w in warnings if "unfinalized" in w], ["1 unfinalized invoices have no performance date (Teljesítés empty): "
+                                                                        "their age counts from the document date: 13"])
+        # the column reversed ("Véglegesítve"): the open values are the "no" ones
+        cols = (self.dir / "oszlopok.toml").read_text(encoding="utf-8").replace('negativ_tipusok = ["Jóváírás"]', 'negativ_tipusok = ["Jóváírás"]\nnyitott_ertekek = ["Nem"]')
+        (self.dir / "oszlopok.toml").write_text(cols, encoding="utf-8")
+        self.cfg = datasets.load_config(self.dir)
+        data, _, _ = self.build(c, d)
+        self.assertEqual([x["id"] for x in data["drafts"]], ["12"])
+
+    def test_without_the_open_column_there_is_no_unfinalized_list(self):
+        c = self.customers([["1", "Alfa Kft.", "ALFA", "", "0"]])
+        data, sources, _ = self.build(c, self.docs([["d1", "11", "1", "2026.11.02", "100,00", "127,00", "0", "Számla", "R", ""]]))
+        self.assertNotIn("drafts", data)
+        self.assertFalse(sources["invoices"]["has_drafts"])
+
 
 if __name__ == "__main__":
     unittest.main()

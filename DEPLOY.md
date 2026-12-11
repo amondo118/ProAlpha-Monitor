@@ -292,6 +292,13 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v4.15 (Nem véglegesített fül):** a számlaexportba kell egy igen/nem oszlop, ami jelöli a
+  nyitott (nem véglegesített) számlákat, és az `Adatrögzítő` oszlop. Az `oszlopok.toml`
+  `[szamlak.oszlopok]` részébe: `open_flag = "<az oszlop címe>"` és `creator = "Adatrögzítő"`;
+  ha fordítva jelöl (pl. „Véglegesítve”), a `[szamlak]` részbe `nyitott_ertekek = ["Nem", "N"]`.
+  Az eltelt napok a teljesítés dátumától (`tax_date`, Adódátum#3) számítanak. Amíg az oszlop
+  nincs az exportban, a fül nem látszik (a ⚠ oldal jelzi, hogy nem találja). A szerepkörök közül
+  mindegyik megkapja, amelyik a Kintlévőségeket látja; a Beállításokban elvehető.
 - **v4.14 (osTicket):** új, nem kötelező `.env` sorok (`OSTICKET_URL`, `OSTICKET_API_KEY`,
   lásd 7b); nélkülük minden a régi módon működik.
 - **v4.13 (szerepkörök, adatszűkítés):** a szerepkörök az adatbázisba kerülnek; az első
