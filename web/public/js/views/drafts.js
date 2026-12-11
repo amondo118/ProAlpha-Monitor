@@ -43,7 +43,6 @@ function renderDrafts(main) {
     const huf = (list) => F.money(list.reduce((s, x) => s + hufVal(x), 0) / 100, "HUF");
     const tiles = [{ key: "", label: t("dr.kpi.all"), list: base },
       ...DR_GROUPS.map((g) => ({ key: g.key, label: t("dr.kpi." + g.key), list: base.filter(g.test), alert: g.alert }))];
-    const src = S.meta.sources?.invoices || {};
     host.innerHTML = `
       <section class="kpis kpis-compact nav-kpis">${tiles.map((x) => {
         const on = (age || "") === x.key && (x.key || !age);
@@ -52,7 +51,6 @@ function renderDrafts(main) {
           <div class="sub">${esc(huf(x.list))}</div></a>`;
       }).join("")}</section>
       <section class="card">
-        <div class="row rv-viewrow"><span class="muted rv-note">${esc(t("dr.note", { date: F.dateTime(new Date(src.exported_at || S.meta.generated_at)) }))}</span></div>
         <div id="dr-body"></div>
       </section>`;
     shownCols = draftColumns();
