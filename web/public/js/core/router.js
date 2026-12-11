@@ -58,6 +58,13 @@ function route() {
   viewUpdate = null;
   try {
     if (!viewOn(current.view)) throw new Error(t("err.unavailable"));
+    // a tab (or its detail page) the role may not see: to the first one it may
+    const page = { customer: "customers", manager: "managers", article: "articles" }[current.view] || current.view;
+    if (TABS.includes(page) && !can("page:" + page)) {
+      const first = TABS.find((v) => can("page:" + v) && viewOn(v));
+      if (first && first !== current.view) { location.replace(`#${first}`); return; }
+      if (!first) { main.innerHTML = `<section class="card"><div class="notice">${esc(t("auth.noPages"))}</div></section>`; return; }
+    }
     if (VIEW_CAN[current.view] && !can(VIEW_CAN[current.view])) main.innerHTML = `<section class="card"><div class="notice">${esc(t("auth.noRight"))}</div></section>`;
     else VIEW_RENDER[current.view](main);
   } catch (e) {

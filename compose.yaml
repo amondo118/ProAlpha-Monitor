@@ -17,11 +17,10 @@ services:
     ports:
       - "${WEB_PORT:-8080}:80"
     volumes:
-      # Clean data written by the importer, served at /data/
-      - dashboard-data:/srv/data:ro
       - /etc/localtime:/etc/localtime:ro
 
-  # Sign-in: invitations, accounts, sessions. nginx asks it before serving anything.
+  # Sign-in: invitations, accounts, sessions, roles. nginx asks it before serving anything,
+  # and it serves the data itself (cut to the user's role).
   auth:
     build: ./auth
     environment:
@@ -40,6 +39,8 @@ services:
       SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
     volumes:
       - auth-data:/data      # accounts (SQLite): back it up, never commit it
+      # Clean data written by the importer: served at /data/, cut to each user's role
+      - dashboard-data:/srv/data:ro
       - /etc/localtime:/etc/localtime:ro
 
   importer:

@@ -168,7 +168,7 @@
         document.title = (reset ? L.reset : L.register) + " – ProAlpha Monitor";
         $("#content").innerHTML =
           '<h1>' + esc(reset ? L.reset : L.register) + '</h1>' +
-          '<p>' + esc(reset ? L.resetSub : L.registerSub.replace("{role}", L.roles[link.role] || link.role)) + '</p>' +
+          '<p>' + esc(reset ? L.resetSub : L.registerSub.replace("{role}", (link.role_name && link.role_name[lang] ? link.role_name[lang].toLowerCase() : L.roles[link.role] || link.role))) + '</p>' +
           '<form id="f" novalidate><label for="email">' + esc(L.email) + '</label>' +
           '<input id="email" type="email" autocomplete="username" readonly value="' + esc(link.email) + '">' +
           (reset ? "" : '<label for="name">' + esc(L.name) + '</label><input id="name" name="name" autocomplete="name" maxlength="80" required autofocus>') +

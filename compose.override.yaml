@@ -11,8 +11,9 @@ services:
 
   auth:
     environment:
-      # Sample accounts for development: admin@minta.hu, vezeto@minta.hu,
-      # ugyintezo@minta.hu, password minta1234. Never in production.
+      # Sample accounts for development: admin@minta.hu, vezeto@minta.hu, ugyintezo@minta.hu,
+      # konyveles@minta.hu, muszakvezeto@minta.hu, gyari@minta.hu, vendeg@minta.hu;
+      # password minta1234. Never in production.
       DEV_USERS: "1"
       # Mail goes to Mailpit, never out: read it at http://localhost:8025
       SITE_URL: "http://localhost:${WEB_PORT:-8080}"

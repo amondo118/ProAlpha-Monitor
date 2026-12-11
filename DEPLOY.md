@@ -292,6 +292,11 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v4.13 (szerepkörök, adatszűkítés):** a szerepkörök az adatbázisba kerülnek; az első
+  induláskor létrejönnek (Admin, Vezető, Ügyintéző – a régi jogokkal –, plusz Könyvelés,
+  Műszakvezető, Gyári munkás, Vendég), a meglévő felhasználók szerepköre nem változik. Az
+  adatot ezentúl az `auth` konténer szolgálja ki szerepkör szerint szűrve: az `auth` és a
+  `web` is újraépül (`up -d --build`). Beállítás: Beállítások › Szerepkörök (csak admin).
 - **v4.12 (e-mail, elfelejtett jelszó, hibabejelentés):** új `.env` sorok a levélküldéshez
   (lásd 7b); beállítás nélkül is frissíthető, akkor a levelek nem mennek ki. Új adatbázis-
   táblák (automatikusan jönnek létre). Az nginx konfiguráció is változott: `web` újraépül.
@@ -398,9 +403,15 @@ Hibás config esetén az importer a naplóba írja a hibát, és a legutóbbi j�
 
 ## 7b. Felhasználók és belépés
 
-- **Szerepkörök:** *ügyintéző* (mindent lát), *vezető* (ezen felül meghívót és
-  felszólítást küldhet), *admin* (ezen felül szerepkört vált, letilt, új jelszó linket
-  készít, látja a belépési naplót és a ⚠ állapotoldalt).
+- **Szerepkörök:** Beállítások › Szerepkörök (csak admin). Szerepkörönként: mely lapokat
+  látja, minden vevőt vagy csak a sajátjait, kiket hívhat meg, felszólíthat-e, exportálhat-e
+  CSV-t, látja-e a ⚠ oldalt. Új szerepkör egy meglévő másolataként jön létre; törléskor a
+  felhasználói másik szerepkörbe kerülnek. A felhasználók, szerepkörök, bejelentések és az
+  e-mail beállítás mindig csak adminé. Amit egy szerepkör nem láthat, annak az adatát a
+  szerver el sem küldi.
+- **Csak a saját vevők:** a Felhasználók táblában a „Saját ügyintéző” oszlopban kell
+  megadni, melyik ügyintéző vevőit lássa (a név, ahogy az adatokban szerepel). Amíg nincs
+  megadva, egy ilyen szerepkörű felhasználó egy vevőt sem lát.
 - **Elfelejtett jelszó:** egy admin a Felhasználók táblában „Új jelszó link”-et készít,
   és elküldi. Ha az egyetlen admin felejtette el, a szerveren:
 

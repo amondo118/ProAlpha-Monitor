@@ -4,8 +4,10 @@ nginx asks GET /check before serving anything (the page and /data/ alike); 200 =
 in, 401 = not. Everything else is under /auth/: the login and registration pages and a
 small JSON API used by the page. Standard library only (http.server, sqlite3, scrypt).
 
-Roles: admin (everything), vezeto (lead: invites, dunning), ugyintezo (account manager:
-view only). Everyone sees all the data; the roles only limit what one can do.
+Roles (access.py): stored in the database, edited by an admin (Settings › Szerepkörök):
+which tabs a role sees, all customers or only the user's own, inviting, dunning, CSV
+export, the ⚠ page. admin is fixed (everything). The page's data (data.json, meta.json)
+is served from here, cut to the user's role, so a hidden tab really has no data.
 
 Accounts are created only from an invitation link: one use, bound to one e-mail address,
 valid for INVITE_HOURS. The server keeps only the SHA-256 of links and session tokens.
@@ -39,6 +41,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import access
 import mailer
 
 DB_PATH = os.environ.get("DB_PATH", "/data/auth.db")
@@ -51,8 +54,6 @@ DEV_USERS = os.environ.get("DEV_USERS", "0") == "1"
 MAX_FAILS, FAIL_WINDOW = 5, 15 * 60      # 5 wrong passwords -> 15 minutes locked
 
 COOKIE = "pam_sid"
-ROLES = ("admin", "vezeto", "ugyintezo")
-CAN_INVITE = {"admin": ROLES, "vezeto": ("vezeto", "ugyintezo"), "ugyintezo": ()}
 MAIL_CLIENTS = ("outlook", "outlookweb", "gmail", "mailto")
 PW_MIN, PW_MAX = 8, 200
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -93,7 +94,6 @@ CREATE TABLE IF NOT EXISTS ticket_notes (
 CREATE INDEX IF NOT EXISTS ticket_notes_ticket ON ticket_notes(ticket_id);
 """
 LANGS = ("hu", "en", "de")          # dunning letter languages (config/felszolitas.toml)
-CAN_DUN = ("admin", "vezeto")       # who may dun and edit letter templates
 MAIL_LANGS = ("hu", "en")           # languages of the system mails (mailer.TEXTS)
 TICKET_KINDS = ("bug", "data", "idea")
 TICKET_STATUSES = ("new", "progress", "fixed", "rejected")
@@ -123,11 +123,17 @@ def init_db():
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMA)
     con.executescript(mailer.SCHEMA)
+    access.init(con)
     # added in v4.5: the user's default letter template per language ({"hu": 3, "en": null, ...})
     if "default_templates" not in {r[1] for r in con.execute("PRAGMA table_info(users)")}:
         con.execute("ALTER TABLE users ADD COLUMN default_templates TEXT NOT NULL DEFAULT '{}'")
+    # added in v4.13: the Ügyintéző (name as in the data) whose customers an "own" role sees
+    if "manager" not in {r[1] for r in con.execute("PRAGMA table_info(users)")}:
+        con.execute("ALTER TABLE users ADD COLUMN manager TEXT")
     if DEV_USERS:   # development only (compose.override.yaml): one account per role
-        for role, email in (("admin", "admin@minta.hu"), ("vezeto", "vezeto@minta.hu"), ("ugyintezo", "ugyintezo@minta.hu")):
+        for role, email in (("admin", "admin@minta.hu"), ("vezeto", "vezeto@minta.hu"), ("ugyintezo", "ugyintezo@minta.hu"),
+                            ("konyveles", "konyveles@minta.hu"), ("muszakvezeto", "muszakvezeto@minta.hu"),
+                            ("gyari_munkas", "gyari@minta.hu"), ("vendeg", "vendeg@minta.hu")):
             if not con.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
                 con.execute("INSERT INTO users(email,name,role,pw_hash,created) VALUES(?,?,?,?,?)",
                             (email, f"Minta {role}", role, hash_password("minta1234"), now()))
@@ -232,7 +238,25 @@ def open_link(con, token):
 
 def public_user(u):
     return {"id": u["id"], "email": u["email"], "name": u["name"], "role": u["role"], "status": u["status"],
-            "created": u["created"], "last_login": u["last_login"], "invited_by": u["invited_by"]}
+            "created": u["created"], "last_login": u["last_login"], "invited_by": u["invited_by"], "manager": u["manager"]}
+
+
+def perms(con, user):
+    return access.perms_of(con, user["role"])
+
+
+def require_perm(con, user, what):
+    """Signed in and the role allows `what` (dunning, export, status; invite = may invite anyone)."""
+    u = require(user)
+    p = perms(con, u)
+    if not (p["invite"] if what == "invite" else p.get(what)):
+        raise ApiError(403, "forbidden")
+    return u
+
+
+def role_name(con, key, lang):
+    r = con.execute("SELECT name_hu, name_en FROM roles WHERE key=?", (key,)).fetchone()
+    return (r["name_en"] if lang == "en" else r["name_hu"]) if r else (key or "")
 
 
 # ---------- mails ----------
@@ -245,7 +269,7 @@ def mail_link(con, kind, email, token, expires, lang, by=None, role=None):
     """Queue an invitation or reset mail. -> True if queued (mail switched on)."""
     tx = mailer.texts(lang)
     vars = {"link": mailer.link(f"auth/register?t={token}"), "until": mailer.when(expires), "email": email,
-            "by": by or "ProAlpha Monitor", "role": mailer.ROLE_NAMES[lang].get(role, role or "")}
+            "by": by or "ProAlpha Monitor", "role": role_name(con, role, lang).lower()}
     return mailer.queue(con, kind, email, tx[f"{kind}_subject"], tx[kind].format(**vars))
 
 
@@ -371,9 +395,10 @@ def api(con, method, path, body, user, ip):
     if method == "GET" and path == "/auth/api/me":
         u = require(user)
         new_tickets = con.execute("SELECT COUNT(*) FROM tickets WHERE status='new'").fetchone()[0] if u["role"] == "admin" else None
-        return 200, {**public_user(u), "mail_client": u["mail_client"], "can_invite": list(CAN_INVITE[u["role"]]),
-                     "default_templates": json.loads(u["default_templates"] or "{}"), "mail": mailer.ENABLED,
-                     "tickets_new": new_tickets}, None
+        p = perms(con, u)
+        return 200, {**public_user(u), "mail_client": u["mail_client"], "can_invite": p["invite"], "perms": p,
+                     "roles": access.roles(con), "default_templates": json.loads(u["default_templates"] or "{}"),
+                     "mail": mailer.ENABLED, "tickets_new": new_tickets}, None
 
     if method == "GET" and path == "/auth/api/config":   # public: what the sign-in page may offer
         return 200, {"forgot": mailer.ENABLED, "invite_hours": round(INVITE_TTL / 3600)}, None
@@ -430,7 +455,8 @@ def api(con, method, path, body, user, ip):
         if inv["kind"] == "reset":
             u = con.execute("SELECT name FROM users WHERE email=?", (inv["email"],)).fetchone()
             name = u["name"] if u else None
-        return 200, {"kind": inv["kind"], "email": inv["email"], "role": inv["role"], "name": name, "expires": inv["expires"]}, None
+        return 200, {"kind": inv["kind"], "email": inv["email"], "role": inv["role"], "name": name, "expires": inv["expires"],
+                     "role_name": {"hu": role_name(con, inv["role"], "hu"), "en": role_name(con, inv["role"], "en")}}, None
 
     if method == "POST" and path == "/auth/api/register":
         pw = valid_password(body.get("password"))
@@ -492,7 +518,8 @@ def api(con, method, path, body, user, ip):
         return 200, {"ok": True}, ("set", new_session(con, u["id"]))
 
     if method == "GET" and path == "/auth/api/users":
-        require(user, "admin", "vezeto")
+        if user is None or (user["role"] != "admin" and not perms(con, user)["invite"]):
+            require(user, "admin")
         users = [public_user(u) for u in con.execute("SELECT * FROM users ORDER BY status, name COLLATE NOCASE")]
         t = now()
         invites = [{"id": i["id"], "kind": i["kind"], "email": i["email"], "role": i["role"], "created_by": i["created_by"],
@@ -502,9 +529,9 @@ def api(con, method, path, body, user, ip):
         return 200, {"users": users, "invites": invites}, None
 
     if method == "POST" and path == "/auth/api/invites":
-        u = require(user, "admin", "vezeto")
+        u = require_perm(con, user, "invite")
         email, role = norm_email(body.get("email")), body.get("role")
-        if role not in CAN_INVITE[u["role"]]:
+        if role not in perms(con, u)["invite"]:
             raise ApiError(403, "forbidden")
         if con.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
             raise ApiError(409, "account_exists")
@@ -515,7 +542,7 @@ def api(con, method, path, body, user, ip):
 
     m = re.fullmatch(r"/auth/api/invites/(\d+)/revoke", path)
     if method == "POST" and m:
-        u = require(user, "admin", "vezeto")
+        u = require_perm(con, user, "invite")
         inv = con.execute("SELECT * FROM invites WHERE id=? AND used IS NULL AND revoked IS NULL", (int(m[1]),)).fetchone()
         if inv is None:
             raise ApiError(404, "not_found")
@@ -536,10 +563,18 @@ def api(con, method, path, body, user, ip):
             mailed = bool(body.get("send")) and mail_link(con, "reset", target["email"], token, expires, mail_lang(body.get("lang")))
             log(con, who, "reset_mailed" if mailed else "reset_link", target["email"], ip)
             return 200, {"token": token, "expires": expires, "email": target["email"], "mailed": mailed}, None
+        if "manager" in body:   # the Ügyintéző whose customers an "own" role sees (self too)
+            mg = body["manager"].strip() if isinstance(body["manager"], str) else ""
+            if len(mg) > 80:
+                raise ApiError(400, "bad_value")
+            con.execute("UPDATE users SET manager=? WHERE id=?", (mg or None, target["id"]))
+            log(con, who, "manager_linked", f"{target['email']}: {mg or '–'}", ip)
+            if set(body) == {"manager"}:
+                return 200, {"ok": True}, None
         if target["id"] == u["id"]:
             raise ApiError(400, "not_self")   # an admin can't lock themselves out
         if "role" in body:
-            if body["role"] not in ROLES:
+            if not con.execute("SELECT 1 FROM roles WHERE key=?", (body["role"],)).fetchone():
                 raise ApiError(400, "bad_value")
             con.execute("UPDATE users SET role=? WHERE id=?", (body["role"], target["id"]))
             log(con, who, "role_changed", f"{target['email']}: {target['role']} → {body['role']}", ip)
@@ -554,13 +589,13 @@ def api(con, method, path, body, user, ip):
 
     # ---- letter templates (one language each): own ones and the shared ones ----
     if method == "GET" and path == "/auth/api/templates":
-        u = require(user, *CAN_DUN)
+        u = require_perm(con, user, "dunning")
         rows = con.execute("SELECT * FROM templates WHERE shared=1 OR owner_id=? ORDER BY lang, name COLLATE NOCASE", (u["id"],))
         return 200, {"templates": [{**dict(r), "shared": bool(r["shared"]), "mine": r["owner_id"] == u["id"]} for r in rows]}, None
 
     m = re.fullmatch(r"/auth/api/templates(?:/(\d+)(/delete)?)?", path)
     if method == "POST" and m:
-        u = require(user, *CAN_DUN)
+        u = require_perm(con, user, "dunning")
         old = None
         if m[1]:
             old = con.execute("SELECT * FROM templates WHERE id=?", (int(m[1]),)).fetchone()
@@ -594,7 +629,7 @@ def api(con, method, path, body, user, ip):
 
     # ---- dunning log: who opened a dunning letter, to whom, about which items ----
     if method == "POST" and path == "/auth/api/dunning":
-        u = require(user, *CAN_DUN)
+        u = require_perm(con, user, "dunning")
         cust = body.get("customer") if isinstance(body.get("customer"), str) and 0 < len(body.get("customer")) <= 40 else None
         items = body.get("items")
         if not cust or not isinstance(items, list) or not items or len(items) > 500 or not all(isinstance(i, str) and len(i) <= 40 for i in items):
@@ -614,6 +649,72 @@ def api(con, method, path, body, user, ip):
         require(user, "admin")
         rows = con.execute("SELECT ts, actor, action, target, ip FROM log ORDER BY id DESC LIMIT 300").fetchall()
         return 200, {"log": [dict(r) for r in rows]}, None
+
+    # ---- roles (admin) ----
+    if method == "GET" and path == "/auth/api/roles":
+        require(user, "admin")
+        return 200, {"roles": access.roles(con, with_perms=True), "pages": list(access.PAGES)}, None
+
+    m = re.fullmatch(r"/auth/api/roles(?:/([a-z0-9_]+)(/delete)?)?", path)
+    if method == "POST" and m:
+        require(user, "admin")
+        keys = {r["key"] for r in con.execute("SELECT key FROM roles")}
+        name = lambda k: (body.get(k) or "").strip() if isinstance(body.get(k), str) and 0 < len(body.get(k).strip()) <= 40 else None
+        if not m[1]:   # a new role, a copy of another one's permissions
+            hu = name("name_hu")
+            if not hu:
+                raise ApiError(400, "bad_role")
+            src = body.get("copy") if body.get("copy") in keys and body.get("copy") != "admin" else None
+            p = access.perms_of(con, src) if src else {"pages": [], "scope": "all", "invite": [], "dunning": False, "export": False, "status": False}
+            key = access.new_key(con, hu)
+            sort = con.execute("SELECT COALESCE(MAX(sort), 0) + 1 FROM roles").fetchone()[0]
+            con.execute("INSERT INTO roles(key,name_hu,name_en,sort,perms) VALUES(?,?,?,?,?)", (key, hu, name("name_en") or hu, sort, json.dumps(p)))
+            log(con, who, "role_created", f"{hu} ({key})", ip)
+            return 200, {"key": key}, None
+        key = m[1]
+        if key not in keys:
+            raise ApiError(404, "not_found")
+        if key == "admin":
+            raise ApiError(400, "role_locked")
+        if m[2]:   # delete: its users move to another role first
+            n = con.execute("SELECT COUNT(*) FROM users WHERE role=?", (key,)).fetchone()[0]
+            to = body.get("move_to")
+            if n and (to not in keys or to == key):
+                raise ApiError(409, "role_in_use")
+            con.execute("BEGIN IMMEDIATE")
+            try:
+                if n:
+                    con.execute("UPDATE users SET role=? WHERE role=?", (to, key))
+                con.execute("UPDATE invites SET revoked=? WHERE role=? AND used IS NULL AND revoked IS NULL", (now(), key))
+                con.execute("DELETE FROM roles WHERE key=?", (key,))
+                for r in con.execute("SELECT key, perms FROM roles").fetchall():   # nobody may invite to it any more
+                    p = json.loads(r["perms"])
+                    if key in p.get("invite", []):
+                        p["invite"] = [x for x in p["invite"] if x != key]
+                        con.execute("UPDATE roles SET perms=? WHERE key=?", (json.dumps(p), r["key"]))
+                log(con, who, "role_deleted", f"{key}" + (f" ({n} → {to})" if n else ""), ip)
+                con.execute("COMMIT")
+            except BaseException:
+                con.execute("ROLLBACK")
+                raise
+            return 200, {"ok": True}, None
+        changes = []
+        for k in ("name_hu", "name_en"):
+            if k in body:
+                v = name(k)
+                if not v:
+                    raise ApiError(400, "bad_role")
+                con.execute(f"UPDATE roles SET {k}=? WHERE key=?", (v, key))
+                changes.append(v)
+        if "perms" in body:
+            try:
+                p = access.clean(body["perms"], keys)
+            except ValueError:
+                raise ApiError(400, "bad_role")
+            con.execute("UPDATE roles SET perms=? WHERE key=?", (json.dumps(p), key))
+            changes.append("jogok")
+        log(con, who, "role_changed", f"{key}: {', '.join(changes)}", ip)
+        return 200, {"ok": True}, None
 
     # ---- outgoing mail: settings, queue, test (admin) ----
     if method == "GET" and path == "/auth/api/mail":
@@ -691,6 +792,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200 if session_user(con, self.token()) else 401)
             if method == "GET" and path in ("/auth/login", "/auth/register", "/auth/"):
                 return self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            if path in ("/data/data.json", "/data/meta.json") and method == "GET":
+                return self.send_data(con, path.rsplit("/", 1)[1])
             if not path.startswith("/auth/api/"):
                 return self.send(404)
             if method == "POST":
@@ -718,6 +821,35 @@ class Handler(BaseHTTPRequestHandler):
             self.send(500, json.dumps({"error": "server"}).encode())
         finally:
             con.close()
+
+    def send_data(self, con, name):
+        """The page's data, cut to the signed-in user's role (access.py)."""
+        user = session_user(con, self.token())
+        if user is None:
+            return self.send(401, b'{"error":"not_signed_in"}')
+        try:
+            etag, raw, gz = access.serve(name, perms(con, user), user["manager"])
+        except FileNotFoundError:
+            return self.send(404, b'{"error":"no_data"}')
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "no-cache, private")
+            self.end_headers()
+            return
+        use_gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
+        body = gz if use_gz else raw
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache, private")
+        self.send_header("ETag", etag)
+        self.send_header("Vary", "Cookie, Accept-Encoding")
+        if use_gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def do_GET(self):
         self.handle_any("GET")

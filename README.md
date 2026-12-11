@@ -119,17 +119,27 @@ fonts and icon are public.
   role in Settings › Users; the page makes a one-use link (valid 48 h, bound to that
   address) and opens a ready e-mail in the user's own mail program. Nothing is mailed by
   the server. The invitee sets a name and a password (at least 8 characters).
-- **Roles:** everyone sees all the data.
+- **Roles** (`auth/access.py`, Settings › Szerepkörök, admin only): stored in the database,
+  so an admin renames them, adds new ones (as a copy of another) and deletes them (their
+  users move to another role first). Per role:
 
-  | | Admin | Vezető (lead) | Ügyintéző |
-  |---|---|---|---|
-  | View the data | ✅ | ✅ | ✅ |
-  | Invite (lead: leads and Ügyintézők) | ✅ | ✅ | – |
-  | Dunning e-mails (later) | ✅ | ✅ | – |
-  | Report problems, see own reports | ✅ | ✅ | ✅ |
-  | Change roles, disable, password reset links, sign-in log, ⚠ page | ✅ | – | – |
-  | All problem reports and their state, mail settings and queue | ✅ | – | – |
+  | Setting | Meaning |
+  |---|---|
+  | Pages | which tabs it sees: Áttekintés, Értékesítés, Vevők, Ügyintézők, Kintlévőségek, Cikkek, NAV |
+  | Which customers | all, or only the user's own: the customers of the Ügyintéző linked to the user (Users table, "Saját ügyintéző") |
+  | May invite | the roles its users may invite (never admin) |
+  | Dunning, CSV export, ⚠ page | each on or off |
 
+  Users, roles, all problem reports and the mail settings are always admin only; the
+  `admin` role is fixed (everything). A new database starts with Admin, Vezető, Ügyintéző
+  (as before: everything to see; inviting and dunning for Vezető), Könyvelés (sales,
+  customers, open items, NAV), Műszakvezető and Gyári munkás (Cikkek), Vendég (Áttekintés).
+- **The data is cut on the server:** `data.json` and `meta.json` are served by the auth
+  service (nginx proxies `/data/`), cut to the user's role: a tab the role may not see gets
+  no data at all (Cikkek only: no customers, invoices, open items…), "own" gets only that
+  Ügyintéző's customers with their invoices, offers, open items and NAV rows. Import
+  warnings and control totals only go to roles with the ⚠ page and all customers. Cached
+  per export and per role (gzip, ETag), so it costs a parse per new export.
 - **Mail program** per user (Settings › Account): desktop Outlook (an unsent `.eml`,
   the default), Outlook on the web, Gmail, or the computer's default (`mailto:`).
 - **Security:** scrypt password hashes; only SHA-256 hashes of links and session tokens

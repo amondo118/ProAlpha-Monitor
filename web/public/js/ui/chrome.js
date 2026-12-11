@@ -67,7 +67,7 @@ function renderTabs() {
   const active = current.view === "customer" ? "customers" : current.view === "manager" ? "managers" : current.view === "article" ? "articles" : current.view;
   const st = importStatus();
   const label = st.failed ? t("chk.failed", { n: st.failed }) : st.stale ? t("status.stale") : st.count ? t("status.warnings", { n: st.count }) : t("status.ok");
-  $("#tabs").innerHTML = TABS.filter((v) => viewOn(v) && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles) && (v !== "nav" || S.hasNav)).map((v) =>
+  $("#tabs").innerHTML = TABS.filter((v) => viewOn(v) && can("page:" + v) && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles) && (v !== "nav" || S.hasNav)).map((v) =>
     `<a href="#${v}"${v === active ? ' aria-current="page"' : ""}>${esc(t("nav." + v))}</a>`).join("") +
     `<span class="tab-icons">
       <span class="data-info"><span id="fake-tag" class="tag" hidden></span><span id="freshness"></span></span>
@@ -91,7 +91,8 @@ function computeChecks() {
   const add = (label, ok, detail) => checks.push({ label, ok, detail });
   const fmtMap = (map, money) => [...map.entries()].sort().map(([c, v]) => (money ? F.money(v / 100, c) : `${c} ${F.num(v)}`)).join(" · ") || "–";
   const same = (a, b) => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
-  const ref = m.checks || {};
+  if (!m.checks) return checks;   // not sent to this role (the server keeps the control totals for the ⚠ page)
+  const ref = m.checks;
   if (ref.customers != null) add(t("chk.customers"), ref.customers === S.customers.length, `${F.num(ref.customers)} / ${F.num(S.customers.length)}`);
   const src = m.sources?.invoices;
   if (src?.raw_rows != null) {

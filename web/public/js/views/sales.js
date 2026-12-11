@@ -66,7 +66,7 @@ function renderSales(main) {
         ${fSelect("country", "f.allCountries", countries.map((c) => [c, `${c} – ${F.country(c)}`]))}
         <span class="spacer"></span>
         <button type="button" class="secondary" data-act="reset">${esc(t("f.reset"))}</button>
-        <button type="button" data-act="export">${esc(t("f.export"))}</button>
+        ${can("export") ? `<button type="button" data-act="export">${esc(t("f.export"))}</button>` : ""}
       </div>
     </section>
     <div class="results sales-results"></div>
@@ -244,7 +244,7 @@ function drawSales(host, currencies) {
     <section class="card" id="sales-inv-card">
       <div class="card-head"><h2>${esc(t("sales.invoices"))}</h2>
         <span class="sub">${esc(`${rangeText} · ${curLabel}, ${amtWord().toLowerCase()}`)}</span>
-        <button type="button" class="secondary small" data-act="export-inv">${esc(t("f.export"))}</button></div>
+        ${can("export") ? `<button type="button" class="secondary small" data-act="export-inv">${esc(t("f.export"))}</button>` : ""}</div>
       <div id="sales-inv"></div>
     </section>`;
 

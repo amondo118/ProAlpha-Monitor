@@ -5,18 +5,28 @@
    they may do. The server checks every action again: hiding a button is not the
    protection, just tidiness. */
 
-S.user = null;   // {id, email, name, role, mail_client, can_invite}; null = no sign-in service
-const ROLE_LIST = ["admin", "vezeto", "ugyintezo"];
-const CAN = {
-  invite: ["admin", "vezeto"],    // invitations (Beállítások › Felhasználók)
-  dunning: ["admin", "vezeto"],   // dunning e-mails (later)
-  users: ["admin"],               // change role, disable, reset link, sign-in log
-  status: ["admin"],              // the ⚠ import status page
-  tickets: ["admin"],             // all problem reports, their status; the outgoing mail settings
-};
+S.user = null;   // {id, email, name, role, perms, roles, mail_client, can_invite, manager}; null = no sign-in service
+/* What the user's role allows (perms from the auth service, roles edited by an admin):
+     page:<tab>  the tabs: overview, sales, customers, managers, receivables, articles, nav
+     invite, dunning, export, status    from the role
+     users, roles, tickets              admin only (accounts, roles, all reports, mail settings)
+   The server cuts the data to the role and checks every action again: hiding a button
+   is tidiness, not the protection. Without a sign-in service everything is allowed. */
+const ADMIN_ONLY = ["users", "roles", "tickets"];
 const role = () => S.user?.role || "admin";
-const can = (what) => (CAN[what] || []).includes(role());
-const roleName = (r) => t("role." + r);
+function can(what) {
+  if (!S.user || role() === "admin") return true;
+  const p = S.user.perms || {};
+  if (ADMIN_ONLY.includes(what)) return false;
+  if (what.startsWith("page:")) return (p.pages || []).includes(what.slice(5));
+  if (what === "invite") return (p.invite || []).length > 0;
+  return !!p[what];
+}
+const roleList = () => (S.user?.roles || []).map((r) => r.key);
+const roleName = (r) => {
+  const x = S.user?.roles?.find((y) => y.key === r);
+  return x ? (LANG === "en" ? x.name_en : x.name_hu) : t("role." + r) !== "role." + r ? t("role." + r) : r || "";
+};
 const fmtTs = (s) => (s ? new Intl.DateTimeFormat(F.loc, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
   .format(new Date(s * 1000)) : "–");
 

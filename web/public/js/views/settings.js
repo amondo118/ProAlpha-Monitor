@@ -45,10 +45,12 @@ function renderSettings(main) {
     ${safeCard("settings: account", accountCard)}
     ${can("dunning") && S.user ? `<div id="tpl-box"></div>` : ""}
     ${can("invite") && S.user ? `<div id="users-box">${usersSkeleton()}</div>` : ""}
+    ${can("roles") && S.user ? `<div id="roles-box"></div>` : ""}
     ${can("tickets") && S.user ? `<div id="mail-box"></div>` : ""}`;
   wireAccount(main);
   if (can("invite") && S.user) loadUsers();
   if (can("tickets") && S.user) loadMail();
+  if (can("roles") && S.user) loadRoles();
   if (can("dunning") && S.user) drawTemplates();
   if (current.params.get("s") === "account") $("#account")?.scrollIntoView({ block: "start" });
 
@@ -203,7 +205,7 @@ async function loadUsers() {
 function usersCard(list, log) {
   const me = S.user, admin = can("users");
   const status = (u) => `<span class="pill ${u.status === "active" ? "ok" : "bad"}">${esc(t("usr.st." + u.status))}</span>`;
-  const roleSel = (u) => `<select data-role="${u.id}" aria-label="${esc(t("usr.role"))}">${ROLE_LIST.map((r) =>
+  const roleSel = (u) => `<select data-role="${u.id}" aria-label="${esc(t("usr.role"))}">${roleList().map((r) =>
     `<option value="${r}"${r === u.role ? " selected" : ""}>${esc(roleName(r))}</option>`).join("")}</select>`;
   const users = list.users.map((u) => {
     const self = u.id === me.id;
@@ -211,7 +213,9 @@ function usersCard(list, log) {
       <button type="button" class="link-btn${u.status === "active" ? " danger" : ""}" data-status="${u.id}" data-to="${u.status === "active" ? "disabled" : "active"}">${
         esc(t(u.status === "active" ? "usr.disable" : "usr.enable"))}</button>` : self ? `<span class="muted">${esc(t("usr.you"))}</span>` : "";
     return `<tr${u.status !== "active" ? ' class="dim"' : ""}><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
-      <td>${admin && !self ? roleSel(u) : esc(roleName(u.role))}</td><td>${status(u)}</td>
+      <td>${admin && !self ? roleSel(u) : esc(roleName(u.role))}</td>
+      ${admin ? `<td><input class="usr-mgr" list="mgr-names" data-manager="${u.id}" value="${esc(u.manager || "")}" maxlength="80"
+        placeholder="–" aria-label="${esc(t("usr.manager"))}" title="${esc(t("usr.managerHint"))}"></td>` : ""}<td>${status(u)}</td>
       <td class="num">${esc(fmtTs(u.last_login))}</td><td>${esc(u.invited_by || "–")}</td><td class="num">${actions}</td></tr>`;
   }).join("");
   const invites = list.invites.map((i) => `<tr${i.expired ? ' class="dim"' : ""}><td>${esc(i.email)}</td>
@@ -223,17 +227,20 @@ function usersCard(list, log) {
     <div class="card-head"><h2>${esc(t("usr.title"))}</h2><span class="sub">${esc(t("usr.sub", { n: list.users.length }))}</span></div>
     <form class="set-form" id="invite-form">
       <input name="email" type="email" required maxlength="200" placeholder="${esc(t("usr.emailPh"))}" aria-label="${esc(t("usr.email"))}">
-      <select name="role" aria-label="${esc(t("usr.role"))}">${me.can_invite.slice().reverse().map((r) => `<option value="${r}">${esc(roleName(r))}</option>`).join("")}</select>
+      <select name="role" aria-label="${esc(t("usr.role"))}">${roleList().filter((r) => me.can_invite.includes(r)).reverse().map((r) => `<option value="${r}">${esc(roleName(r))}</option>`).join("")}</select>
       <button type="submit">${esc(t("usr.invite"))}</button>
       ${me.mail ? `<label class="dun-check"><input type="checkbox" name="send" checked> ${esc(t("usr.sendMail"))}</label>` : ""}
     </form>
     <div id="link-box">${lastLink ? linkBox(lastLink) : ""}</div>
     <div class="card-foot" id="usr-msg"></div>
     <div class="table-wrap plain"><table>
-      <thead><tr><th>${esc(t("usr.name"))}</th><th>${esc(t("usr.email"))}</th><th>${esc(t("usr.role"))}</th><th>${esc(t("usr.state"))}</th>
+      <thead><tr><th>${esc(t("usr.name"))}</th><th>${esc(t("usr.email"))}</th><th>${esc(t("usr.role"))}</th>
+        ${admin ? `<th title="${esc(t("usr.managerHint"))}">${esc(t("usr.manager"))}</th>` : ""}<th>${esc(t("usr.state"))}</th>
         <th class="num">${esc(t("usr.lastLogin"))}</th><th>${esc(t("usr.invitedBy"))}</th><th></th></tr></thead>
       <tbody>${users}</tbody>
     </table></div>
+    ${admin ? `<datalist id="mgr-names">${[...S.managers.keys()].filter((k) => k !== NONE).sort((a, b) => a.localeCompare(b, F.loc))
+      .map((k) => `<option value="${esc(k)}">`).join("")}</datalist><div class="muted set-hint">${esc(t("usr.managerHint"))}</div>` : ""}
     ${invites ? `<h3>${esc(t("usr.links"))}</h3><div class="table-wrap plain"><table>
       <thead><tr><th>${esc(t("usr.email"))}</th><th>${esc(t("usr.role"))}</th><th>${esc(t("usr.invitedBy"))}</th><th class="num">${esc(t("usr.made"))}</th>
         <th class="num">${esc(t("usr.expires"))}</th><th>${esc(t("usr.state"))}</th><th></th></tr></thead>
@@ -276,6 +283,13 @@ document.addEventListener("submit", async (e) => {
 });
 
 document.addEventListener("change", async (e) => {
+  const mg = e.target.closest("[data-manager]");
+  if (!mg || !$("#users")) return;
+  try { await authCall("POST", `auth/api/users/${mg.dataset.manager}`, { manager: mg.value.trim() }); mg.classList.add("saved"); }
+  catch (err) { alert(authError(err)); }
+});
+
+document.addEventListener("change", async (e) => {
   const sel = e.target.closest("[data-role]");
   if (!sel || !$("#users")) return;
   try { await authCall("POST", `auth/api/users/${sel.dataset.role}`, { role: sel.value }); }
@@ -305,6 +319,113 @@ document.addEventListener("click", async (e) => {
     }
     await loadUsers();
   } catch (err) { alert(authError(err)); }
+});
+
+/* ---------- roles (admin): which tabs, whose customers, which actions ---------- */
+
+const ROLE_PAGES = ["overview", "sales", "customers", "managers", "receivables", "articles", "nav"];
+const ROLE_FLAGS = ["dunning", "export", "status"];
+let ROLES = null;
+
+async function loadRoles() {
+  const box = $("#roles-box");
+  if (!box) return;
+  try {
+    const r = await authCall("GET", "auth/api/roles");
+    ROLES = r.roles;
+    S.user.roles = r.roles.map(({ key, name_hu, name_en, locked }) => ({ key, name_hu, name_en, locked }));
+    if (!$("#roles-box")) return;
+    box.innerHTML = safeCard("settings: roles", rolesCard);
+  } catch (e) {
+    box.innerHTML = `<section class="card"><div class="card-head"><h2>${esc(t("rl.title"))}</h2></div><div class="notice bad">${esc(authError(e))}</div></section>`;
+  }
+}
+
+function rolesCard() {
+  const cell = (r, html) => `<td class="${r.locked ? "rl-locked" : ""}">${html}</td>`;
+  const box = (r, kind, val, on) => `<input type="checkbox" data-rl="${esc(r.key)}" data-kind="${kind}" value="${esc(val)}"${on ? " checked" : ""}${r.locked ? " disabled" : ""}
+    aria-label="${esc(`${roleName(r.key)}: ${val}`)}">`;
+  const row = (label, f, hint = "") => `<tr><th scope="row">${esc(label)}${hint ? `<span class="cell-sub">${esc(hint)}</span>` : ""}</th>${ROLES.map((r) => cell(r, f(r))).join("")}</tr>`;
+  const group = (label) => `<tr class="rl-group"><th colspan="${ROLES.length + 1}">${esc(label)}</th></tr>`;
+  const others = ROLES.filter((r) => !r.locked);
+  return `<section class="card" id="roles">
+    <div class="card-head"><h2>${esc(t("rl.title"))}</h2><span class="sub">${esc(t("rl.sub"))}</span></div>
+    <div class="table-wrap plain rl-wrap"><table class="rl-table">
+      <thead><tr><th></th>${ROLES.map((r) => `<th>${esc(roleName(r.key))}<span class="cell-sub">${esc(t("rl.users", { n: r.users }))}</span></th>`).join("")}</tr></thead>
+      <tbody>
+        ${group(t("rl.names"))}
+        ${row(t("rl.nameHu"), (r) => r.locked ? esc(r.name_hu) : `<input data-rl="${esc(r.key)}" data-kind="name_hu" value="${esc(r.name_hu)}" maxlength="40">`)}
+        ${row(t("rl.nameEn"), (r) => r.locked ? esc(r.name_en) : `<input data-rl="${esc(r.key)}" data-kind="name_en" value="${esc(r.name_en)}" maxlength="40">`)}
+        ${group(t("rl.pages"))}
+        ${ROLE_PAGES.map((pg) => row(t("nav." + pg), (r) => box(r, "page", pg, r.perms.pages.includes(pg)))).join("")}
+        ${group(t("rl.data"))}
+        ${row(t("rl.scope"), (r) => `<select data-rl="${esc(r.key)}" data-kind="scope"${r.locked ? " disabled" : ""}>${["all", "own"].map((s) =>
+          `<option value="${s}"${r.perms.scope === s ? " selected" : ""}>${esc(t("rl.scope." + s))}</option>`).join("")}</select>`, t("rl.scopeHint"))}
+        ${group(t("rl.actions"))}
+        ${row(t("rl.invite"), (r) => r.locked ? "✓" : `<div class="rl-invite">${others.map((o) =>
+          `<label>${box(r, "invite", o.key, r.perms.invite.includes(o.key))} ${esc(roleName(o.key))}</label>`).join("")}</div>`)}
+        ${ROLE_FLAGS.map((f) => row(t("rl.flag." + f), (r) => box(r, "flag", f, r.perms[f]))).join("")}
+        ${row(t("rl.adminOnly"), (r) => (r.locked ? "✓" : "–"), t("rl.adminOnlyHint"))}
+        <tr><th></th>${ROLES.map((r) => cell(r, r.locked ? `<span class="muted">${esc(t("rl.locked"))}</span>`
+          : `<button type="button" class="link-btn danger" data-rl-del="${esc(r.key)}">${esc(t("rl.delete"))}</button>`)).join("")}</tr>
+      </tbody></table></div>
+    <form class="set-form" id="role-new">
+      <input name="name" required maxlength="40" placeholder="${esc(t("rl.newPh"))}" aria-label="${esc(t("rl.nameHu"))}">
+      <label class="dun-check">${esc(t("rl.copy"))} <select name="copy">${others.map((r) => `<option value="${esc(r.key)}">${esc(roleName(r.key))}</option>`).join("")}
+        <option value="">${esc(t("rl.empty"))}</option></select></label>
+      <button type="submit">${esc(t("rl.add"))}</button>
+    </form>
+    <div class="card-foot" id="rl-msg">${esc(t("rl.foot"))}</div>
+  </section>`;
+}
+
+/* the permissions of one role, from its column */
+function rolePerms(key) {
+  const q = (kind) => [...document.querySelectorAll(`#roles [data-rl="${CSS.escape(key)}"][data-kind="${kind}"]`)];
+  return { pages: q("page").filter((x) => x.checked).map((x) => x.value), scope: q("scope")[0]?.value || "all",
+    invite: q("invite").filter((x) => x.checked).map((x) => x.value), ...Object.fromEntries(ROLE_FLAGS.map((f) => [f, q("flag").some((x) => x.value === f && x.checked)])) };
+}
+
+document.addEventListener("change", async (e) => {
+  const el = e.target.closest("#roles [data-rl]");
+  if (!el) return;
+  const key = el.dataset.rl, kind = el.dataset.kind, msg = $("#rl-msg");
+  const body = kind === "name_hu" || kind === "name_en" ? { [kind]: el.value } : { perms: rolePerms(key) };
+  try {
+    await authCall("POST", `auth/api/roles/${encodeURIComponent(key)}`, body);
+    if (msg) msg.textContent = t("rl.saved", { name: roleName(key) });
+    if (kind.startsWith("name")) await loadRoles();
+  } catch (err) { alert(authError(err)); loadRoles(); }
+});
+
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "role-new") return;
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await authCall("POST", "auth/api/roles", { name_hu: f.name.value, copy: f.copy.value });
+    await loadRoles();
+    loadUsers();
+  } catch (err) { alert(authError(err)); }
+});
+
+document.addEventListener("click", async (e) => {
+  const del = e.target.closest("[data-rl-del]");
+  if (!del || !$("#roles")) return;
+  const r = ROLES.find((x) => x.key === del.dataset.rlDel);
+  if (!r) return;
+  const go = async (move_to) => {
+    try { await authCall("POST", `auth/api/roles/${encodeURIComponent(r.key)}/delete`, { move_to }); await loadRoles(); loadUsers(); }
+    catch (err) { alert(authError(err)); }
+  };
+  if (!r.users) { if (confirm(t("rl.deleteAsk", { name: roleName(r.key) }))) go(); return; }
+  const d = openModal({ title: t("rl.deleteTitle", { name: roleName(r.key) }), html: `
+    <p>${esc(t("rl.moveText", { n: r.users }))}</p>
+    <label class="dun-check">${esc(t("rl.moveTo"))} <select id="rl-move">${ROLES.filter((x) => x.key !== r.key).map((x) =>
+      `<option value="${esc(x.key)}">${esc(roleName(x.key))}</option>`).join("")}</select></label>
+    <div class="modal-foot"><button type="button" class="secondary" data-close>${esc(t("dun.cancel"))}</button>
+      <button type="button" id="rl-move-go">${esc(t("rl.deleteMove"))}</button></div>` });
+  d.querySelector("#rl-move-go").addEventListener("click", () => { const to = d.querySelector("#rl-move").value; d.close(); go(to); });
 });
 
 /* ---------- outgoing e-mail (admin): settings from .env, the queue, a test mail ---------- */

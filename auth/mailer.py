@@ -190,10 +190,6 @@ TEXTS = {
         "statuses": {"new": "New", "progress": "In progress", "fixed": "Fixed", "rejected": "Rejected / not a bug"},
     },
 }
-ROLE_NAMES = {"hu": {"admin": "admin", "vezeto": "vezető", "ugyintezo": "ügyintéző"},
-              "en": {"admin": "admin", "vezeto": "team lead", "ugyintezo": "account manager"}}
-
-
 def texts(lang):
     return TEXTS.get(lang) or TEXTS["hu"]
 

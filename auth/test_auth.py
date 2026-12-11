@@ -412,3 +412,138 @@ class MailTest(unittest.TestCase):
             con.close()
         finally:
             self.mailer.deliver = real
+
+
+class RolesAndDataTest(unittest.TestCase):
+    """Roles edited by the admin; data.json / meta.json cut to the role on the server."""
+
+    DATA = {
+        "customers": [{"id": "1", "name": "A Kft", "account_manager": "Kiss Anna"}, {"id": "2", "name": "B Kft", "account_manager": "Nagy Béla"}],
+        "invoices": {"fields": ["id", "customer_id", "net"], "rows": [["R1", "1", 100], ["R2", "2", 200], ["R3", "1", 5]]},
+        "offers": {"fields": ["id", "customer_id"], "rows": [["A1", "2"]]},
+        "receivables": {"fields": ["customer_id", "id"], "rows": [["1", "K1"], ["2", "K2"]]},
+        "articles": {"fields": ["id", "name"], "rows": [["91000001", "Tálca"]]},
+        "nav": {"fields": ["id", "customer_id"], "rows": [["R1", "1"]]},
+    }
+    META = {"generated_at": "2026-12-11T08:00:00", "warnings": [{"text": "x"}], "warning_count": 1, "checks": {"customers": 2}}
+
+    @classmethod
+    def setUpClass(cls):
+        import access
+        cls.access = access
+        cls.dir = tempfile.mkdtemp()
+        access.DATA_DIR = __import__("pathlib").Path(cls.dir)
+        for name, obj in (("data.json", cls.DATA), ("meta.json", cls.META)):
+            with open(os.path.join(cls.dir, name), "w", encoding="utf-8") as f:
+                json.dump(obj, f)
+        auth.init_db()
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), auth.Handler)
+        cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        con = auth.db()
+        token, _ = auth.new_link(con, "invite", "rolesboss@example.com", "admin", None)
+        con.close()
+        cls.admin = Client(cls.base)
+        assert cls.admin.call("POST", "/auth/api/register", {"t": token, "name": "Roles Boss", "password": "admin-pass"})[0] == 200
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def user(self, email, role):
+        _, body = self.admin.call("POST", "/auth/api/invites", {"email": email, "role": role})
+        c = Client(self.base)
+        assert c.call("POST", "/auth/api/register", {"t": body["token"], "name": email.split("@")[0], "password": "password1"})[0] == 200
+        uid = next(u["id"] for u in self.admin.call("GET", "/auth/api/users")[1]["users"] if u["email"] == email)
+        return c, uid
+
+    def data(self, c):
+        return c.call("GET", "/data/data.json")
+
+    def test_seeded_roles_and_editing(self):
+        status, r = self.admin.call("GET", "/auth/api/roles")
+        keys = [x["key"] for x in r["roles"]]
+        self.assertEqual(keys[:3], ["admin", "vezeto", "ugyintezo"])
+        self.assertTrue({"konyveles", "vendeg", "gyari_munkas", "muszakvezeto"} <= set(keys))
+        # only an admin
+        lead, _ = self.user("rolelead@example.com", "vezeto")
+        self.assertEqual(lead.call("GET", "/auth/api/roles")[0], 403)
+        self.assertEqual(lead.call("POST", "/auth/api/roles", {"name_hu": "X"})[0], 403)
+        # a new role from a copy, renamed, its permissions set
+        status, body = self.admin.call("POST", "/auth/api/roles", {"name_hu": "Raktáros", "copy": "gyari_munkas"})
+        self.assertEqual((status, body["key"]), (200, "raktaros"))
+        self.assertEqual(self.admin.call("POST", "/auth/api/roles/raktaros", {"name_en": "Storekeeper",
+                         "perms": {"pages": ["articles", "nav"], "scope": "all", "invite": [], "export": True}})[0], 200)
+        r = {x["key"]: x for x in self.admin.call("GET", "/auth/api/roles")[1]["roles"]}["raktaros"]
+        self.assertEqual((r["name_en"], r["perms"]["pages"], r["perms"]["export"], r["perms"]["dunning"]), ("Storekeeper", ["articles", "nav"], True, False))
+        # bad permissions, the locked admin role
+        self.assertEqual(self.admin.call("POST", "/auth/api/roles/raktaros", {"perms": {"pages": ["secret"]}})[0], 400)
+        self.assertEqual(self.admin.call("POST", "/auth/api/roles/raktaros", {"perms": {"invite": ["admin"]}})[0], 400)
+        self.assertEqual(self.admin.call("POST", "/auth/api/roles/admin", {"name_hu": "Főnök"})[0], 400)
+        self.assertEqual(self.admin.call("POST", "/auth/api/roles/admin/delete")[0], 400)
+        # in use: delete only by moving its users
+        _, uid = self.user("store@example.com", "raktaros")
+        self.assertEqual(self.admin.call("POST", "/auth/api/roles/raktaros/delete")[0], 409)
+        self.assertEqual(self.admin.call("POST", "/auth/api/roles/raktaros/delete", {"move_to": "vendeg"})[0], 200)
+        u = next(x for x in self.admin.call("GET", "/auth/api/users")[1]["users"] if x["id"] == uid)
+        self.assertEqual(u["role"], "vendeg")
+
+    def test_invite_follows_the_role(self):
+        self.admin.call("POST", "/auth/api/roles/konyveles", {"perms": {"pages": ["receivables"], "invite": ["vendeg"]}})
+        acc, _ = self.user("acc@example.com", "konyveles")
+        self.assertEqual(acc.call("GET", "/auth/api/me")[1]["can_invite"], ["vendeg"])
+        self.assertEqual(acc.call("POST", "/auth/api/invites", {"email": "g@example.com", "role": "vendeg"})[0], 200)
+        self.assertEqual(acc.call("POST", "/auth/api/invites", {"email": "h@example.com", "role": "vezeto"})[0], 403)
+        self.assertEqual(acc.call("GET", "/auth/api/templates")[0], 403)   # no dunning
+        self.admin.call("POST", "/auth/api/roles/konyveles", {"perms": {"pages": ["overview", "sales", "customers", "receivables", "nav"], "export": True}})
+
+    def test_data_is_cut_to_the_role(self):
+        status, full = self.data(self.admin)
+        self.assertEqual((status, set(full)), (200, set(self.DATA)))
+        self.assertEqual(self.admin.call("GET", "/data/meta.json")[1]["warning_count"], 1)
+        self.assertEqual(Client(self.base).call("GET", "/data/data.json")[0], 401)
+        # factory worker: articles only, no customers, no warnings
+        worker, _ = self.user("worker@example.com", "gyari_munkas")
+        status, d = self.data(worker)
+        self.assertEqual((set(d), d["customers"]), ({"customers", "articles"}, []))
+        meta = worker.call("GET", "/data/meta.json")[1]
+        self.assertEqual((meta["warnings"], meta["warning_count"], "checks" in meta), ([], 0, False))
+        # accounting: no articles; everything about every customer
+        acc, _ = self.user("books@example.com", "konyveles")
+        d = self.data(acc)[1]
+        self.assertEqual(set(d), {"customers", "invoices", "offers", "receivables", "nav"})
+        self.assertEqual(len(d["invoices"]["rows"]), 3)
+        # "own" customers: only Kiss Anna's, once the user is linked to her
+        self.admin.call("POST", "/auth/api/roles", {"name_hu": "Saját ügyintéző", "copy": "ugyintezo"})
+        self.admin.call("POST", "/auth/api/roles/sajat_ugyintezo", {"perms": {"pages": ["customers", "receivables", "nav"], "scope": "own"}})
+        own, uid = self.user("anna.own@example.com", "sajat_ugyintezo")
+        self.assertEqual(self.data(own)[1]["customers"], [])   # not linked yet: nothing
+        self.assertEqual(self.admin.call("POST", f"/auth/api/users/{uid}", {"manager": "Kiss Anna"})[0], 200)
+        d = self.data(own)[1]
+        self.assertEqual([c["id"] for c in d["customers"]], ["1"])
+        self.assertEqual([r[0] for r in d["invoices"]["rows"]], ["R1", "R3"])
+        self.assertEqual((d["offers"]["rows"], d["receivables"]["rows"], d["nav"]["rows"]), ([], [["1", "K1"]], [["R1", "1"]]))
+        self.assertNotIn("articles", d)
+        # the role is changed: the next load follows it
+        self.admin.call("POST", "/auth/api/roles/sajat_ugyintezo", {"perms": {"pages": ["customers"], "scope": "all"}})
+        d = self.data(own)[1]
+        self.assertEqual((len(d["customers"]), "receivables" in d), (2, False))
+        # a new export: served fresh
+        with open(os.path.join(self.dir, "data.json"), "w", encoding="utf-8") as f:
+            json.dump({**self.DATA, "customers": self.DATA["customers"][:1]}, f)
+        os.utime(os.path.join(self.dir, "data.json"), (1, 10**9))
+        self.assertEqual(len(self.data(own)[1]["customers"]), 1)
+        with open(os.path.join(self.dir, "data.json"), "w", encoding="utf-8") as f:
+            json.dump(self.DATA, f)
+
+    def test_etag_and_gzip(self):
+        req = urllib.request.Request(self.base + "/data/data.json", headers={"Cookie": f"{auth.COOKIE}={self.admin.cookie}", "Accept-Encoding": "gzip"})
+        res = urllib.request.urlopen(req)
+        etag = res.headers["ETag"]
+        self.assertEqual(res.headers["Content-Encoding"], "gzip")
+        import gzip as gz
+        self.assertIn("customers", json.loads(gz.decompress(res.read())))
+        req.add_header("If-None-Match", etag)
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req)
+        self.assertEqual(e.exception.code, 304)

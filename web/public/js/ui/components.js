@@ -28,7 +28,7 @@ function filteredView(main, filtersHtml, draw, exportFn, { outside = false } = {
   main.innerHTML = `<section class="card"><div class="filters">${filtersHtml}
       <span class="spacer"></span>
       <button type="button" class="secondary" data-act="reset">${esc(t("f.reset"))}</button>
-      <button type="button" data-act="export">${esc(t("f.export"))}</button>
+      ${can("export") ? `<button type="button" data-act="export">${esc(t("f.export"))}</button>` : ""}
     </div>${outside ? "" : '<div class="results"></div>'}</section>${outside ? '<div class="results" style="display:contents"></div>' : ""}`;
   const card = main.firstElementChild;
   const host = $(".results", main);
@@ -238,6 +238,7 @@ function drawTable(host, opts) {
 
 /* CSV that opens correctly in the user's Excel: ";" and decimal comma for Hungarian. */
 function exportCsv(name, columns, rows) {
+  if (!can("export")) return;   // the role may not export (the buttons are hidden too)
   const sep = F.decimalComma ? ";" : ",";
   const cell = (v) => {
     if (v == null) return "";
