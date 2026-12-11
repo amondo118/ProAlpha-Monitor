@@ -297,10 +297,10 @@ in sales as before.
 | Field | Column | Notes |
 |---|---|---|
 | open | `Ny.` (`open_flag`; I = open, N = finalized) | the values that mean open: `nyitott_ertekek`; the ⚠ page lists the values found |
-| waiting since | `Adódátum#3` (tax_date, the performance date) | empty: the document date, marked in the row and warned on the ⚠ page |
+| waiting since | `Bizonylatdátum` (date) | |
 | entered by | `Adatrögzítő` | |
 
-The tab: days waiting (today − performance date); tiles **7 napon belül**, **8–30 napja**
+The tab: days waiting (today − document date); tiles **7 napon belül**, **8–30 napja**
 (yellow), **30 napnál régebben** (red) with their HUF totals; filter by Ügyintéző and by
 who entered it; CSV. A separate page permission (`drafts`): a role can see this list
 without the rest of the invoices; on upgrade every role that sees Kintlévőségek gets it.

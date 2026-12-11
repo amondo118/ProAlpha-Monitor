@@ -170,8 +170,7 @@ def build_invoices(path, cfg, by_id, blocked):
         if has_flag:
             flag_values[flag or "–"] = flag_values.get(flag or "–", 0) + 1
             if flag and datasets.fold(flag) in open_values and not is_cancelled:
-                drafts.append({"id": r["id"], "customer_id": r["customer_id"], "date": r.get("date"), "perf": r.get("tax_date"),
-                               "creator": creator, "clerk": r.get("clerk"), "credit": r.get("credit")})
+                drafts.append({"id": r["id"], "customer_id": r["customer_id"], "date": r.get("date"), "creator": creator, "clerk": r.get("clerk"), "credit": r.get("credit")})
         if r.get("doc_id"):
             docs[r["doc_id"]] = r   # for linking other exports (OSZLA) by the internal document ID
         # Keep the page's data small: drop what was only needed here
@@ -209,11 +208,6 @@ def build_invoices(path, cfg, by_id, blocked):
             d.pop("currency_code", None)
         if not d["credit"]:
             d.pop("credit")
-    no_perf = [d for d in drafts if not d["perf"]]
-    if no_perf and "tax_date" in columns:
-        warnings.append(datasets.Warn(f"{len(no_perf)} unfinalized invoices have no performance date ({columns['tax_date']} empty): "
-                                      f"their age counts from the document date: {datasets.id_list(d['id'] for d in no_perf)}",
-                                      [{"t": "inv", "id": d["id"], "c": d["customer_id"], "d": d["date"]} for d in no_perf]))
     data["invoices"] = invoices
     data["offers"] = offers
     has_drafts = has_flag and any(v != "–" for v in flag_values)

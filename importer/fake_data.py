@@ -223,8 +223,6 @@ def write_invoices(path, customers, columns, seed=12, extra=()):
         age = (today - d).days
         is_open = bf == "R" and (r2.random() < (0.2 if age <= 60 else 0.0004))
         values.update(open_flag="Igen" if is_open else "Nem", creator=r2.choice(entry_users))
-        if is_open and r2.random() < 0.3:   # performance date a few days before the document date
-            values["tax_date"] = (d - timedelta(days=r2.randint(1, 12))).strftime("%Y.%m.%d")
         row = [""] * len(header)
         for field, i in slot.items():
             row[i] = values.get(field, "")

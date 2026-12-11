@@ -2,9 +2,8 @@
 
 /* ---------- Nem véglegesített számlák ----------
    The invoices still open (not finalized) in proALPHA: a yes/no column of the invoice
-   export (importer/invoices.py, [szamlak] open_flag). How long each has been waiting
-   counts from its performance date (teljesítés, Adódátum#3), or from the document date
-   when that is empty. Tiles: the age groups; over DR_LATE days is red. */
+   export (importer/invoices.py, [szamlak] open_flag: Ny.). How long each has been waiting
+   counts from its document date (Bizonylatdátum). Tiles: the age groups; over DR_LATE days is red. */
 
 const DR_WARN = 8;    // from this many days: yellow
 const DR_LATE = 31;   // from this many days: red
@@ -75,8 +74,7 @@ function renderDrafts(main) {
 function draftColumns() {
   return [
     { key: "days", label: t("dr.col.days"), num: true, value: (x) => x.days, html: drDaysPill },
-    { key: "perf", label: t("dr.col.perf"), value: (x) => x.since || "",
-      html: (x) => `${esc(F.date(x.since))}${x.fromDoc ? `<span class="cell-sub">${esc(t("dr.fromDoc"))}</span>` : ""}` },
+    { key: "date", label: t("col.invDate"), value: (x) => x.date || "", html: (x) => esc(F.date(x.date)) },
     { key: "id", label: t("col.invNumber"), value: (x) => x.id,
       html: (x) => `${can("page:sales") ? refLink({ t: "inv", id: x.id, c: x.customer_id, d: x.date, cur: x.cur }) : esc(x.id)}${
         x.credit ? `<span class="cell-sub">${esc(t("dr.credit"))}</span>` : ""}` },
@@ -86,7 +84,6 @@ function draftColumns() {
     { key: "creator", label: t("dr.col.creator"), value: (x) => x.creator || "", html: (x) => `<span class="mono">${esc(x.creator || "")}</span>` },
     { key: "amount", label: amtWord(), num: true, value: (x) => amtOf(x), html: fxInv },
     { key: "currency", label: t("col.currency"), value: (x) => x.cur || "", csvOnly: true },
-    { key: "date", label: t("col.invDate"), value: (x) => x.date || "", csvOnly: true },
   ];
 }
 

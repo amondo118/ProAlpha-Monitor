@@ -296,7 +296,7 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   nyitott (nem véglegesített) számlákat, és az `Adatrögzítő` oszlop. Az `oszlopok.toml`
   `[szamlak.oszlopok]` részébe: `open_flag = "Ny."` és `creator = "Adatrögzítő"`;
   ha fordítva jelöl (pl. „Véglegesítve”), a `[szamlak]` részbe `nyitott_ertekek = ["Nem", "N"]`.
-  Az eltelt napok a teljesítés dátumától (`tax_date`, Adódátum#3) számítanak. Amíg az oszlop
+  Az eltelt napok a bizonylatdátumtól számítanak. Amíg az oszlop
   nincs az exportban, a fül nem látszik (a ⚠ oldal jelzi, hogy nem találja). A szerepkörök közül
   mindegyik megkapja, amelyik a Kintlévőségeket látja; a Beállításokban elvehető.
 - **v4.14 (osTicket):** új, nem kötelező `.env` sorok (`OSTICKET_URL`, `OSTICKET_API_KEY`,

@@ -181,16 +181,14 @@ function index(data) {
   indexDrafts(data);
 }
 
-/* Unfinalized invoices: each with its customer and age (days since the performance date,
-   or the document date when that is empty) */
+/* Unfinalized invoices: each with its customer and age (days since the document date) */
 function indexDrafts(data) {
   const list = expand(data.drafts);
   S.hasDrafts = !!list && feature("nem_veglegesitett");
   S.drafts = (list || []).map((x) => {
     const c = S.byId.get(x.customer_id);
-    const since = x.perf || x.date;
-    return { ...x, c, cur: x.currency || x.currency_code || c?.currency || "", since, fromDoc: !x.perf && !!x.date,
-      days: since ? Math.max(0, daysBetween(since, TODAY)) : 0,
+    return { ...x, c, cur: x.currency || x.currency_code || c?.currency || "",
+      days: x.date ? Math.max(0, daysBetween(x.date, TODAY)) : 0,
       _s: searchKey(x.id, x.customer_id, c?.name, x.clerk, x.creator) };
   });
 }
