@@ -99,7 +99,7 @@ def build_invoices(path, cfg, by_id, blocked):
               for f in ("net", "gross", "net_check", "gross_check")}
     # Unfinalized invoices: a yes/no column; which values mean "open" is configurable
     has_flag = "open_flag" in columns
-    open_values = {datasets.fold(str(v)) for v in section.get("nyitott_ertekek", ["Igen", "I", "Yes", "Y", "X", "1"])}
+    open_values = {datasets.fold(str(v)) for v in section.get("nyitott_ertekek", ["Igen", "I", "Nyitott", "Yes", "Y", "X", "1"])}
     flag_values = {}   # value as in the export -> rows (shown on the ⚠ page)
     drafts = []
     corrections = {}   # (customer, corrective invoice no.) -> original invoice no. (from "Helyesb. infó")

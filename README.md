@@ -296,7 +296,7 @@ in sales as before.
 
 | Field | Column | Notes |
 |---|---|---|
-| open | `open_flag` (title to be set) | yes/no |
+| open | `Biz St` (`open_flag`) | the values that mean open: `nyitott_ertekek`; the ⚠ page lists the values found |
 | waiting since | `Adódátum#3` (tax_date, the performance date) | empty: the document date, marked in the row and warned on the ⚠ page |
 | entered by | `Adatrögzítő` | |
 

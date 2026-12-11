@@ -62,6 +62,8 @@ function renderStatus(main) {
               const role = (src.invoices.invoice_types || []).includes(k) ? t("status.typeSales") : (src.invoices.offer_types || []).includes(k) ? t("status.typeOffer") : t("status.typeSkipped");
               return esc(`${k}: ${F.num(n)} – ${role}`);
             }).join("<br>")}</dd></div>` : ""}
+            ${src.invoices?.open_values && Object.keys(src.invoices.open_values).length ? `<div><dt>${esc(t("status.openValues"))}</dt><dd>${Object.entries(src.invoices.open_values)
+              .sort((a, b) => b[1] - a[1]).map(([k, n]) => esc(`${k}: ${F.num(n)}`)).join("<br>")}<div class="muted">${esc(t("status.openValuesSub", { n: F.num(src.invoices.drafts || 0) }))}</div></dd></div>` : ""}
             ${src.invoices?.kinds ? `<div><dt>${esc(t("status.kinds"))}</dt><dd>${Object.entries(src.invoices.kinds).map(([k, n]) => esc(`${k || "–"}: ${F.num(n)}`)).join("<br>")}</dd></div>` : ""}
             ${src.invoices?.duplicates_merged ? `<div><dt>${esc(t("status.merged"))}</dt><dd>${esc(F.num(src.invoices.duplicates_merged))}</dd></div>` : ""}
             ${src.invoices?.cancelled_flagged ? `<div><dt>${esc(t("status.cancelled"))}</dt><dd>${esc(F.num(src.invoices.cancelled_flagged))}</dd></div>` : ""}

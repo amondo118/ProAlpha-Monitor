@@ -87,7 +87,8 @@ negativ_tipusok = ["Jóváírás"]
 
 # A nyitott (nem véglegesített) számla jelölése az open_flag oszlopban (kis-/nagybetű mindegy).
 # Ha az oszlop fordítva jelöl (pl. "Véglegesítve": Igen/Nem), ide a "nem" értékeket kell írni: ["Nem", "N"].
-nyitott_ertekek = ["Igen", "I", "Yes", "Y", "X", "1"]
+# A ⚠ oldal kiírja, milyen értékek jöttek az oszlopban, és hány számít nyitottnak.
+nyitott_ertekek = ["Igen", "I", "Nyitott", "Yes", "Y", "X", "1"]
 
 [szamlak.oszlopok]
 doc_id          = "V_BelegKopf_Obj"    # belső bizonylatazonosító (az ismétlődő sorok összevonásához)
@@ -113,7 +114,7 @@ corrected_by    = "Helyesb. infó"      # az eredeti számla sorában: "Helyesb�
 # Hogy hány napja vár, a teljesítés dátumától (tax_date, fent) számolja; ha az üres, a
 # bizonylatdátumtól. Ha az oszlop nincs az exportban, a fül nem jelenik meg; a ⚠ oldal
 # jelzi, hogy nem találja. Az "igen" értékek: [szamlak] nyitott_ertekek.
-open_flag       = "Nyitott"            # igen/nem: nyitott (nem véglegesített) a számla; a pontos oszlopcímet ide kell írni
+open_flag       = "Biz St"             # bizonylatstátusz: nyitott (nem véglegesített) -e a számla
 creator         = "Adatrögzítő"        # aki rögzítette (a listában látszik)
 # Fizetési adat (kiegyenlítés dátuma) nincs a számlafej-exportban, ezért a
 # nyitott számlák nézet ki van kapcsolva. Ha lesz ilyen oszlop:
