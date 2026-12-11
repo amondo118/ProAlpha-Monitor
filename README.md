@@ -286,6 +286,19 @@ blocked customer's invoice, another document type) are only counted on the ⚠ p
 whose invoice is not in the invoice export at all (e.g. newer than that export) is shown
 with the OSZLA data (date = OSZLA creation date).
 
+## Eszközök (tools)
+
+The wrench in the top bar opens the tools: for everyone who can sign in, no data loaded,
+everything stays in the browser (`funkciok.toml`: `eszkozok`).
+
+- **ProAlpha táblázat-igazító**: an Excel range (Ctrl+C) becomes text aligned with spaces for
+  a proALPHA position text, at most N characters a line (91 = Courier New 9 pt): automatic
+  column widths (the widest column shrinks first, long text wraps at word boundaries),
+  columns on/off, shortened headers, widths dragged on a ruler, ASCII frames, copy to the
+  clipboard. Ported unchanged from the standalone `tablazat-igazito.html`: the logic is
+  `web/public/js/tools/aligner-core.js` (tests: `node web/tests/aligner_test.js`), the page
+  `web/public/js/views/tools.js`. Settings are remembered per browser.
+
 ## Nem véglegesített (unfinalized invoices)
 
 From the invoice export: the invoices (BF = R) still open in proALPHA, marked by a yes/no

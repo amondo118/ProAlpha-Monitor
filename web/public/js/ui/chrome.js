@@ -10,6 +10,7 @@ function applyStaticText() {
 
 function renderChrome() {
   applyStaticText();
+  renderToolsButton();
   renderUserMenu();
   renderFreshness();
   renderBanner();
@@ -30,6 +31,21 @@ const GEAR_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="
 const USER_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.8" fill="none"
   stroke="currentColor" stroke-width="2"/><path d="M4.5 20.2c.9-3.6 3.9-5.6 7.5-5.6s6.6 2 7.5 5.6" fill="none" stroke="currentColor"
   stroke-width="2" stroke-linecap="round"/></svg>`;
+
+/* the Feather "tool" icon (MIT) */
+const WRENCH_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77
+  a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" fill="none" stroke="currentColor"
+  stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/* Top bar: the wrench opens the tools (for everyone, no data needed) */
+function renderToolsButton() {
+  const a = $("#tools-btn");
+  if (!a) return;
+  a.hidden = !viewOn("tools");
+  a.innerHTML = WRENCH_ICON;
+  a.title = t("nav.tools");
+  a.setAttribute("aria-label", t("nav.tools"));
+}
 
 /* Top bar, right end: who is signed in, account settings, sign out */
 function renderUserMenu() {
@@ -65,6 +81,8 @@ document.addEventListener("keydown", (e) => {
 
 function renderTabs() {
   const active = current.view === "customer" ? "customers" : current.view === "manager" ? "managers" : current.view === "article" ? "articles" : current.view;
+  const tb = $("#tools-btn");
+  if (tb) { if (active === "tools") tb.setAttribute("aria-current", "page"); else tb.removeAttribute("aria-current"); }
   const st = importStatus();
   const label = st.failed ? t("chk.failed", { n: st.failed }) : st.stale ? t("status.stale") : st.count ? t("status.warnings", { n: st.count }) : t("status.ok");
   $("#tabs").innerHTML = TABS.filter((v) => viewOn(v) && can("page:" + v) && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles) && (v !== "nav" || S.hasNav) && (v !== "drafts" || S.hasDrafts)).map((v) =>

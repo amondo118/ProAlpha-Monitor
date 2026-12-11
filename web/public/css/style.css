@@ -486,6 +486,11 @@ a.ref:hover { border-color: var(--accent); text-decoration: none; }
 .rv-note { font-size: 12.5px; }
 
 /* ---------- account menu (top bar) ---------- */
+.tools-btn { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 999px; background: var(--surface); color: var(--text-2);
+  border: 1px solid var(--border); text-decoration: none; }
+.tools-btn[hidden] { display: none; }
+.tools-btn:hover, .tools-btn[aria-current] { background: var(--surface-2); color: var(--text); }
+.tools-btn[aria-current] { border-color: var(--accent); color: var(--accent); }
 .user-menu { position: relative; flex: none; }
 .user-btn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 999px; background: var(--surface); color: var(--text-2); border: 1px solid var(--border); }
 .user-btn:hover, .user-menu.open .user-btn { background: var(--surface-2); color: var(--text); }
@@ -649,3 +654,47 @@ dialog.tpl-modal { width: min(1100px, calc(100vw - 24px)); }
 .rl-check input { accent-color: var(--accent); width: 15px; height: 15px; }
 .usr-mgr { width: 150px; border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
 .usr-mgr.saved { border-color: var(--pill-ok); }
+
+/* ---------- Eszközök: ProAlpha táblázat-igazító (views/tools.js) ---------- */
+.al { display: grid; gap: 10px; }
+.al-head { margin-bottom: 0; }
+.al-h { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); margin: 0; font-weight: 600; }
+.al-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.al-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.al label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.al input[type=number], .al select, .al input.hd { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); color: var(--text); }
+.al input[type=number] { width: 64px; font-variant-numeric: tabular-nums; }
+.al input.hd { width: 240px; max-width: 60vw; }
+.al-hint { color: var(--text-3); font-size: 12px; margin: 0; }
+.al-input { width: 100%; min-height: 130px; resize: vertical; font-family: "Courier New", Courier, monospace; font-size: 13px; padding: 8px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); white-space: pre; overflow: auto; tab-size: 8; }
+.al-cols { overflow-x: auto; }
+.al-table { border-collapse: collapse; font-size: 13px; width: 100%; min-width: 520px; }
+.al-table th, .al-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.al-table th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); font-weight: 600; }
+.al-num { font-variant-numeric: tabular-nums; color: var(--text-2); }
+.al-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 6px; border: 1px solid var(--border); }
+.al-swatch.a, .al-band.a { background: var(--accent-soft); }
+.al-swatch.b, .al-band.b { background: color-mix(in srgb, var(--accent) 24%, var(--surface)); }
+/* the sheet: ruler and output share one character grid (Courier New, as in proALPHA) */
+.al-sheet { overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.al-track { position: relative; font-family: "Courier New", Courier, monospace; font-size: 13px; padding: 0 0 10px; }
+.al-probe { position: absolute; visibility: hidden; white-space: pre; }
+.al-ruler { position: relative; height: 46px; border-bottom: 1px solid var(--border); user-select: none; touch-action: none;
+  background: repeating-linear-gradient(to right, var(--text-3) 0 1px, transparent 1px 10ch) 0 100% / 100% 12px no-repeat,
+    repeating-linear-gradient(to right, var(--text-3) 0 1px, transparent 1px 1ch) 0 100% / 100% 5px no-repeat; }
+.al-band { position: absolute; top: 0; height: 26px; font-family: var(--font); font-size: 11px; line-height: 26px; padding-left: 4px; overflow: hidden;
+  white-space: nowrap; color: var(--text); border-right: 1px solid var(--border); }
+.al-tick { position: absolute; top: 27px; font-size: 10px; color: var(--text-2); transform: translateX(-50%); font-family: var(--font); font-variant-numeric: tabular-nums; }
+.al-handle { position: absolute; top: 0; width: 12px; height: 46px; margin-left: -6px; cursor: ew-resize; z-index: 3; }
+.al-handle::before { content: ""; position: absolute; left: 5px; top: 0; width: 2px; height: 100%; background: var(--accent); }
+.al-handle::after { content: ""; position: absolute; left: 1px; top: 0; width: 10px; height: 10px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.al-handle:hover::before, .al-handle.dragging::before { width: 3px; }
+.al-limit { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--critical); z-index: 2; pointer-events: none; }
+.al-limit span { position: absolute; top: 2px; left: 4px; font-family: var(--font); font-size: 11px; color: var(--critical); white-space: nowrap; font-weight: 600; }
+.al-out { margin: 0; padding: 8px 0 0; font-family: inherit; font-size: inherit; line-height: 1.35; white-space: pre; color: var(--text); background: none; border: 0; }
+.al-out .over { background: var(--pill-bad-bg); }
+.al-outtext { position: absolute; left: -9999px; width: 1px; height: 1px; }
+.al-ok { font-size: 12px; color: var(--pill-ok); }
+.al-bad { font-size: 12px; color: var(--pill-bad); }

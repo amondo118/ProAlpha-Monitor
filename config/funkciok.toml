@@ -11,4 +11,5 @@ ajanlatok     = true    # ajánlatok (Áttekintés, Ügyintézők, ügyintéző 
 kintlevosegek = true    # Kintlévőségek fül (nyitott tételek), és a vevő / ügyintéző oldalán a lejárt tartozás
 cikkek        = true    # Cikkek fül (cikktörzs), és az ügyintéző oldalán a termékei
 oszla         = true    # NAV (Online Számla) fül: a számlák beküldési állapota
+eszkozok      = true    # Eszközök (csavarkulcs a felső sávban): ProAlpha táblázat-igazító
 nem_veglegesitett = true  # Nem véglegesített fül: a nyitott számlák, és hány napja várnak (a bizonylatdátumtól)
