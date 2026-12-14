@@ -87,24 +87,90 @@ def message(row):
     return m
 
 
+RECONNECT_PAUSE = 3   # seconds before connecting again when the server dropped the connection
+
+
+class Session:
+    """One SMTP connection (one login) for all the mails of a round, opened when the first
+    is sent. Servers such as Gmail drop connections opened in quick succession
+    ("Connection unexpectedly closed"); if the connection is lost, it is opened again
+    once, after a short pause, and the mail is tried again."""
+
+    def __init__(self):
+        self.smtp = None
+
+    def _open(self):
+        ctx = ssl.create_default_context()
+        if SMTP_TLS == "ssl":
+            s = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=30, context=ctx)
+        else:
+            s = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=30)
+        try:
+            if SMTP_TLS == "starttls":
+                s.starttls(context=ctx)
+            if SMTP_USER:
+                s.login(SMTP_USER, SMTP_PASSWORD)
+        except BaseException:
+            s.close()
+            raise
+        return s
+
+    def send(self, m):
+        for attempt in (1, 2):
+            try:
+                if self.smtp is None:
+                    self.smtp = self._open()
+                self.smtp.send_message(m)
+                return
+            except (smtplib.SMTPServerDisconnected, OSError):
+                self.close()
+                if attempt == 2:
+                    raise
+                time.sleep(RECONNECT_PAUSE)
+
+    def close(self):
+        if self.smtp is not None:
+            try:
+                self.smtp.quit()
+            except Exception:
+                try:
+                    self.smtp.close()
+                except Exception:
+                    pass
+            self.smtp = None
+
+
+_round = threading.local()   # the open Session of the current send_due round, per thread
+
+
 def deliver(msgs):
-    """Send a list of EmailMessage over one SMTP connection."""
-    ctx = ssl.create_default_context()
-    cls = smtplib.SMTP_SSL if SMTP_TLS == "ssl" else smtplib.SMTP
-    kw = {"context": ctx} if SMTP_TLS == "ssl" else {}
-    with cls(SMTP_HOST, SMTP_PORT, timeout=30, **kw) as s:
-        if SMTP_TLS == "starttls":
-            s.starttls(context=ctx)
-        if SMTP_USER:
-            s.login(SMTP_USER, SMTP_PASSWORD)
+    """Send a list of EmailMessage: over the round's connection, or a connection of their own."""
+    session = getattr(_round, "session", None) or Session()
+    try:
         for m in msgs:
-            s.send_message(m)
+            session.send(m)
+    finally:
+        if session is not getattr(_round, "session", None):
+            session.close()
 
 
 def send_due(con, now=None):
     """Send what is due; -> (sent, failed). Each mail is tried on its own."""
     now = now or int(time.time())
     rows = con.execute("SELECT * FROM outbox WHERE status='queued' AND next_try<=? ORDER BY id LIMIT 20", (now,)).fetchall()
+    sent = failed = 0
+    _round.session = Session() if rows else None
+    try:
+        sent, failed = _send_rows(con, rows, now)
+    finally:
+        if _round.session:
+            _round.session.close()
+        _round.session = None
+    con.execute("DELETE FROM outbox WHERE created < ?", (int(time.time()) - 120 * 86400,))   # keep about four months
+    return sent, failed
+
+
+def _send_rows(con, rows, now):
     sent = failed = 0
     for r in rows:
         try:
@@ -120,7 +186,6 @@ def send_due(con, now=None):
                 con.execute("UPDATE outbox SET attempts=?, last_error=?, next_try=? WHERE id=?", (n, err, now + RETRY[n - 1], r["id"]))
             sys.stderr.write(f"mail {r['id']} to {r['to_addr']}: {err}\n")
             failed += 1
-    con.execute("DELETE FROM outbox WHERE created < ?", (int(time.time()) - 120 * 86400,))   # keep about four months
     return sent, failed
 
 

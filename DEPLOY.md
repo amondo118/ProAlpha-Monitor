@@ -292,6 +292,9 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v4.16.1 (levélküldés):** egy körben az összes esedékes levél egy SMTP-kapcsolaton megy ki
+  (Gmailnél a gyors egymás utáni kapcsolatokat a szerver bonthatja); ha a kapcsolat megszakad,
+  egyszer újra kapcsolódik. Nincs teendő, csak `up -d --build`.
 - **v4.16 (Eszközök):** a felső sávban csavarkulcs: ProAlpha táblázat-igazító, mindenkinek.
   Nincs teendő; a `funkciok.toml`-ban `eszkozok = false` kikapcsolja.
 - **v4.15 (Nem véglegesített fül):** a számlaexportba kell egy igen/nem oszlop, ami jelöli a

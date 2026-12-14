@@ -378,6 +378,52 @@ class MailTest(unittest.TestCase):
             rep.call("POST", "/auth/api/tickets", {"kind": "idea", "title": "x", "body": "y"})
         self.assertEqual(rep.call("POST", "/auth/api/tickets", {"kind": "idea", "title": "x", "body": "y"})[0], 429)
 
+    def test_one_connection_per_round_and_reconnect(self):
+        import smtplib
+        from unittest import mock
+        conns = []
+
+        class FakeSMTP:
+            drop_on = set()   # (connection no., send no.) where the server hangs up
+
+            def __init__(self, host, port, timeout=None):
+                self.n, self.sends = len(conns) + 1, 0
+                conns.append(self)
+
+            def starttls(self, context=None): pass
+            def login(self, user, password): pass
+            def quit(self): pass
+            def close(self): pass
+
+            def send_message(self, m):
+                self.sends += 1
+                if (self.n, self.sends) in self.drop_on:
+                    raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
+
+        con = auth.db()
+        con.execute("UPDATE outbox SET status='sent' WHERE status='queued'")
+        for k in range(3):
+            self.mailer.queue(con, "test", f"round{k}@example.com", "s", "b")
+        with mock.patch.object(smtplib, "SMTP", FakeSMTP), mock.patch.object(self.mailer, "RECONNECT_PAUSE", 0):
+            self.assertEqual(self.mailer.send_due(con), (3, 0))
+            self.assertEqual([c.sends for c in conns], [3])              # one connection, one login
+            # the server hangs up on the 2nd mail: connected again, everything goes out
+            conns.clear()
+            for k in range(3):
+                self.mailer.queue(con, "test", f"again{k}@example.com", "s", "b")
+            FakeSMTP.drop_on = {(1, 2)}
+            self.assertEqual(self.mailer.send_due(con), (3, 0))
+            self.assertEqual([c.sends for c in conns], [2, 2])
+            # it hangs up again after reconnecting: that mail waits for its next try, the rest go out
+            conns.clear()
+            for k in range(3):
+                self.mailer.queue(con, "test", f"third{k}@example.com", "s", "b")
+            FakeSMTP.drop_on = {(1, 1), (2, 1)}
+            self.assertEqual(self.mailer.send_due(con), (2, 1))
+            row = con.execute("SELECT * FROM outbox WHERE to_addr='third0@example.com'").fetchone()
+            self.assertEqual((row["status"], row["last_error"]), ("queued", "SMTPServerDisconnected: Connection unexpectedly closed"))
+        con.close()
+
     def test_admin_mail_page_and_sender(self):
         status, body = self.admin.call("GET", "/auth/api/mail")
         self.assertEqual((status, body["settings"]["enabled"]), (200, True))
