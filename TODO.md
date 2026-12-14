@@ -23,6 +23,25 @@ A cikkek eladási ára (árlista / vevőnkénti ár) a cikk lapján és a Cikkek
 - **Megjelenés:** a cikk lapján az érvényes ár(ak), a Cikkek táblában oszlopként; később
   ár / gramm (az egységtömegből) összehasonlításhoz.
 
+## Térfogat és szín a cikk nevéből
+
+A cikk nevéből (Megnevezés1–3) kiolvasni a térfogatot és a színt, hogy szűrni, csoportosítani
+és összehasonlítani lehessen (pl. Cikkek fül, cikk lapja, később ár / liter).
+
+- **Előbb megnézni:** a cikktörzsben van `Térfogat` (dm³) mező (`cikkek.volume`). Ha ki van
+  töltve, az a megbízhatóbb forrás, és a névből csak a hiányzókat kell pótolni.
+- **Minta kell:** 30–50 jellemző cikknév (kitalált változatban kerül a tesztekbe), hogy
+  milyen írásmódok vannak: `500 ml`, `500ML`, `0,5 l`, `0.5L`, `1 liter`, `5 kg` (ez nem
+  térfogat!), szín teljes névvel vagy rövidítve (`fehér`, `feh.`, `RAL 9010`, `fek`).
+- **Felépítés:** az importer `articles.py`-ban, a szabályok egy új `config/cikknev.toml`-ban
+  (térfogat-minták és mértékegységek → liter/dm³; színnevek és rövidítéseik → egységes név),
+  így bővíthető kódváltozás nélkül. Kimenet: `volume_from_name`, `color` mezők.
+- **Ellenőrzés:** a ⚠ fülön hány cikknél sikerült / nem sikerült, és ahol a név és a
+  `Térfogat` mező ellentmond; a fel nem ismert nevek listája CSV-ben letölthető.
+- **Megjelenés:** Térfogat és Szín oszlop + szűrő a Cikkek fülön, a cikk lapján is.
+- **Tisztázni:** milyen mértékegységben mutassuk (ml / l / dm³); kell-e szín a késztermékeken
+  kívül; mi legyen, ha egy névben két szín vagy két méret szerepel.
+
 ## Adatgyűjtés ODBC / SQL-ből CSV helyett
 
 A proALPHA adatbázisából közvetlenül olvasni (ODBC / SQL lekérdezés), a kézi vagy ütemezett
