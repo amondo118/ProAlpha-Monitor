@@ -292,6 +292,11 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v4.18 (modulok):** a fülek két modulba kerültek: **Pénzügy** (Kintlévőségek, Nem
+  véglegesített, NAV) és **Értékesítés** (Áttekintés, Értékesítés, Vevők, Cikkek, Ügyintézők).
+  A fejléc alatt a modul színében sáv: modulnév (lenyíló váltó), időszak, Nettó/Bruttó, fülek.
+  A saját színválasztás megszűnt, a szín a modulé; a Beállítások a fiókmenübe került.
+  Nincs teendő, csak `up -d --build`; a régi címek (`#receivables` stb.) továbbra is működnek.
 - **v4.17 (Beállítások):** a nagy kártyák (Levélsablonok, Felhasználók, Szerepkörök, E-mail küldés)
   a címükre kattintva nyithatók-csukhatók; alapból csukva, a böngésző megjegyzi. Adatváltozás nincs.
 - **v4.16.1 (levélküldés):** egy körben az összes esedékes levél egy SMTP-kapcsolaton megy ki

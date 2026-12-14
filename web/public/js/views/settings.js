@@ -78,7 +78,6 @@ function renderSettings(main) {
         ${row(t("set.period"), `<span class="muted">${esc(periodOptionLabel(P.key))}</span>`, t("set.periodHint"))}
         ${row(t("set.newDays"), `<input type="number" id="new-days" min="1" max="365" value="${esc(CONFIG.newDays)}"> <span class="muted">${esc(t("set.days"))}</span>`, t("set.newDaysHint"))}
         ${row(t("theme"), themeButtons())}
-        ${row(t("accent"), accentButtons())}
         ${row(t("lang"), `<select id="lang"><option value="hu">Magyar</option><option value="en">English</option></select>`)}
         <h3>${esc(t("set.reset"))}</h3>
         <div class="set-actions">

@@ -76,8 +76,7 @@ Egy lap nem függhet másik laptól: közös kód csak a `core/`-ba vagy `ui/`-b
   `--good`/`--warning`/`--critical`, pillek `--pill-bad`/`-warn`/`-ok`. Új színt ne írj be
   közvetlenül, hanem tokent.
 - **Témák:** világos, szürke, sötét (`data-theme`), plusz automatikus (rendszer szerint).
-  **Kiemelőszín:** `data-accent` (türkiz alap, lila, sárga, kék, rózsaszín) – minden témára
-  külön értékkel. Minden változtatást mind a három témában nézz meg.
+  **Kiemelőszín:** a modulé (`data-module`), minden témára külön értékkel. Minden változtatást mind a három témában nézz meg.
 - **Építőelemek** (`ui/components.js`): `filteredView()` (szűrősor + tartalom), `drawTable()`
   (rendezés, oszlopválasztás, CSV), csempék, pillek, `refLink()`; kártyák `section.card` +
   `.card-head` (h2 + `.head-right`); ablak: `ui/modal.js`. Új lap ezekből épüljön.
@@ -85,15 +84,27 @@ Egy lap nem függhet másik laptól: közös kód csak a `core/`-ba vagy `ui/`-b
   dátum, szám `format.js`-sel; 390 px szélességen nincs vízszintes görgetés; billentyűzettel
   is használható (fókusz, `aria-*`); `prefers-reduced-motion` tiszteletben tartva.
 
-## Modulszerkezet (terv, még nincs megvalósítva)
+## Modulszerkezet (részben megvalósítva, v4.18)
 
-Kattintható terv: https://claude.ai/artifact/MVdHVjkj95aH1GhHtPLjcW (az Artifact eszköz `read`
-műveletével olvasható). A lényeg:
+Első terv: https://claude.ai/artifact/MVdHVjkj95aH1GhHtPLjcW. A választott kinézet (C2,
+„Modulszalag”) tervvászna és pontos tervleírása (tokenek, méretek, viselkedés):
+https://claude.ai/artifact/9GJgKpgC6p5hSZkGnzjZkd. Mindkettő az Artifact eszközzel olvasható.
+
+**Kész (v4.18):** Pénzügy és Értékesítés modul (`MODULES` a `router.js`-ben), modulszalag a
+fejléc alatt (modulnév + váltó, időszak, Nettó/Bruttó, fülek), modulszínek
+(`:root[data-module=…]`, témánként), a saját színválasztás megszűnt, a Beállítások a fiókmenüben.
+A címek még a régiek (`#receivables`); `#modul/lap` még nincs. **Még nincs:** Control modul,
+Raktár/Gyártás/Beszerzés, laponként eltérő szalagvezérlők, a C2 lapelemek (összesítő sáv stb.).
+
+**Döntések:** az Értékesítés külön modul; a saját színválasztás megszűnt; a Control csak adminé;
+a modulnevek egyelőre a lenti listáéi.
+
+Az eredeti terv lényege:
 
 - A fejlécben „ProAlpha Monitor” mellett színes modulgomb (pl. **Pénzügy ▾**), lenyíló listával;
   csak a jogosult modulok látszanak, egy modulnál nem nyílik le. Lista alján, elválasztva: **Control**.
-- Modulok és kiemelőszín: Pénzügy `#0e6b64`, Értékesítés `#1f5fbf`, Raktár `#9a5b00`,
-  Gyártás `#4f46b5`, Beszerzés `#8b3a7e`, Control `#3b4452`. Csak a kiemelőszín vált;
+- Modulok és kiemelőszín: Pénzügy `#006c62`, Értékesítés `#315c92`, Raktár `#824c11`,
+  Gyártás `#565190`, Beszerzés `#7f426c`, Control `#505c6c` (C2: azonos OKLCH-világosság). Csak a kiemelőszín vált;
   a piros/sárga/zöld jelentése mindenhol azonos.
 - Modulonként saját fülsor és saját felső vezérlők (időszak, Nettó/Bruttó csak ahol kell).
   Közös: kereső, vevő- és cikklap, Eszközök, fiók. Cím: `#modul/lap`. Belépéskor az utoljára használt modul.
@@ -102,9 +113,7 @@ műveletével olvasható). A lényeg:
   A Beállítások csak személyes marad.
 - Javasolt elosztás: Értékesítés = Áttekintés, Értékesítés, Vevők, Cikkek, Ügyintézők;
   Pénzügy = Kintlévőségek, Nem véglegesített, NAV.
-- **Nyitott kérdések** (a felhasználó dönt): az Értékesítés már most leváljon-e; megszűnjön-e a
-  saját színválasztás; kap-e nem admin hozzáférést a Controlhoz; végleges modulnevek.
-  Ha eldőlt, írd ide a döntést.
+- **Nyitott kérdés:** végleges modulnevek.
 
 ## Új lap felvétele (ellenőrzőlista)
 

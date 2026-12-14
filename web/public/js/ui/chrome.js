@@ -56,10 +56,11 @@ function renderUserMenu() {
   if (!u) return;
   const open = box.classList.contains("open");
   box.innerHTML = `<button type="button" class="user-btn" aria-haspopup="true" aria-expanded="${open}" title="${esc(`${u.name} · ${roleName(u.role)}`)}"
-      aria-label="${esc(t("user.menu"))}">${USER_ICON}</button>
+      aria-label="${esc(t("user.menu"))}">${USER_ICON}<span class="user-name">${esc(u.name)}</span>${CHEVRON}</button>
     <div class="user-panel" role="menu"${open ? "" : " hidden"}>
       <div class="user-who"><b>${esc(u.name)}</b><span class="muted">${esc(u.email)}</span><span class="pill">${esc(roleName(u.role))}</span></div>
       <a href="#settings?s=account" role="menuitem">${esc(t("user.account"))}</a>
+      <a href="#settings" role="menuitem">${esc(t("nav.settings"))}</a>
       <button type="button" class="link-btn" data-signout role="menuitem">${esc(t("user.signOut"))}</button>
     </div>`;
 }
@@ -79,26 +80,67 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && box?.classList.contains("open")) { box.classList.remove("open"); box.querySelector(".user-panel").hidden = true; }
 });
 
+const CHEVRON = `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
+
+/* Module band: the module's name (a menu of the other modules the role may open), the
+   period and net/gross controls, and the module's own tabs. Top bar icons on the right. */
 function renderTabs() {
-  const active = current.view === "customer" ? "customers" : current.view === "manager" ? "managers" : current.view === "article" ? "articles" : current.view;
+  const active = DETAIL_OF[current.view] || current.view;
   const tb = $("#tools-btn");
   if (tb) { if (active === "tools") tb.setAttribute("aria-current", "page"); else tb.removeAttribute("aria-current"); }
+  renderModulePick();
+  $("#tabs").innerHTML = modulePages(currentModule).map((v) =>
+    `<a href="#${v}"${v === active ? ' aria-current="page"' : ""}>${esc(t("nav." + v))}</a>`).join("");
   const st = importStatus();
   const label = st.failed ? t("chk.failed", { n: st.failed }) : st.stale ? t("status.stale") : st.count ? t("status.warnings", { n: st.count }) : t("status.ok");
-  $("#tabs").innerHTML = TABS.filter((v) => viewOn(v) && can("page:" + v) && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles) && (v !== "nav" || S.hasNav) && (v !== "drafts" || S.hasDrafts)).map((v) =>
-    `<a href="#${v}"${v === active ? ' aria-current="page"' : ""}>${esc(t("nav." + v))}</a>`).join("") +
-    `<span class="tab-icons">
-      <span class="data-info"><span id="fake-tag" class="tag" hidden></span><span id="freshness"></span></span>
-      ${can("status") ? `<a href="#status" class="tab-icon${st.stale ? " bad" : st.count ? " warn" : ""}"${active === "status" ? ' aria-current="page"' : ""}
+  $("#top-icons").innerHTML = `
+      ${can("status") ? `<a href="#status" class="icon-btn${st.stale ? " bad" : st.count ? " warn" : ""}"${active === "status" ? ' aria-current="page"' : ""}
         title="${esc(`${t("nav.status")}: ${label}`)}" aria-label="${esc(`${t("nav.status")}: ${label}`)}">${WARN_ICON}${
         st.count || st.stale ? `<span class="count">${st.stale && !st.count ? "!" : esc(F.num(st.count))}</span>` : ""}</a>` : ""}
-      ${S.user ? `<a href="#tickets" data-report class="tab-icon${can("tickets") && S.user.tickets_new ? " bad" : ""}"${active === "tickets" ? ' aria-current="page"' : ""}
+      ${S.user ? `<a href="#tickets" data-report class="icon-btn${can("tickets") && S.user.tickets_new ? " bad" : ""}"${active === "tickets" ? ' aria-current="page"' : ""}
         title="${esc(t("tk.icon"))}" aria-label="${esc(t("tk.icon"))}">${FLAG_ICON}${can("tickets") && S.user.tickets_new ? `<span class="count">${esc(F.num(S.user.tickets_new))}</span>` : ""}</a>` : ""}
-      <a href="#help" class="tab-icon"${active === "help" ? ' aria-current="page"' : ""} title="${esc(t("nav.help"))}" aria-label="${esc(t("nav.help"))}">${HELP_ICON}</a>
-      <a href="#settings" class="tab-icon"${active === "settings" ? ' aria-current="page"' : ""} title="${esc(t("nav.settings"))}" aria-label="${esc(t("nav.settings"))}">${GEAR_ICON}</a>
-    </span>`;
-  renderFreshness();   // the data date sits left of the ⚠ icon
+      <a href="#help" class="icon-btn"${active === "help" ? ' aria-current="page"' : ""} title="${esc(t("nav.help"))}" aria-label="${esc(t("nav.help"))}">${HELP_ICON}</a>`;
+  renderFreshness();
 }
+
+function renderModulePick() {
+  const box = $("#mod-pick"), mods = visibleModules();
+  $("#modband").hidden = !mods.length;
+  const open = box.classList.contains("open") && mods.length > 1;
+  const name = esc(t("mod." + currentModule));
+  if (mods.length < 2) { box.innerHTML = `<span class="mod-name">${name}</span>`; return; }
+  box.innerHTML = `<button type="button" class="mod-btn" aria-haspopup="true" aria-expanded="${open}">${name}${CHEVRON}</button>
+    <div class="mod-menu" role="menu"${open ? "" : " hidden"}>${mods.map((m) =>
+      `<a href="#${moduleStart(m)}" role="menuitem" data-mod="${m}"${m === currentModule ? ' aria-current="true"' : ""}>
+        <span class="mod-dot" data-dot="${m}"></span><span><b>${esc(t("mod." + m))}</b><small>${esc(t("mod." + m + ".desc"))}</small></span></a>`).join("")}</div>`;
+}
+function closeModuleMenu() {
+  const box = $("#mod-pick");
+  if (!box?.classList.contains("open")) return;
+  box.classList.remove("open");
+  box.querySelector(".mod-menu")?.setAttribute("hidden", "");
+  box.querySelector(".mod-btn")?.setAttribute("aria-expanded", "false");
+}
+document.addEventListener("click", (e) => {
+  const box = $("#mod-pick");
+  if (!box) return;
+  if (e.target.closest(".mod-btn")) {
+    const open = !box.classList.contains("open");
+    box.classList.toggle("open", open);
+    box.querySelector(".mod-menu").hidden = !open;
+    box.querySelector(".mod-btn").setAttribute("aria-expanded", open);
+    if (open) box.querySelector(".mod-menu a")?.focus();
+  } else closeModuleMenu();   // outside, or a module picked (its link navigates)
+});
+document.addEventListener("keydown", (e) => {
+  const menu = $("#mod-pick .mod-menu");
+  if (!menu || menu.hidden) return;
+  if (e.key === "Escape") { closeModuleMenu(); $("#mod-pick .mod-btn")?.focus(); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  const items = [...menu.querySelectorAll("a")], i = items.indexOf(document.activeElement);
+  items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+});
 
 /* Self-check: the page recomputes the importer's control totals in several
    independent ways (from the invoices, from the customers, from the Ügyintézők,
