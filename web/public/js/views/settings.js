@@ -2,6 +2,53 @@
 
 /* ---------- settings (stored in this browser) ---------- */
 
+/* The big cards (tables) open and close by their title; closed at first, the browser
+   remembers which are open. The cards draw themselves again and again (after loading,
+   after each change), so a watcher adds the toggle to each new copy. */
+const FOLD_CARDS = ["templates", "users", "roles", "mail"];
+const FOLD_KEY = "settings-open";
+let foldWatch = null;
+function foldState() { try { return JSON.parse(localStorage.getItem(FOLD_KEY)) || {}; } catch { return {}; } }
+function applyFolds(root) {
+  const open = foldState();
+  for (const id of FOLD_CARDS) {
+    const card = root.querySelector(`section.card#${id}`);
+    const head = card?.querySelector(":scope > .card-head");
+    if (!head || head.querySelector(".fold-btn")) continue;
+    const h2 = head.querySelector("h2");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "fold-btn";
+    btn.dataset.fold = id;
+    btn.innerHTML = `<span class="fold-chev" aria-hidden="true"></span>`;
+    btn.append(...h2.childNodes);
+    h2.append(btn);
+    setFold(card, !!open[id]);
+  }
+}
+function setFold(card, isOpen) {
+  card.classList.toggle("folded", !isOpen);
+  card.querySelector(".fold-btn")?.setAttribute("aria-expanded", isOpen);
+}
+function watchFolds(main) {
+  foldWatch?.disconnect();
+  applyFolds(main);
+  foldWatch = new MutationObserver(() => {
+    if (current.view !== "settings") { foldWatch.disconnect(); foldWatch = null; return; }
+    applyFolds(main);
+  });
+  foldWatch.observe(main, { childList: true, subtree: true });
+}
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-fold]");
+  if (!btn) return;
+  const card = btn.closest("section.card"), isOpen = card.classList.contains("folded");
+  setFold(card, isOpen);
+  const st = foldState();
+  st[btn.dataset.fold] = isOpen;
+  try { localStorage.setItem(FOLD_KEY, JSON.stringify(st)); } catch { /* not remembered */ }
+});
+
 function renderSettings(main) {
   lastLink = null;
   const row = (label, control, hint = "") => `<div class="set-row"><div><div class="set-label">${esc(label)}</div>${hint ? `<div class="muted set-hint">${esc(hint)}</div>` : ""}</div><div>${control}</div></div>`;
@@ -48,6 +95,7 @@ function renderSettings(main) {
     ${can("roles") && S.user ? `<div id="roles-box"></div>` : ""}
     ${can("tickets") && S.user ? `<div id="mail-box"></div>` : ""}`;
   wireAccount(main);
+  watchFolds(main);
   if (can("invite") && S.user) loadUsers();
   if (can("tickets") && S.user) loadMail();
   if (can("roles") && S.user) loadRoles();

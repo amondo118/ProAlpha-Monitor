@@ -698,3 +698,14 @@ dialog.tpl-modal { width: min(1100px, calc(100vw - 24px)); }
 .al-outtext { position: absolute; left: -9999px; width: 1px; height: 1px; }
 .al-ok { font-size: 12px; color: var(--pill-ok); }
 .al-bad { font-size: 12px; color: var(--pill-bad); }
+
+/* ---------- settings: the big cards open and close by their title ---------- */
+.fold-btn { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit;
+  font: inherit; font-weight: inherit; cursor: pointer; text-align: left; }
+.fold-btn:hover { background: none; color: var(--accent); }
+.fold-chev { width: 8px; height: 8px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translate(-2px, -2px); transition: transform .15s; }
+.card.folded .fold-chev { transform: rotate(-45deg); }
+.card.folded > .card-head { margin-bottom: 0; }
+.card.folded > :not(.card-head) { display: none; }
+@media (prefers-reduced-motion: reduce) { .fold-chev { transition: none; } }
