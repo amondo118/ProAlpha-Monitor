@@ -4,6 +4,33 @@
 
 const VIEWS = ["overview", "sales", "managers", "receivables", "customers", "customer", "manager", "articles", "article", "nav", "drafts", "status", "help", "settings", "tickets", "tools"];
 const TABS = ["overview", "sales", "customers", "articles", "managers", "receivables", "drafts", "nav"];
+/* Modules: each one a work area with its own tab bar and colour (data-module on <html>,
+   css/style.css). The shared pages (customer, article, help, settings…) open in the current one. */
+const MODULES = [
+  { id: "finance", pages: ["receivables", "drafts", "nav"] },
+  { id: "sales", pages: ["overview", "sales", "customers", "articles", "managers"] },
+];
+const DETAIL_OF = { customer: "customers", manager: "managers", article: "articles" };
+const moduleOfView = (v) => MODULES.find((m) => m.pages.includes(DETAIL_OF[v] || v))?.id || null;
+/* a tab the role may see and that has data */
+const tabVisible = (v) => viewOn(v) && can("page:" + v) && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles)
+  && (v !== "nav" || S.hasNav) && (v !== "drafts" || S.hasDrafts);
+const modulePages = (id) => (MODULES.find((m) => m.id === id)?.pages || []).filter(tabVisible);
+const visibleModules = () => MODULES.filter((m) => modulePages(m.id).length).map((m) => m.id);
+const remembered = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* not remembered */ } };
+let currentModule = remembered("module") || "sales";
+/* The page a module opens on: the one last used there, else its first tab */
+function moduleStart(id) {
+  const pages = modulePages(id), last = remembered("modpage." + id);
+  return pages.includes(last) ? last : pages[0];
+}
+function setModule(id) {
+  currentModule = id;
+  document.documentElement.dataset.module = id;
+  remember("module", id);
+}
+
 let current = { view: "overview", params: new URLSearchParams() };
 let viewUpdate = null;
 const tablePage = {};
@@ -49,7 +76,20 @@ function safeCard(where, fn) {
 let lastRoute = "";
 function route() {
   if (!S.meta) return;
+  // no address yet: the module and page used last
+  if (!location.hash.slice(1)) {
+    const mods = visibleModules(), mod = mods.includes(currentModule) ? currentModule : mods[0];
+    const start = mod && moduleStart(mod);
+    if (start) { location.replace(`#${start}`); return; }
+  }
   current = parseHash();
+  // a tab switches to its module; a customer, article or other shared page stays in the current one
+  const mod = DETAIL_OF[current.view] ? null : moduleOfView(current.view);
+  if (mod) {
+    setModule(mod);
+    remember("modpage." + mod, current.view);
+  } else if (!visibleModules().includes(currentModule) && visibleModules().length) setModule(visibleModules()[0]);
+  else setModule(currentModule);
   renderTabs();
   // Browser tab title: the open part of the site (customer and Ügyintéző pages set their own name)
   document.title = current.view === "overview" ? t("app.title") : `${t("nav." + current.view)} – ${t("app.title")}`;

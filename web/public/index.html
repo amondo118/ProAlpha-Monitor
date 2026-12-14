@@ -6,7 +6,7 @@
   <title>ProAlpha Monitor</title>
   <script>
     /* Apply the saved theme before the page draws (no flash). No saved choice = follow the OS. */
-    try { var th = localStorage.getItem("theme"); if (th === "light" || th === "grey" || th === "dark") document.documentElement.dataset.theme = th; var ac = localStorage.getItem("accent"); if (/^(purple|yellow|blue|pink)$/.test(ac || "")) document.documentElement.dataset.accent = ac; } catch (e) {}
+    try { var th = localStorage.getItem("theme"); if (th === "light" || th === "grey" || th === "dark") document.documentElement.dataset.theme = th; var md = localStorage.getItem("module"); if (/^(finance|sales)$/.test(md || "")) document.documentElement.dataset.module = md; } catch (e) {}
   </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,24 +15,36 @@
 <body>
   <header class="topbar">
     <div class="wrap">
-      <a class="brand" href="#overview"><span class="logo" aria-hidden="true"></span><span data-i18n="app.title">ProAlpha Monitor</span></a>
+      <a class="brand" href="#" id="brand"><span class="logo" aria-hidden="true"></span><span data-i18n="app.title">ProAlpha Monitor</span></a>
       <form class="search" id="search-form" role="search" autocomplete="off">
         <input id="global-q" type="search" aria-label="Keresés: vevő, számla, bizonylat, cikk" aria-autocomplete="list" aria-controls="suggest">
-        <button type="submit" data-i18n="search.open">Megnyitás</button>
         <ul id="suggest" class="suggest" role="listbox" hidden></ul>
       </form>
-      <div class="period-ctl" id="period-ctl">
-        <button type="button" class="pp-arrow" data-pp="prev">◀</button>
-        <button type="button" class="pp-btn" id="period-btn" aria-haspopup="dialog" aria-expanded="false">…</button>
-        <button type="button" class="pp-arrow" data-pp="next">▶</button>
-        <div class="pp-panel" id="period-panel" role="dialog" hidden></div>
+      <div class="top-right">
+        <span class="data-info"><span id="fake-tag" class="tag" hidden></span><span id="freshness">…</span></span>
+        <span class="top-icons" id="top-icons"></span>
+        <a class="tools-btn" id="tools-btn" href="#tools" hidden></a>
+        <div class="user-menu" id="user-menu" hidden></div>
       </div>
-      <div class="seg amt-pick" id="amt" role="group" aria-label="Nettó / bruttó"></div>
-      <a class="tools-btn" id="tools-btn" href="#tools" hidden></a>
-      <div class="user-menu" id="user-menu" hidden></div>
     </div>
   </header>
-  <div class="tabbar"><nav class="tabs wrap" id="tabs" aria-label="Main"><span class="tab-icons"><span class="data-info"><span id="fake-tag" class="tag" hidden></span><span id="freshness">…</span></span></span></nav></div>
+  <section class="modband" id="modband" aria-label="Modul">
+    <div class="wrap">
+      <div class="mb-row">
+        <div class="mod-pick" id="mod-pick"></div>
+        <div class="mb-ctl">
+          <div class="period-ctl" id="period-ctl">
+            <button type="button" class="pp-arrow" data-pp="prev">◀</button>
+            <button type="button" class="pp-btn" id="period-btn" aria-haspopup="dialog" aria-expanded="false">…</button>
+            <button type="button" class="pp-arrow" data-pp="next">▶</button>
+            <div class="pp-panel" id="period-panel" role="dialog" hidden></div>
+          </div>
+          <div class="seg amt-pick" id="amt" role="group" aria-label="Nettó / bruttó"></div>
+        </div>
+      </div>
+      <nav class="tabs" id="tabs" aria-label="Main"></nav>
+    </div>
+  </section>
 
   <main class="wrap">
     <div id="banner" class="notice" hidden></div>

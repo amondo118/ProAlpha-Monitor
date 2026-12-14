@@ -209,9 +209,20 @@ web/public/js/    plain scripts in load order (no build step), see index.html
 
 ## What the page shows
 
+The page is split into **modules**, each with its own tab bar and colour, shown in a coloured
+band under the top bar: **Pénzügy** (Finance: Kintlévőségek, Nem véglegesített, NAV, teal) and
+**Értékesítés** (Sales: Áttekintés, Értékesítés, Vevők, Cikkek, Ügyintézők, blue). Clicking the
+module name opens a menu of the modules the role may see (only tabs the role may open count;
+with one module it is a plain title). A tab switches to its module; customer, article and
+Ügyintéző pages, help, settings and the ⚠ page open in the current one. The browser remembers
+the last module and the last page in each; with no address the page opens there. Modules live in
+`MODULES` (`core/router.js`); colours are `:root[data-module=…]` rules in `css/style.css`, one set per
+theme, with the same OKLCH lightness and chroma for every module (only the hue differs).
+
 | View | Content |
 |---|---|
-| Top bar | Search by customer number or name (suggestions; Enter opens the customer); **period picker**; **Nettó / Bruttó** switch (every amount on every page follows it; the ⚠ control totals stay net). The data date and the MINTA tag are in the tab bar, left of the ⚠ icon |
+| Top bar | Search by customer number or name (suggestions; Enter opens the customer); data date and MINTA tag; ⚠ import status, report, help, tools; account menu (account, settings, sign out) |
+| Module band | Module name (menu); **period picker**; **Nettó / Bruttó** switch (every amount on every page follows it; the ⚠ control totals stay net); the module's tabs |
 | Áttekintés | Sales in the period and last month (vs the previous period / month), active customers, offers, new customers; sales chart vs the previous period (bars clickable); **table by period and currency** (HUF, EUR, EUR in HUF, other currencies in HUF, total, previous period, change; rows clickable); top customers; sales by Ügyintéző, offers by Ügyintéző, by industry and region; sales per currency (own currency + HUF); biggest changes per customer; lapsed customers. Every total is in HUF with **all currencies converted** at each invoice's own exchange rate (`Valutaárf.`, exact, checked to the fillér on the ⚠ tab); hovering shows the split by currency. Without invoices: the customer statistics |
 | Vevők | All customers with filters and CSV export; sales as **Forgalom (HUF)**, **Forgalom (EUR)** (hover: its HUF value) and **Összesen (Ft)** (every currency in HUF, hover: split) |
 | Ügyintézők | Compact summary, three charts (sales, offers, active customers) and the table: customers, active, HUF, EUR, total in HUF, previous period, share, offers, **devizás vevők** (customers invoiced in a non-HUF currency in the period), latest new customer |
@@ -219,9 +230,9 @@ web/public/js/    plain scripts in load order (no build step), see index.html
 | Ügyintéző page | Sales (all currencies in HUF) and last month vs the previous period / month, active and new customers, sales chart (year/half/quarter/month), **offers by partner** (count, latest, value) or one by one (with the PA offer number), their customers with HUF / EUR / total, **previous period, growth (Ft) and change**, sales per currency and industry |
 | Customer page | Header with address and contact, KPI tiles, sales by year, open invoices with due-date status, terms, identifiers, same corporate group, data sources |
 | Értékesítés (Sales) | The period from the top bar (or custom dates); time breakdown day / week / month / quarter / half year / year, compared with the period right before; one currency at a time, or **SUM** (every currency converted to HUF, hover: the split), with the large buttons above the filters. Chart and period table (clickable), breakdown by customer, Ügyintéző, region, industry, country or invoice issuer, and the period's **invoice list** (sortable, CSV); filters for all of these |
-| ⚙ Settings | Account (name, password, mail program); Users (lead and admin: invitations; admin: roles, disabling, reset links, sign-in log); fiscal year start (read from `config/idoszakok.toml`); per browser: custom periods (name + dates, shown in the period picker), the “new customer” window (days), theme (automatic, light, grey, dark) and colour (green, purple, yellow, blue, pink), language, reset column layouts / welcome / everything |
-| ? tab (next to ⚠) | Help: a short guide to the whole site (search, tabs, sales controls, sorting/moving/resizing columns, filters and links, export, data and figures, settings). On the first visit a welcome message in the corner points to it (closes with ✕ or by itself) |
-| ⚠ tab (right end of the tab bar) | Import status: the file time of every export (customers, invoices, open items, payment terms; an export older than 30 hours, weekends not counted, is marked and turns the icon red), warnings from the last import (searchable), stale-data alert, data sources with row counts, skipped blocked customers. The icon is grey when all is well, amber with a count when there are warnings, red when the export is overdue |
+| ⚙ Settings | Account (name, password, mail program); Users (lead and admin: invitations; admin: roles, disabling, reset links, sign-in log); fiscal year start (read from `config/idoszakok.toml`); per browser: custom periods (name + dates, shown in the period picker), the “new customer” window (days), theme (automatic, light, grey, dark; the colour comes from the module), language, reset column layouts / welcome / everything |
+| ? (top bar) | Help: a short guide to the whole site (search, tabs, sales controls, sorting/moving/resizing columns, filters and links, export, data and figures, settings). On the first visit a welcome message in the corner points to it (closes with ✕ or by itself) |
+| ⚠ (top bar) | Import status: the file time of every export (customers, invoices, open items, payment terms; an export older than 30 hours, weekends not counted, is marked and turns the icon red), warnings from the last import (searchable), stale-data alert, data sources with row counts, skipped blocked customers. The icon is grey when all is well, amber with a count when there are warnings, red when the export is overdue |
 
 **Search** (top bar and every list's search box) forgives the spelling: accents
 (`szabo` = Szabó), punctuation (`aap` = A.A.P., `A-B` = AB), spaces (`proform` = Pro Form),
