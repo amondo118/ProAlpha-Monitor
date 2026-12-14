@@ -1,0 +1,113 @@
+# ProAlpha Monitor – útmutató Claude-nak
+
+Csak olvasó irányítópult a napi proALPHA CSV-exportokra. Az export, ill. a régebbi
+szövegekben (README, mintaadat-sáv) néha „SAP” szerepel; a forrás ma a proALPHA.
+Részletes leírás: `README.md` (angol), telepítés és frissítés: `DEPLOY.md` (magyar),
+későbbi ötletek: `TODO.md`.
+
+## Kötelező szabályok
+
+- **Nyelv:** a felhasználónak magyarul válaszolj. A kód, a kommentek és a commitüzenetek angolul.
+- **Verzió:** minden változás verzióemeléssel megy. Ennek a háromnak mindig egyeznie kell:
+  `VERSION`, `CONFIG.version` a `web/public/js/core/base.js`-ben, `VERSION` az
+  `importer/importer.py`-ban. Hibajavítás: patch (4.17.1 → 4.17.2), új funkció: minor.
+  Új funkciónál egy sor a `DEPLOY.md` verziós megjegyzései közé (a legfrissebb felül).
+- **Git:** közvetlenül a `main` ágra, push után jelezd. Nincs PR, nincs külön ág, ha nem kérik.
+- **Valódi adat soha nem kerülhet a repóba.** Valódi CSV-mintát csak a scratchpadben tarts;
+  a felhasználó által feltöltött fájlokból a valódi vevő-, termék- és ároadatokat cseréld
+  kitaláltra, mielőtt bármi bekerül. Tesztekbe és mintákba csak kitalált adat.
+- **Titkok:** `.env` nincs a repóban (gitignore). `SMTP_PASSWORD`, `OSTICKET_API_KEY` és
+  társai csak a szerveren a `.env`-ben; chatbe se kérd el őket.
+- **Soha ne futtasd:** `docker compose down -v` – törli a fiókok kötetét (auth adatbázis).
+- **Csak olvasó:** a monitor nem ír vissza a proALPHA-ba. Ami ezt kérné, azt jelezd.
+
+## Környezetek
+
+- **Dev:** a felhasználó a saját gépén, `http://localhost:8080`. `docker compose up --build`
+  (a `compose.override.yaml` automatikusan bekerül). Üres `./exports` → kitalált adat (MINTA).
+  - Minta fiókok, jelszó `minta1234`: `admin@`, `vezeto@`, `ugyintezo@`, `konyveles@`,
+    `muszakvezeto@`, `gyari@`, `vendeg@minta.hu`.
+  - Mailpit (kimenő levelek): `localhost:8025`; kamu osTicket: `localhost:8026`.
+- **Prod:** belső szerver, `/srv/proalpha-monitor`, `WEB_PORT=100`. Frissítés:
+  ```bash
+  cd /srv/proalpha-monitor
+  sudo git pull
+  sudo docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+  ```
+  A válasz végén mindig add meg ezt, és írd le, kell-e bármi más (pl. új `.env` sor,
+  új export az exports mappába, `config/*.toml` módosítás a szerveren).
+
+## Felépítés
+
+```
+proALPHA CSV (./exports) ─► importer (Python) ─► data.json + meta.json ─► auth szűri szerepkör szerint ─► nginx ─► böngésző
+                              config/*.toml
+```
+
+- `importer/` – exportonként egy modul (`customers.py`, `invoices.py`, `receivables.py`,
+  `articles.py`, `nav.py`). Az exportot az oszlopai alapján ismeri fel. Mezők és típusok:
+  `datasets.py` (`FIELDS`), oszlopnevek: `config/oszlopok.toml`. Számok, dátumok,
+  kódolás: `sap_parse.py`. Kitalált adat: `fake_data.py`. Belépési pont: `importer.py` `build()`.
+  Egy hibás export csak magát rontja el (try/except, előző adat megmarad).
+- `auth/` – Python stdlib + SQLite. `auth.py`: meghívó, fiók, munkamenet, API.
+  `access.py`: `PAGES`, szerepkörök, `cut_data()` (szerepkör szerint vágja az adatot),
+  `NEW_PAGES` (új lap egyszeri hozzáadása a meglévő szerepkörökhöz). `mailer.py`: SMTP
+  (körönként egy kapcsolat). `osticket.py`: hibabejelentés.
+- `web/public/` – sima script tagek, **nincs build lépés**; a sorrend az `index.html`-ben.
+  - `js/i18n.js` – minden szöveg (`hu` és `en`), plusz a súgó (`HELP`).
+  - `js/core/` – alap segédek, pénz, időszak, formázás, keresés, adat-indexelés
+    (`data.js`), munkamenet, router (`VIEWS`, `TABS`).
+  - `js/ui/` – fejléc (`chrome.js`), táblázat/szűrők/csempék (`components.js`), grafikonok, modal, felszólítás.
+  - `js/views/` – lapnként egy fájl, `registerView(név, render, "funkció")`.
+  - `js/tools/` – önálló eszközök tiszta logikája (pl. `aligner-core.js`).
+  - `css/style.css` – egy fájl, színek tokenekből (téma: világos/szürke/sötét).
+- `config/` – kézzel szerkesztett TOML, a szerveren is: `oszlopok.toml`, `kodlistak.toml`,
+  `felszolitas.toml`, `funkciok.toml` (lapok ki-be), `idoszakok.toml`.
+
+Egy lap nem függhet másik laptól: közös kód csak a `core/`-ba vagy `ui/`-ba kerül.
+
+## Új lap felvétele (ellenőrzőlista)
+
+1. `web/public/js/views/<lap>.js` + `<script>` az `index.html`-ben.
+2. `router.js`: `VIEWS` (és ha fül, `TABS`); `chrome.js`, ha a fül adattól függ.
+3. `auth/access.py`: `PAGES`, alap szerepkörök, `cut_data()`, és `NEW_PAGES`, hogy a
+   meglévő szerepkörök is megkapják; `settings.js`: `ROLE_PAGES`.
+4. `config/funkciok.toml` kapcsoló; `i18n.js` szövegek hu+en, súgószakasz hu+en.
+5. Ha új export kell: importer-modul, `datasets.FIELDS`, `oszlopok.toml` szakasz,
+   kitalált adat a `fake_data.py`-ban, megjelenítés a ⚠ (status) lapon, teszt.
+6. README szakasz, `DEPLOY.md` megjegyzés, verzióemelés.
+
+## Tesztek
+
+```bash
+cd importer && python3 -m unittest
+cd auth && python3 -m unittest
+node web/tests/search_test.js
+node web/tests/aligner_test.js
+```
+
+Felületi változásnál böngészőben is ellenőrizz (Playwright, a felhasználó bejelentkezése:
+`POST /auth/api/login` `X-Requested-With: pam` fejléccel). Nézd meg asztali és mobil
+(390 px, nincs vízszintes görgetés) szélességen, és hogy nincs JS-hiba.
+
+## Docker a felhőben futó Claude-munkamenetben
+
+A dockerd gyakran leáll. Újraindítás (az első parancs külön fusson):
+```bash
+rm -f /var/run/docker.pid
+```
+```bash
+pkill containerd; (nohup dockerd > /tmp/dockerd.log 2>&1 &); until docker info >/dev/null 2>&1; do sleep 1; done
+docker compose up -d --build
+```
+A frontend élőben csatolt (elég frissíteni), az importer és az auth képből fut:
+kódváltozás után `docker compose up -d --build importer` (ill. `auth`), nem `restart`.
+
+## Munkamód
+
+- Egy beszélgetés = egy téma (pl. „Raktár lap”, „DNS”, „Termékár”). Hosszú
+  beszélgetésekben elvesznek a részletek; ami tartósan fontos, az ide vagy a `TODO.md`-be kerüljön.
+- Új export előtt kérj mintafejlécet (csak az oszlopnevek), és tisztázd, melyik oszlop mit jelent;
+  a felhasználó a proALPHA-ban ellenőrizni tudja.
+- A tervezett irány: munkakörönkénti munkaterületek (Pénzügy, Értékesítés, Raktár, Gyártás,
+  Beszerzés) egy közös kereten belül, modulokként – nem külön projektek.
