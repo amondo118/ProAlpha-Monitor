@@ -334,6 +334,11 @@ async function loadRoles() {
     const r = await authCall("GET", "auth/api/roles");
     ROLES = r.roles;
     S.user.roles = r.roles.map(({ key, name_hu, name_en, locked }) => ({ key, name_hu, name_en, locked }));
+    // an admin may invite to every role: also to one created just now (else only after a reload)
+    if (S.user.role === "admin") {
+      S.user.can_invite = r.roles.map((x) => x.key);
+      if (S.user.perms) S.user.perms.invite = S.user.can_invite;
+    }
     if (!$("#roles-box")) return;
     box.innerHTML = safeCard("settings: roles", rolesCard);
   } catch (e) {
