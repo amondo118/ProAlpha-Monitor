@@ -15,14 +15,16 @@ services:
       # konyveles@minta.hu, muszakvezeto@minta.hu, gyari@minta.hu, vendeg@minta.hu;
       # password minta1234. Never in production.
       DEV_USERS: "1"
-      # Mail goes to Mailpit, never out: read it at http://localhost:8025
+      # Mail goes to Mailpit, never out: read it at http://localhost:8025.
+      # To try a real mailbox (e.g. a Gmail noreply) in dev, set SMTP_HOST etc. in .env:
+      # then those are used. Set all of them (MAIL_FROM, SMTP_PORT, SMTP_TLS, SMTP_USER, SMTP_PASSWORD).
       SITE_URL: "http://localhost:${WEB_PORT:-8080}"
-      MAIL_FROM: "ProAlpha Monitor <noreply@minta.hu>"
-      SMTP_HOST: mailpit
-      SMTP_PORT: "1025"
-      SMTP_TLS: none
-      SMTP_USER: ""
-      SMTP_PASSWORD: ""
+      MAIL_FROM: "${MAIL_FROM:-ProAlpha Monitor <noreply@minta.hu>}"
+      SMTP_HOST: "${SMTP_HOST:-mailpit}"
+      SMTP_PORT: "${SMTP_PORT:-1025}"
+      SMTP_TLS: "${SMTP_TLS:-none}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
       # Reports go to a stand-in osTicket: see them at http://localhost:8026
       OSTICKET_URL: "http://fake-osticket:8026"
       OSTICKET_API_KEY: "dev-key"
