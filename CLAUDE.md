@@ -10,7 +10,7 @@ későbbi ötletek: `TODO.md`.
 - **Nyelv:** a felhasználónak magyarul válaszolj. A kód, a kommentek és a commitüzenetek angolul.
 - **Verzió:** minden változás verzióemeléssel megy. Ennek a háromnak mindig egyeznie kell:
   `VERSION`, `CONFIG.version` a `web/public/js/core/base.js`-ben, `VERSION` az
-  `importer/importer.py`-ban. Hibajavítás: patch (4.17.1 → 4.17.2), új funkció: minor.
+  `importer/importer.py`-ban. Hibajavítás: patch (4.17.2 → 4.17.3), új funkció: minor.
   Új funkciónál egy sor a `DEPLOY.md` verziós megjegyzései közé (a legfrissebb felül).
 - **Git:** közvetlenül a `main` ágra, push után jelezd. Nincs PR, nincs külön ág, ha nem kérik.
 - **Valódi adat soha nem kerülhet a repóba.** Valódi CSV-mintát csak a scratchpadben tarts;
@@ -65,6 +65,46 @@ proALPHA CSV (./exports) ─► importer (Python) ─► data.json + meta.json �
   `felszolitas.toml`, `funkciok.toml` (lapok ki-be), `idoszakok.toml`.
 
 Egy lap nem függhet másik laptól: közös kód csak a `core/`-ba vagy `ui/`-ba kerül.
+
+## Kinézet (design)
+
+- **Betűk** (helyben tárolva, `web/public/fonts/`, mert a gyári hálózat nem éri el a Google Fontsot):
+  IBM Plex Sans (szöveg, 400/600), IBM Plex Sans Condensed 700 (címek, nagy számok),
+  IBM Plex Mono (kódok, azonosítók).
+- **Színek csak tokenekből** (`css/style.css` eleje): `--bg`, `--surface`, `--surface-2`, `--border`,
+  `--text`/`-2`/`-3`, `--accent` (+ `-hover`, `-soft`, `-text`), `--bar`, jelentésszínek
+  `--good`/`--warning`/`--critical`, pillek `--pill-bad`/`-warn`/`-ok`. Új színt ne írj be
+  közvetlenül, hanem tokent.
+- **Témák:** világos, szürke, sötét (`data-theme`), plusz automatikus (rendszer szerint).
+  **Kiemelőszín:** `data-accent` (türkiz alap, lila, sárga, kék, rózsaszín) – minden témára
+  külön értékkel. Minden változtatást mind a három témában nézz meg.
+- **Építőelemek** (`ui/components.js`): `filteredView()` (szűrősor + tartalom), `drawTable()`
+  (rendezés, oszlopválasztás, CSV), csempék, pillek, `refLink()`; kártyák `section.card` +
+  `.card-head` (h2 + `.head-right`); ablak: `ui/modal.js`. Új lap ezekből épüljön.
+- **Szabályok:** magyar szöveg mondatkezdő nagybetűvel; pénz `money.js`-sel (nettó/bruttó, HUF);
+  dátum, szám `format.js`-sel; 390 px szélességen nincs vízszintes görgetés; billentyűzettel
+  is használható (fókusz, `aria-*`); `prefers-reduced-motion` tiszteletben tartva.
+
+## Modulszerkezet (terv, még nincs megvalósítva)
+
+Kattintható terv: https://claude.ai/artifact/MVdHVjkj95aH1GhHtPLjcW (az Artifact eszköz `read`
+műveletével olvasható). A lényeg:
+
+- A fejlécben „ProAlpha Monitor” mellett színes modulgomb (pl. **Pénzügy ▾**), lenyíló listával;
+  csak a jogosult modulok látszanak, egy modulnál nem nyílik le. Lista alján, elválasztva: **Control**.
+- Modulok és kiemelőszín: Pénzügy `#0e6b64`, Értékesítés `#1f5fbf`, Raktár `#9a5b00`,
+  Gyártás `#4f46b5`, Beszerzés `#8b3a7e`, Control `#3b4452`. Csak a kiemelőszín vált;
+  a piros/sárga/zöld jelentése mindenhol azonos.
+- Modulonként saját fülsor és saját felső vezérlők (időszak, Nettó/Bruttó csak ahol kell).
+  Közös: kereső, vevő- és cikklap, Eszközök, fiók. Cím: `#modul/lap`. Belépéskor az utoljára használt modul.
+- Control (admin): felhasználók, szerepkörök (modulok + modulonként lapok, alapmodul),
+  levelezés, Adatbetöltés (a mai ⚠ lap), modulok/funkciók, hibajelentések.
+  A Beállítások csak személyes marad.
+- Javasolt elosztás: Értékesítés = Áttekintés, Értékesítés, Vevők, Cikkek, Ügyintézők;
+  Pénzügy = Kintlévőségek, Nem véglegesített, NAV.
+- **Nyitott kérdések** (a felhasználó dönt): az Értékesítés már most leváljon-e; megszűnjön-e a
+  saját színválasztás; kap-e nem admin hozzáférést a Controlhoz; végleges modulnevek.
+  Ha eldőlt, írd ide a döntést.
 
 ## Új lap felvétele (ellenőrzőlista)
 
