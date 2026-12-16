@@ -69,11 +69,11 @@ function renderSettings(main) {
     }
     const act = e.target.closest("[data-act]")?.dataset.act;
     try {
-      if (act === "cols") Object.keys(localStorage).filter((k) => k.startsWith("cols:")).forEach((k) => localStorage.removeItem(k));
+      if (act === "cols") Object.keys(localStorage).filter((k) => k.startsWith("cols:") || k.startsWith("rows:")).forEach((k) => localStorage.removeItem(k));
       if (act === "welcome") localStorage.removeItem("welcomed");
       if (act === "all") {
         ["settings", "customPeriods", "period", "welcomed", "theme", "lang"].forEach((k) => localStorage.removeItem(k));
-        Object.keys(localStorage).filter((k) => k.startsWith("cols:")).forEach((k) => localStorage.removeItem(k));
+        Object.keys(localStorage).filter((k) => k.startsWith("cols:") || k.startsWith("rows:")).forEach((k) => localStorage.removeItem(k));
         location.reload();
         return;
       }

@@ -280,7 +280,7 @@ const I18N = {
     "set.defaults": "Alapértékek", "set.period": "Nézett időszak", "set.periodHint": "a fejléc időszak-választójával módosítható",
     "set.amount": "Alapértelmezett összeg", "set.amountHint": "az Értékesítés fülön",
     "set.newDays": "„Új vevő” ablak", "set.days": "nap", "set.newDaysHint": "ennyi napon belül felvett vevő számít újnak",
-    "set.reset": "Visszaállítás", "set.resetCols": "Oszlop-elrendezések törlése", "set.resetWelcome": "Üdvözlő üzenet újra",
+    "set.reset": "Visszaállítás", "set.resetCols": "Táblázatok (oszlopok, sorok) alaphelyzetbe", "set.resetWelcome": "Üdvözlő üzenet újra",
     "set.resetAll": "Minden beállítás alaphelyzetbe", "set.saved": "Mentve.", "set.done": "Kész.",
     "off.kpi": "Ajánlatok ({p})",
     "off.kpiSub": "előző időszak: {n} db",
@@ -508,6 +508,7 @@ const I18N = {
     "col.state": "Állapot",
 
     "t.count": "{shown} / {total} sor",
+    "t.rows": "Sor/oldal", "t.rowsHint": "Hány sor legyen egy oldalon (ennél a táblázatnál, ebben a böngészőben)",
     "t.empty": "Nincs találat",
     "t.page": "{p}. oldal / {n}",
     "t.prev": "‹ Előző",
@@ -823,7 +824,7 @@ const I18N = {
     "set.defaults": "Defaults", "set.period": "Viewed period", "set.periodHint": "change it with the top bar period picker",
     "set.amount": "Default amount", "set.amountHint": "on the Sales tab",
     "set.newDays": "“New customer” window", "set.days": "days", "set.newDaysHint": "customers created within this many days count as new",
-    "set.reset": "Reset", "set.resetCols": "Clear column layouts", "set.resetWelcome": "Show the welcome again",
+    "set.reset": "Reset", "set.resetCols": "Reset tables (columns, rows)", "set.resetWelcome": "Show the welcome again",
     "set.resetAll": "Reset all settings", "set.saved": "Saved.", "set.done": "Done.",
     "off.kpi": "Offers ({p})",
     "off.kpiSub": "previous period: {n}",
@@ -1051,6 +1052,7 @@ const I18N = {
     "col.state": "Status",
 
     "t.count": "{shown} of {total} rows",
+    "t.rows": "Rows/page", "t.rowsHint": "Rows per page (for this table, in this browser)",
     "t.empty": "No matches",
     "t.page": "Page {p} of {n}",
     "t.prev": "‹ Prev",
@@ -1150,6 +1152,7 @@ const HELP = {
       "Fejlécre kattintás: <b>rendezés</b>.",
       "Fejléc húzása: oszlop <b>áthelyezése</b>. Jobb szél húzása: <b>szélesség</b> (dupla kattintás: automatikus).",
       "<b>Oszlopok alaphelyzetbe</b>: eredeti elrendezés.",
+      "<b>Sor/oldal</b> (jobbra fent): csúszka, 10, 25, 50, 100 vagy 200 sor egy oldalon; táblázatonként megjegyzi a böngésző.",
     ] },
     { title: "Szűrők és export", items: [
       "A szűrők a linkben vannak – elküldhető, könyvjelzőzhető. <b>Alaphelyzet</b>: törlés.",
@@ -1229,6 +1232,7 @@ const HELP = {
       "Click a header: <b>sort</b>.",
       "Drag a header: <b>move</b> the column. Drag its right edge: <b>width</b> (double-click: automatic).",
       "<b>Reset columns</b>: original layout.",
+      "<b>Rows/page</b> (top right): a slider, 10, 25, 50, 100 or 200 rows a page; remembered per table in this browser.",
     ] },
     { title: "Filters and export", items: [
       "Filters are in the link – send or bookmark it. <b>Reset</b> clears them.",

@@ -10,7 +10,7 @@ későbbi ötletek: `TODO.md`.
 - **Nyelv:** a felhasználónak magyarul válaszolj. A kód, a kommentek és a commitüzenetek angolul.
 - **Verzió:** minden változás verzióemeléssel megy. Ennek a háromnak mindig egyeznie kell:
   `VERSION`, `CONFIG.version` a `web/public/js/core/base.js`-ben, `VERSION` az
-  `importer/importer.py`-ban. Hibajavítás: patch (4.20.0 → 4.20.1), új funkció: minor.
+  `importer/importer.py`-ban. Hibajavítás: patch (4.21.0 → 4.21.1), új funkció: minor.
   Új funkciónál egy sor a `DEPLOY.md` verziós megjegyzései közé (a legfrissebb felül).
 - **Git:** közvetlenül a `main` ágra, push után jelezd. Nincs PR, nincs külön ág, ha nem kérik.
 - **Valódi adat soha nem kerülhet a repóba.** Valódi CSV-mintát csak a scratchpadben tarts;
@@ -78,7 +78,7 @@ Egy lap nem függhet másik laptól: közös kód csak a `core/`-ba vagy `ui/`-b
 - **Témák:** világos, szürke, sötét (`data-theme`), plusz automatikus (rendszer szerint).
   **Kiemelőszín:** a modulé (`data-module`), minden témára külön értékkel (az admin a Control › Modulok lapon átállíthatja). Minden változtatást mind a három témában nézz meg.
 - **Építőelemek** (`ui/components.js`): `filteredView()` (szűrősor + tartalom), `drawTable()`
-  (rendezés, oszlopválasztás, CSV), csempék, pillek, `refLink()`; kártyák `section.card` +
+  (rendezés, oszlopválasztás, CSV, sor/oldal csúszka), csempék, pillek, `refLink()`; kártyák `section.card` +
   `.card-head` (h2 + `.head-right`); ablak: `ui/modal.js`. Új lap ezekből épüljön.
 - **Szabályok:** magyar szöveg mondatkezdő nagybetűvel; pénz `money.js`-sel (nettó/bruttó, HUF);
   dátum, szám `format.js`-sel; 390 px szélességen nincs vízszintes görgetés; billentyűzettel

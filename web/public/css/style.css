@@ -332,7 +332,12 @@ a.kpi:hover { text-decoration: none; border-color: var(--accent); }
 .date-label { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; }
 
 /* ---------- tables ---------- */
-.table-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--text-2); font-size: 13px; margin: 12px 0 8px; }
+.table-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; color: var(--text-2); font-size: 13px; margin: 12px 0 8px; }
+.meta-right { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 16px; margin-left: auto; }
+/* rows per page: a short stepped slider and its number */
+.rows-pick { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.rows-pick input[type=range] { width: 96px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.rows-pick output { min-width: 3ch; font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--text); text-align: right; }
 .table-wrap { overflow: auto; max-height: 72vh; border: 1px solid var(--border); border-radius: 8px; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { padding: 8px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); }

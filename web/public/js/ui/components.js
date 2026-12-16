@@ -82,12 +82,33 @@ function layoutColumns(id, columns) {
   return [...columns].sort((a, b) => pos(a) - pos(b));
 }
 
+/* ---------- rows per page (per table, saved in this browser) ----------
+   The slider at the top right of every table: 10, 25, 50, 100 or 200 rows a page. */
+const PAGE_SIZES = [10, 25, 50, 100, 200];
+function loadPageSize(id, fallback) {
+  let n = null;
+  try { n = +localStorage.getItem(`rows:${id}`); } catch { /* not remembered */ }
+  return PAGE_SIZES.includes(n) ? n : fallback;
+}
+function savePageSize(id, n) {
+  try { localStorage.setItem(`rows:${id}`, n); } catch { /* not remembered */ }
+}
+function pageSizePicker(id, size) {
+  const i = Math.max(0, PAGE_SIZES.indexOf(size));
+  return `<label class="rows-pick" title="${esc(t("t.rowsHint"))}"><span>${esc(t("t.rows"))}</span>
+    <input type="range" min="0" max="${PAGE_SIZES.length - 1}" step="1" value="${i}" list="rows-ticks-${esc(id)}" data-rows
+      aria-label="${esc(t("t.rowsHint"))}" aria-valuetext="${size}">
+    <datalist id="rows-ticks-${esc(id)}">${PAGE_SIZES.map((_, k) => `<option value="${k}"></option>`).join("")}</datalist>
+    <output>${size}</output></label>`;
+}
+
 /* Sortable, paged table. Columns: {key, label, value(r), html?(r), num?, wrap?, csv?(r), csvOnly?}
    Click a header to sort, drag a header to move the column, drag its right edge
    to resize (double-click the edge: automatic widths again). */
 let dragKey = null, suppressSortClick = false;
 function drawTable(host, opts) {
-  const { rows, defaultSort, total = rows.length, totals = "", id = current.view, pageSize = CONFIG.pageSize, sortParam = "sort" } = opts;
+  const { rows, defaultSort, total = rows.length, totals = "", id = current.view, sortParam = "sort" } = opts;
+  const pageSize = loadPageSize(id, opts.pageSize || CONFIG.pageSize);
   const layout = loadLayout(id);
   const columns = layoutColumns(id, opts.columns.filter((c) => !c.csvOnly));   // csvOnly: only in the CSV export
   const widths = layout.widths || {};
@@ -120,7 +141,8 @@ function drawTable(host, opts) {
 
   host.innerHTML = `
     <div class="table-meta"><span>${esc(t("t.count", { shown: F.num(rows.length), total: F.num(total) }))}${custom
-      ? ` · <button type="button" class="link-btn" data-layout-reset>${esc(t("t.layoutReset"))}</button>` : ""}</span><span class="totals">${totals}</span></div>
+      ? ` · <button type="button" class="link-btn" data-layout-reset>${esc(t("t.layoutReset"))}</button>` : ""}</span><span class="meta-right"><span class="totals">${totals}</span>${
+      rows.length > PAGE_SIZES[0] ? pageSizePicker(id, pageSize) : ""}</span></div>
     <div class="table-wrap"><table${fixed ? ` class="fixed" style="width:${columns.reduce((s, c) => s + widthOf(c), 0)}px"` : ""}>
       ${fixed ? `<colgroup>${columns.map((c) => `<col data-key="${c.key}" style="width:${widthOf(c)}px">`).join("")}</colgroup>` : ""}
       <thead><tr>${columns.map((c) => `<th class="sortable${c.num ? " num" : ""}" data-key="${c.key}" draggable="true" title="${esc(t("t.colHint"))}"
@@ -134,6 +156,25 @@ function drawTable(host, opts) {
       <button type="button" class="secondary" data-page="1"${page >= pages - 1 ? " disabled" : ""}>${esc(t("t.next"))}</button></div>` : ""}`;
 
   const redraw = () => drawTable(host, opts);
+
+  // rows per page: the number follows the slider, the table redraws when it is let go;
+  // the page that holds the first row shown so far stays open
+  host.oninput = (e) => {
+    const r = e.target.closest("[data-rows]");
+    if (!r) return;
+    const n = PAGE_SIZES[+r.value];
+    r.nextElementSibling.nextElementSibling.textContent = n;
+    r.setAttribute("aria-valuetext", n);
+  };
+  host.onchange = (e) => {
+    const r = e.target.closest("[data-rows]");
+    if (!r) return;
+    const n = PAGE_SIZES[+r.value];
+    savePageSize(id, n);
+    tablePage[id] = Math.floor((page * pageSize) / n);
+    redraw();
+    $("[data-rows]", host)?.focus();
+  };
 
   host.onclick = (e) => {
     if (e.target.closest("[data-layout-reset]")) { saveLayout(id, {}); redraw(); return; }

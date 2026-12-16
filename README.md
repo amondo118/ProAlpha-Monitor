@@ -257,6 +257,9 @@ Filters, sorting and the open customer are in the URL: links can be shared and b
 Tables (Vevők, Ügyintézők): click a header to sort, drag a header to move the column,
 drag a header's right edge to resize it (double-click the edge: automatic widths).
 The layout is saved per table in the browser; "Oszlopok alaphelyzetbe" resets it.
+Every table (`drawTable()`, more than 10 rows) has a **Sor/oldal** slider at the top right:
+10, 25, 50, 100 or 200 rows a page, saved per table in the browser (`rows:<id>`); the page
+holding the first row shown stays open. Settings › "Táblázatok alaphelyzetbe" clears both.
 CSV export uses the displayed column order. The theme switch (Automatikus / Világos /
 Sötét) is next to the language switch.
 
