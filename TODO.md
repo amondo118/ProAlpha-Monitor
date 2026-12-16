@@ -1,23 +1,16 @@
 # Teendők (később)
 
-## Modulok (ötletek a Control után, v4.19)
+## Modulok (v5 után)
 
-- **Szerepkör-szerkesztő modulonként:** a lapok jelölőnégyzetei modulok szerint csoportosítva
-  (Pénzügy, Értékesítés), és a Control-jogok (meghívás, felszólítás, ⚠) „Control” csoportban.
-- **`#modul/lap` címek** (pl. `#finance/receivables`); a régiek átirányítással maradjanak.
-- **Laponként eltérő szalagvezérlők:** most csak a Control rejti el az időszakot és a
-  Nettó/Bruttót; pl. a Cikkek és a NAV lapon sem kellenek.
-- **Elrendezés élőben:** a Modulok lap változását a többiek csak újratöltéskor látják; a
-  10 perces adatfrissítés-ellenőrzés a `/me`-t is újraolvashatná.
 - **Ki-be kapcsolás a felületen:** ma csak a `funkciok.toml`; ha kell, a Modulok lapon is,
   de akkor egy helyen (pl. a felület felülírja, a fájl csak alapérték).
-- **Apró hibák, amiket útközben láttam:** a táblákban lévő lenyílók
-  (Felhasználók: szerepkör) natív kinézetűek; a mintaadat-sáv még „SAP”-ot ír.
-- **Modulszínek:** most bármely színárnyalat választható; ha kell, javasolt paletta (a terv
-  Raktár/Gyártás/Beszerzés színei) gyors választóként, és figyelmeztetés, ha két modul túl
-  hasonló árnyalatú.
-- **Új modul felvétele** (Raktár stb.): `MODULES` + alapszín a `core/color.js` `MOD_DEFAULT_COLOR`-ban + szín (`:root[data-module=…]` mindhárom
-  témára, OKLCH-ban a többivel azonos világosság) + `.mod-dot` + `index.html` előrajzoló regex.
+- **Apró hiba:** a táblákban lévő lenyílók (Felhasználók: szerepkör) natív kinézetűek.
+- **Új modul felvétele** (Raktár stb.): `MODULES` + alapszín a `core/color.js` `MOD_DEFAULT_COLOR`-ban
+  (javaslat: a `MOD_PALETTE` egy szabad árnyalata, a `similarColors` szerint távol a többitől)
+  + szín (`:root[data-module=…]` mindhárom témára, OKLCH-ban a többivel azonos világosság)
+  + `.mod-dot` + `index.html` előrajzoló regex. A szalagvezérlők legfeljebb modulonként térnek el.
+- **Belső linkek:** a kód még a rövid `#lap` formát írja (a `route()` átírja); ha zavar
+  (pl. a link fölé víve a böngésző a rövidet mutatja), fokozatosan `pageHref()`-re cserélhető.
 
 ## Számlatételek (számlasorok): cikkenkénti forgalom
 

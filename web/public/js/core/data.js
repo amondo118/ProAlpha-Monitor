@@ -39,7 +39,21 @@ async function load() {
   }
 }
 
+/* Control › Modulok changes (order, start module, colours) reach every open page at the next
+   check: the layout comes with /me. Not while the admin is on that page, editing it. */
+async function refreshLayout() {
+  if (!S.user || current.view === "modules") return;
+  try {
+    const me = await authCall("GET", "auth/api/me");
+    if (JSON.stringify(me.layout || {}) === JSON.stringify(S.user.layout || {})) return;
+    S.user.layout = me.layout;
+    applyModuleColors();
+    renderTabs();
+  } catch { /* keep the layout we have */ }
+}
+
 async function poll() {
+  await refreshLayout();
   try {
     const meta = await fetchJson("data/meta.json");
     if (!S.meta || meta.generated_at !== S.meta.generated_at) await load();

@@ -55,10 +55,15 @@ let current = { view: "overview", params: new URLSearchParams() };
 let viewUpdate = null;
 const tablePage = {};
 
+/* Addresses are #module/page?params (e.g. #finance/receivables). The short #page form (old
+   bookmarks, links in e-mails and in the code) still works: route() writes the full form back. */
 function parseHash() {
   const [path, qs] = location.hash.slice(1).split("?");
-  return { view: VIEWS.includes(path) ? path : "overview", params: new URLSearchParams(qs || "") };
+  const parts = path.split("/"), mod = parts.length > 1 && MODULES.some((m) => m.id === parts[0]) ? parts[0] : null;
+  const view = parts[parts.length - 1];
+  return { mod, view: VIEWS.includes(view) ? view : "overview", params: new URLSearchParams(qs || "") };
 }
+const pageHref = (view, mod = currentModule, qs = "") => `#${mod ? mod + "/" : ""}${view}${qs ? "?" + qs : ""}`;
 
 function setParams(updates) {
   for (const [k, v] of Object.entries(updates)) {
@@ -66,7 +71,7 @@ function setParams(updates) {
     else current.params.set(k, v);
   }
   const qs = current.params.toString();
-  history.replaceState(null, "", `#${current.view}${qs ? "?" + qs : ""}`);
+  history.replaceState(null, "", pageHref(current.view, currentModule, qs));
 }
 
 /* Views register themselves (views/*.js). A view whose file failed to load, or
@@ -99,17 +104,21 @@ function route() {
   // no address yet: the module and page used last
   if (!location.hash.slice(1)) {
     const mod = homeModule(), start = mod && moduleStart(mod);
-    if (start) { location.replace(`#${start}`); return; }
+    if (start) { location.replace(pageHref(start, mod)); return; }
   }
   current = parseHash();
   closeModuleMenu();   // e.g. the back button while it is open (ui/chrome.js)
-  // a tab switches to its module; a customer, article or other shared page stays in the current one
-  // (so does a Control page the role doesn't have as a tab, e.g. one's own reports)
+  // a tab switches to its module; a customer, article or other shared page opens in the module of
+  // the address, else in the current one (so does a Control page the role doesn't have as a tab,
+  // e.g. one's own reports)
   const mod = DETAIL_OF[current.view] ? null : moduleOfView(current.view);
   if (mod && modulePages(mod).includes(current.view)) {
     setModule(mod);
     remember("modpage." + mod, current.view);
-  } else setModule(homeModule() || currentModule || "sales");
+  } else setModule(current.mod && visibleModules().includes(current.mod) ? current.mod : homeModule() || currentModule || "sales");
+  // the full address in the bar (no new history entry)
+  const full = pageHref(current.view, currentModule, current.params.toString());
+  if (location.hash !== full) history.replaceState(null, "", full);
   renderTabs();
   // Browser tab title: the open part of the site (customer and Ügyintéző pages set their own name)
   document.title = current.view === "overview" ? t("app.title") : `${t("nav." + current.view)} – ${t("app.title")}`;
@@ -122,7 +131,7 @@ function route() {
     const page = { customer: "customers", manager: "managers", article: "articles" }[current.view] || current.view;
     if (TABS.includes(page) && !can("page:" + page)) {
       const first = TABS.find((v) => can("page:" + v) && viewOn(v));
-      if (first && first !== current.view) { location.replace(`#${first}`); return; }
+      if (first && first !== current.view) { location.replace(pageHref(first, moduleOfView(first))); return; }
       if (!first) { main.innerHTML = `<section class="card"><div class="notice">${esc(t("auth.noPages"))}</div></section>`; return; }
     }
     if (VIEW_CAN[current.view] && !can(VIEW_CAN[current.view])) main.innerHTML = `<section class="card"><div class="notice">${esc(t("auth.noRight"))}</div></section>`;

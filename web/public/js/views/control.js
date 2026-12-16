@@ -202,6 +202,9 @@ document.addEventListener("click", async (e) => {
 
 const ROLE_PAGES = ["overview", "sales", "customers", "managers", "receivables", "drafts", "articles", "nav"];
 const ROLE_FLAGS = ["dunning", "export", "status"];
+/* the role's pages grouped by module, in the order set on Control › Modulok (core/router.js) */
+const rolePageGroups = () => moduleIds().filter((m) => !FIXED_MODULES.includes(m))
+  .map((m) => [m, allModulePages(m).filter((pg) => ROLE_PAGES.includes(pg))]).filter(([, pages]) => pages.length);
 let ROLES = null;
 
 async function loadRoles() {
@@ -260,14 +263,17 @@ function openRoleEditor(r) {
       ${isNew ? `<label>${esc(t("rl.copy"))}<select name="copy"><option value="">${esc(t("rl.empty"))}</option>${others.map((x) =>
         `<option value="${esc(x.key)}">${esc(roleName(x.key))}</option>`).join("")}</select></label>` : ""}
       <fieldset class="rl-set" ${isNew ? "hidden" : ""}><legend>${esc(t("rl.pages"))}</legend>
-        <div class="rl-grid">${ROLE_PAGES.map((pg) => check("page", pg, p.pages.includes(pg), t("nav." + pg))).join("")}</div></fieldset>
+        ${rolePageGroups().map(([m, pages]) => `<div class="rl-mod"><span class="rl-mod-name"><i class="mod-dot" data-dot="${m}"></i>${esc(t("mod." + m))}</span>
+          <div class="rl-grid">${pages.map((pg) => check("page", pg, p.pages.includes(pg), t("nav." + pg))).join("")}</div></div>`).join("")}</fieldset>
       <fieldset class="rl-set" ${isNew ? "hidden" : ""}><legend>${esc(t("rl.scope"))}</legend>
         <div class="rl-grid">${["all", "own"].map((sc) => `<label class="rl-check"><input type="radio" name="scope" value="${sc}"${p.scope === sc ? " checked" : ""}> ${esc(t("rl.scope." + sc))}</label>`).join("")}</div>
         <div class="muted set-hint">${esc(t("rl.scopeHint"))}</div></fieldset>
       <fieldset class="rl-set" ${isNew ? "hidden" : ""}><legend>${esc(t("rl.actions"))}</legend>
-        <div class="rl-grid">${ROLE_FLAGS.map((f) => check("flag", f, p[f], t("rl.flag." + f))).join("")}</div></fieldset>
-      <fieldset class="rl-set" ${isNew ? "hidden" : ""}><legend>${esc(t("rl.invite"))}</legend>
-        <div class="rl-grid">${others.map((x) => check("invite", x.key, p.invite.includes(x.key), roleName(x.key))).join("") || `<span class="muted">–</span>`}</div></fieldset>
+        <div class="rl-grid">${check("flag", "export", p.export, t("rl.flag.export"))}</div></fieldset>
+      <fieldset class="rl-set" ${isNew ? "hidden" : ""}><legend><i class="mod-dot" data-dot="control"></i>${esc(t("mod.control"))}</legend>
+        <div class="rl-grid">${["dunning", "status"].map((f) => check("flag", f, p[f], t("rl.flag." + f))).join("")}</div>
+        <div class="rl-mod"><span class="rl-mod-name">${esc(t("rl.invite"))}</span>
+          <div class="rl-grid">${others.map((x) => check("invite", x.key, p.invite.includes(x.key), roleName(x.key))).join("") || `<span class="muted">–</span>`}</div></div></fieldset>
       ${isNew ? `<div class="muted set-hint">${esc(t("rl.newHint"))}</div>` : ""}
       <div class="notice bad" id="rl-msg" hidden></div>
       <div class="modal-foot">${!isNew ? `<button type="button" class="link-btn danger" id="rl-del">${esc(t("rl.delete"))}</button>` : ""}

@@ -6,10 +6,11 @@
    core/router.js applies it. Eszközök and Control stay at the bottom. Switching pages on and off is
    not here: that is config/funkciok.toml on the server (one place for it). */
 
-let LAY = null, LAY_ROLES = null;
+let LAY = null, LAY_ROLES = null, LAY_PICK = null;   // LAY_PICK: the module whose colour picker is open
 
 function renderModules(main) {
   const lay = layout();
+  LAY_PICK = null;
   LAY = {
     modules: moduleIds().filter((m) => !FIXED_MODULES.includes(m)),
     pages: Object.fromEntries(MODULES.map((m) => [m.id, allModulePages(m.id)])),
@@ -50,12 +51,23 @@ function drawLayout() {
           <option value="">${esc(t("lay.startNone"))}</option>${mods.map((m) => `<option value="${m}"${LAY.start[r.key] === m ? " selected" : ""}>${esc(t("mod." + m))}</option>`).join("")}
           </select>` : `<span class="muted">${esc(t("rl.noPages"))}</span>`}</td></tr>`;
       }).join("")}</tbody></table></div>`;
+  const colorOf = (m) => LAY.colors[m] || MOD_DEFAULT_COLOR[m] || "#4f5c6d";
+  const allMods = [...LAY.modules, ...FIXED_MODULES];
   const colorRow = (m) => {
-    const custom = !!LAY.colors[m], hex = LAY.colors[m] || MOD_DEFAULT_COLOR[m] || "#4f5c6d";
+    const custom = !!LAY.colors[m], hex = colorOf(m), open = LAY_PICK === m;
     return `<li class="lay-color"><span class="lay-swatch" data-swatch="${m}" style="${swatchStyle(hex)}">${esc(t("mod." + m))}</span>
-      <input type="color" value="${hex}" data-lay-color="${m}" aria-label="${esc(t("lay.colorOf", { name: t("mod." + m) }))}">
-      <button type="button" class="link-btn" data-lay-color-reset="${m}"${custom ? "" : " hidden"}>${esc(t("lay.colorDefault"))}</button></li>`;
+      <div class="lay-pick"><button type="button" class="lay-pick-btn" data-lay-pick="${m}" aria-haspopup="true" aria-expanded="${open}"
+        aria-label="${esc(t("lay.colorOf", { name: t("mod." + m) }))}"><i style="background:${themeTokens(hex).accent}"></i>${CHEVRON}</button>
+      <div class="lay-pop" role="group" aria-label="${esc(t("lay.palette", { name: t("mod." + m) }))}"${open ? "" : " hidden"}>
+        <div class="lay-palette">${MOD_PALETTE.map(([k, c]) =>
+          `<button type="button" class="lay-pal" data-lay-pal="${m}" data-hex="${c}" style="background:${themeTokens(c).accent}" aria-pressed="${hex === c}"
+            title="${esc(t("pal." + k))}" aria-label="${esc(t("pal." + k))}"></button>`).join("")}</div>
+        <div class="lay-pop-foot"><label class="lay-own"><input type="color" value="${hex}" data-lay-color="${m}"> ${esc(t("lay.colorOwn"))}</label>
+          ${custom ? `<button type="button" class="link-btn" data-lay-color-reset="${m}">${esc(t("lay.colorDefault"))}</button>` : ""}</div>
+      </div></div></li>`;
   };
+  const clashes = allMods.flatMap((a, i) => allMods.slice(i + 1).filter((b) => similarColors(colorOf(a), colorOf(b))).map((b) => [a, b]));
+  const clashNote = clashes.length ? `<div class="notice warn">${esc(t("lay.similar", { pairs: clashes.map(([a, b]) => `${t("mod." + a)} – ${t("mod." + b)}`).join(", ") }))}</div>` : "";
   box.innerHTML = `<div class="grid-2">
       <section class="card">
         <div class="card-head"><h2>${esc(t("lay.order"))}</h2><span class="sub">${esc(t("lay.orderSub"))}</span></div>
@@ -69,7 +81,8 @@ function drawLayout() {
         </section>
         <section class="card">
           <div class="card-head"><h2>${esc(t("lay.colors"))}</h2></div>
-          <ul class="lay-colors">${[...LAY.modules, ...FIXED_MODULES].map(colorRow).join("")}</ul>
+          <ul class="lay-colors">${allMods.map(colorRow).join("")}</ul>
+          ${clashNote}
           <div class="card-foot">${esc(t("lay.colorsFoot"))}</div>
         </section>
       </div>
@@ -117,20 +130,55 @@ document.addEventListener("input", (e) => {
   LAY.colors[col.dataset.layColor] = col.value.toLowerCase();
   const sw = $(`#layout [data-swatch="${col.dataset.layColor}"]`);
   if (sw) sw.style.cssText = swatchStyle(col.value);
+  const dot = $(`#layout [data-lay-pick="${col.dataset.layColor}"] i`);
+  if (dot) dot.style.background = themeTokens(col.value).accent;
 });
 document.addEventListener("click", (e) => {
+  if (!LAY || !$("#layout")) return;
+  const pick = e.target.closest("[data-lay-pick]");
+  if (pick) {
+    LAY_PICK = LAY_PICK === pick.dataset.layPick ? null : pick.dataset.layPick;
+    drawLayout();
+    const pop = LAY_PICK && $(`#layout [data-lay-pick="${LAY_PICK}"] + .lay-pop`);
+    (pop ? pop.querySelector('.lay-pal[aria-pressed="true"]') || pop.querySelector(".lay-pal") : $(`#layout [data-lay-pick="${pick.dataset.layPick}"]`))?.focus();
+    return;
+  }
+  const pal = e.target.closest("[data-lay-pal]");
+  if (pal) {
+    LAY.colors[pal.dataset.layPal] = pal.dataset.hex;
+    LAY_PICK = null;
+    drawLayout();
+    $(`#layout [data-lay-pick="${pal.dataset.layPal}"]`)?.focus();
+    return;
+  }
+  // a click outside the open picker closes it
+  if (LAY_PICK && !e.target.closest(".lay-pop")) { LAY_PICK = null; drawLayout(); }
   const r = e.target.closest("[data-lay-color-reset]");
   if (!r || !LAY) return;
   delete LAY.colors[r.dataset.layColorReset];
+  LAY_PICK = null;
   drawLayout();
+  $(`#layout [data-lay-pick="${r.dataset.layColorReset}"]`)?.focus();
 });
 
-/* the band and accent the colour gives in the theme on screen */
-function swatchStyle(hex) {
+/* the tokens a colour gives in the theme on screen */
+function themeTokens(hex) {
   const root = document.documentElement.dataset.theme;
   const theme = root === "grey" || root === "dark" ? root : !root && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  const tk = moduleTokens(hex)[theme];
+  return moduleTokens(hex)[theme];
+}
+/* the band and accent the colour gives in the theme on screen */
+function swatchStyle(hex) {
+  const tk = themeTokens(hex);
   return `background:${tk.band};box-shadow:inset 0 -4px 0 ${tk.accent}`;
 }
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !LAY_PICK || !$("#layout")) return;
+  const m = LAY_PICK;
+  LAY_PICK = null;
+  drawLayout();
+  $(`#layout [data-lay-pick="${m}"]`)?.focus();
+});
 
 registerView("modules", renderModules);

@@ -53,6 +53,21 @@ function moduleTokens(hex) {
     [theme, Object.fromEntries(list.map(([k, L, share, cap = 1]) => [k, oklchToHex(L, Math.min(c * share, cap), H)]))]));
 }
 
+/* Pastel palette offered on Control › Modulok: ten hues 30–45° apart at one soft chroma (0.075),
+   stored as the light-theme accent (L 0.471). In the dark and grey themes they come out as
+   pastels; in the light theme as muted, deeper shades, so the white band text stays readable
+   (contrast ≥ 7:1). Rose and peach sit away from the red / amber of the warnings. */
+const MOD_PALETTE = [["rose", "#7c495d"], ["peach", "#7e4d37"], ["sand", "#715625"], ["olive", "#5a602c"], ["sage", "#3a6744"],
+  ["mint", "#1d695d"], ["teal", "#13676f"], ["sky", "#2f6081"], ["lavender", "#535685"], ["plum", "#6b4e78"]];
+/* two module colours a reader could mix up: hues closer than 25° (greys: chroma < 0.04) */
+function similarColors(a, b) {
+  const x = hexToOklch(a), y = hexToOklch(b);
+  const gx = x.C < 0.04, gy = y.C < 0.04;
+  if (gx || gy) return gx && gy;   // two greys look alike; a grey and a colour don't
+  const d = Math.abs(x.H - y.H) % 360;
+  return Math.min(d, 360 - d) < 25;
+}
+
 const MOD_HEX = /^#[0-9a-f]{6}$/;
 /* `html:root` outranks the stylesheet's own module rules wherever this <style> sits */
 function moduleColorCss(colors = {}) {

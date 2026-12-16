@@ -68,7 +68,7 @@ function renderTabs() {
   const active = DETAIL_OF[current.view] || current.view;
   renderModulePick();
   $("#tabs").innerHTML = modulePages(currentModule).map((v) =>
-    `<a href="#${v}"${v === active ? ' aria-current="page"' : ""}>${esc(t("nav." + v))}</a>`).join("");
+    `<a href="${pageHref(v)}"${v === active ? ' aria-current="page"' : ""}>${esc(t("nav." + v))}</a>`).join("");
   const st = importStatus();
   const label = st.failed ? t("chk.failed", { n: st.failed }) : st.stale ? t("status.stale") : st.count ? t("status.warnings", { n: st.count }) : t("status.ok");
   $("#top-icons").innerHTML = `
@@ -89,7 +89,7 @@ function renderModulePick() {
   if (mods.length < 2) { box.innerHTML = `<span class="mod-name">${name}</span>`; return; }
   box.innerHTML = `<button type="button" class="mod-btn" aria-haspopup="true" aria-expanded="${open}">${name}${CHEVRON}</button>
     <div class="mod-menu" role="menu"${open ? "" : " hidden"}>${mods.map((m) =>
-      `<a href="#${moduleStart(m)}" role="menuitem" data-mod="${m}"${m === currentModule ? ' aria-current="true"' : ""}>
+      `<a href="${pageHref(moduleStart(m), m)}" role="menuitem" data-mod="${m}"${m === currentModule ? ' aria-current="true"' : ""}>
         <span class="mod-dot" data-dot="${m}"></span><span><b>${esc(t("mod." + m))}</b><small>${esc(modulePages(m).map((v) => t("nav." + v)).join(", "))}</small></span></a>`).join("")}</div>`;
 }
 function closeModuleMenu() {

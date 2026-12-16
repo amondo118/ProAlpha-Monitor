@@ -6,7 +6,7 @@
   <title>ProAlpha Monitor</title>
   <script>
     /* Apply the saved theme before the page draws (no flash). No saved choice = follow the OS. */
-    try { var th = localStorage.getItem("theme"); if (th === "light" || th === "grey" || th === "dark") document.documentElement.dataset.theme = th; var md = localStorage.getItem("module"); if (/^(finance|sales|tools|control)$/.test(md || "")) document.documentElement.dataset.module = md;
+    try { var th = localStorage.getItem("theme"); if (th === "light" || th === "grey" || th === "dark") document.documentElement.dataset.theme = th; var md = (location.hash.match(/^#([a-z]+)\//) || [])[1] || localStorage.getItem("module"); if (/^(finance|sales|tools|control)$/.test(md || "")) document.documentElement.dataset.module = md;
       /* module colours chosen on Control › Modulok (core/color.js) */
       var mc = localStorage.getItem("modcss"); if (mc) { var st = document.createElement("style"); st.id = "mod-colors"; st.textContent = mc; document.head.appendChild(st); } } catch (e) {}
   </script>

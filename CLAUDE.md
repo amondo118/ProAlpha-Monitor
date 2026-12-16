@@ -10,7 +10,8 @@ későbbi ötletek: `TODO.md`.
 - **Nyelv:** a felhasználónak magyarul válaszolj. A kód, a kommentek és a commitüzenetek angolul.
 - **Verzió:** minden változás verzióemeléssel megy. Ennek a háromnak mindig egyeznie kell:
   `VERSION`, `CONFIG.version` a `web/public/js/core/base.js`-ben, `VERSION` az
-  `importer/importer.py`-ban. Hibajavítás: patch (4.22.0 → 4.22.1), új funkció: minor.
+  `importer/importer.py`-ban. Hibajavítás: patch (5.0.0 → 5.0.1), új funkció: minor (új modul is),
+  major csak nagy, törő változásnál (pl. címrendszer, ahogy a v5-ben).
   Új funkciónál egy sor a `DEPLOY.md` verziós megjegyzései közé (a legfrissebb felül).
 - **Git:** közvetlenül a `main` ágra, push után jelezd. Nincs PR, nincs külön ág, ha nem kérik.
 - **Valódi adat soha nem kerülhet a repóba.** Valódi CSV-mintát csak a scratchpadben tarts;
@@ -84,7 +85,7 @@ Egy lap nem függhet másik laptól: közös kód csak a `core/`-ba vagy `ui/`-b
   dátum, szám `format.js`-sel; 390 px szélességen nincs vízszintes görgetés; billentyűzettel
   is használható (fókusz, `aria-*`); `prefers-reduced-motion` tiszteletben tartva.
 
-## Modulszerkezet (részben megvalósítva, v4.20)
+## Modulszerkezet (v5)
 
 Első terv: https://claude.ai/artifact/MVdHVjkj95aH1GhHtPLjcW. A választott kinézet (C2,
 „Modulszalag”) tervvászna és pontos tervleírása (tokenek, méretek, viselkedés):
@@ -105,8 +106,15 @@ a kész CSS a `localStorage` `modcss` kulcsán is megvan, az `index.html` rajzol
 **Kész (v4.22):** Eszközök modul (`tools`, olívazöld `#57612d`) a Control fölött; a `FIXED_MODULES`
 (Eszközök, Control) mindig alul, a Modulok lapon nem rendezhető; az Eszközök lapjai (`FREE_PAGES`)
 mindenkinek látszanak. A fejléc csavarkulcsa megszűnt (az eredeti tervben az Eszközök még közös volt).
-A címek még a régiek (`#receivables`); `#modul/lap` még nincs. **Még nincs:**
-Raktár/Gyártás/Beszerzés, laponként eltérő szalagvezérlők, a C2 lapelemek (összesítő sáv stb.).
+**Kész (v5.0):** címek `#modul/lap?…` (`pageHref()`, `parseHash()` a `router.js`-ben); a rövid
+`#lap` forma (régi könyvjelzők, levelek, a kód saját linkjei) továbbra is működik, a `route()`
+visszaírja a teljes formát (`replaceState`). Közös lap (vevő, súgó…) a címben szereplő modulban
+nyílik. Szerepkör-szerkesztő: lapok modulonként, Control-jogok (felszólítás, Adatbetöltés,
+meghívás) külön csoportban. Az elrendezés a 10 perces ellenőrzéskor (`poll` → `refreshLayout`)
+mindenkinél frissül. Pasztell paletta (`MOD_PALETTE`, `core/color.js`) és figyelmeztetés a túl
+hasonló színekre (`similarColors`). **Döntés:** a szalagvezérlők (időszak, Nettó/Bruttó)
+legfeljebb modulonként térnek el, laponként nem (ma: Eszközök és Control nélkülük, CSS).
+**Még nincs:** Raktár/Gyártás/Beszerzés (exportra vár), a C2 lapelemek (összesítő sáv stb.).
 Ötletek a folytatáshoz: `TODO.md` › Modulok.
 
 **Döntések:** az Értékesítés külön modul; a saját színválasztás megszűnt; a modulnevek egyelőre
@@ -121,7 +129,7 @@ a lenti listáéi. A Control adminisztrációs modul (nem csak adminé): lapjai 
 | Levélsablonok | `dunning` |
 | Adatbetöltés (a mai ⚠ lap) | `status` |
 | Szerepkörök, Levelezés, Hibajelentések | csak admin |
-| Modulok | csak admin: modulok sorrendje, lapok sorrendje modulon belül, a ki-be kapcsolás csak mutatva (marad a `funkciok.toml`-ban), alapmodul szerepkörönként (első belépés; utána az utoljára használt) |
+| Modulok | csak admin: modulok sorrendje, lapok sorrendje modulon belül, a ki-be kapcsolás csak mutatva (marad a `funkciok.toml`-ban), alapmodul szerepkörönként (első belépés; utána az utoljára használt), színek (pasztell paletta vagy saját) |
 
 Új jogosultság nem kell, a meglévők (`invite`, `dunning`, `status`) a szerveren is így ellenőriznek.
 A Modulok beállítás az auth adatbázisába kerül, belépéskor a felhasználóval érkezik; ha üres,
@@ -136,7 +144,7 @@ Az eredeti terv lényege:
   Gyártás `#565190`, Beszerzés `#7f426c`, Control `#505c6c` (C2: azonos OKLCH-világosság). Csak a kiemelőszín vált;
   a piros/sárga/zöld jelentése mindenhol azonos.
 - Modulonként saját fülsor és saját felső vezérlők (időszak, Nettó/Bruttó csak ahol kell).
-  Közös: kereső, vevő- és cikklap, Eszközök, fiók. Cím: `#modul/lap`. Belépéskor az utoljára használt modul.
+  Közös: kereső, vevő- és cikklap, fiók (az Eszközök v4.22 óta külön modul). Cím: `#modul/lap`. Belépéskor az utoljára használt modul.
 - Control: lásd fent a Control tervet.
 - Javasolt elosztás: Értékesítés = Áttekintés, Értékesítés, Vevők, Cikkek, Ügyintézők;
   Pénzügy = Kintlévőségek, Nem véglegesített, NAV.
