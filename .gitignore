@@ -3,3 +3,6 @@ exports/*
 !exports/.gitkeep
 __pycache__/
 *.pyc
+
+# screenshots from local test runs
+/*.png
