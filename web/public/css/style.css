@@ -691,6 +691,13 @@ dialog.tpl-modal { width: min(1100px, calc(100vw - 24px)); }
 .icon-btn.sm:disabled { opacity: .3; cursor: default; background: none; }
 .icon-btn.sm:hover:not(:disabled) { background: var(--surface-2); }
 .lay-actions { align-items: center; margin-top: 16px; }
+.lay-colors { list-style: none; margin: 0; padding: 0; }
+.lay-color { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--border); }
+.lay-color:first-child { border-top: 0; }
+.lay-swatch { flex: 1; min-width: 0; padding: 8px 12px 12px; border-radius: 8px; color: var(--band-text); font-family: var(--font-display); font-weight: 700; font-size: 17px; }
+.lay-color input[type=color] { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; }
+.lay-color [data-lay-color-reset] { min-width: 72px; text-align: right; }
+.lay-color [data-lay-color-reset][hidden] { display: inline-block; visibility: hidden; }
 .lay-sel { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--surface); color: var(--text); max-width: 100%; }
 .rl-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .rl-list li + li { border-top: 1px solid var(--border); }

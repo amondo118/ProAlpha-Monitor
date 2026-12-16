@@ -1,7 +1,7 @@
 "use strict";
 
-/* ---------- Control › Modulok (admin): the order of the modules and of their tabs, and
-   the module each role starts in ----------
+/* ---------- Control › Modulok (admin): the order of the modules and of their tabs, the
+   module each role starts in, and the modules' colours (core/color.js) ----------
    Saved by the auth service (POST auth/api/layout) and sent to everyone with auth/api/me;
    core/router.js applies it. Control stays the last module. Switching pages on and off is
    not here: that is config/funkciok.toml on the server (one place for it). */
@@ -14,6 +14,7 @@ function renderModules(main) {
     modules: moduleIds().filter((m) => m !== "control"),
     pages: Object.fromEntries(MODULES.map((m) => [m.id, allModulePages(m.id)])),
     start: { ...(lay.start || {}) },
+    colors: { ...(lay.colors || {}) },
   };
   LAY_ROLES = null;
   main.innerHTML = `<div id="layout"><section class="card"><p class="muted">…</p></section></div>`;
@@ -49,16 +50,29 @@ function drawLayout() {
           <option value="">${esc(t("lay.startNone"))}</option>${mods.map((m) => `<option value="${m}"${LAY.start[r.key] === m ? " selected" : ""}>${esc(t("mod." + m))}</option>`).join("")}
           </select>` : `<span class="muted">${esc(t("rl.noPages"))}</span>`}</td></tr>`;
       }).join("")}</tbody></table></div>`;
+  const colorRow = (m) => {
+    const custom = !!LAY.colors[m], hex = LAY.colors[m] || MOD_DEFAULT_COLOR[m] || "#4f5c6d";
+    return `<li class="lay-color"><span class="lay-swatch" data-swatch="${m}" style="${swatchStyle(hex)}">${esc(t("mod." + m))}</span>
+      <input type="color" value="${hex}" data-lay-color="${m}" aria-label="${esc(t("lay.colorOf", { name: t("mod." + m) }))}">
+      <button type="button" class="link-btn" data-lay-color-reset="${m}"${custom ? "" : " hidden"}>${esc(t("lay.colorDefault"))}</button></li>`;
+  };
   box.innerHTML = `<div class="grid-2">
       <section class="card">
         <div class="card-head"><h2>${esc(t("lay.order"))}</h2><span class="sub">${esc(t("lay.orderSub"))}</span></div>
         <ol class="lay-list">${[...LAY.modules, "control"].map(mod).join("")}</ol>
         <div class="card-foot">${esc(t("lay.foot"))}</div>
       </section>
-      <section class="card">
-        <div class="card-head"><h2>${esc(t("lay.start"))}</h2><span class="sub">${esc(t("lay.startSub"))}</span></div>
-        ${startCard}
-      </section>
+      <div class="stack">
+        <section class="card">
+          <div class="card-head"><h2>${esc(t("lay.start"))}</h2><span class="sub">${esc(t("lay.startSub"))}</span></div>
+          ${startCard}
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>${esc(t("lay.colors"))}</h2></div>
+          <ul class="lay-colors">${[...LAY.modules, "control"].map(colorRow).join("")}</ul>
+          <div class="card-foot">${esc(t("lay.colorsFoot"))}</div>
+        </section>
+      </div>
     </div>
     <div class="set-actions lay-actions"><button type="button" data-lay-save>${esc(t("lay.save"))}</button>
       <button type="button" class="secondary" data-lay-reset>${esc(t("lay.reset"))}</button><span class="muted" id="lay-msg" role="status"></span></div>`;
@@ -79,10 +93,11 @@ document.addEventListener("click", async (e) => {
   const save = e.target.closest("[data-lay-save]"), reset = e.target.closest("[data-lay-reset]");
   if (!save && !reset) return;
   if (reset && !confirm(t("lay.resetAsk"))) return;
-  const body = reset ? { modules: [], pages: {}, start: {} }
-    : { modules: LAY.modules, pages: LAY.pages, start: Object.fromEntries(Object.entries(LAY.start).filter(([, v]) => v)) };
+  const body = reset ? { modules: [], pages: {}, start: {}, colors: {} }
+    : { modules: LAY.modules, pages: LAY.pages, start: Object.fromEntries(Object.entries(LAY.start).filter(([, v]) => v)), colors: LAY.colors };
   try {
     S.user.layout = await authCall("POST", "auth/api/layout", body);
+    applyModuleColors();
     if (reset) { renderModules($("#view")); renderTabs(); }
     else renderTabs();
     const m = $("#lay-msg");
@@ -92,6 +107,30 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("change", (e) => {
   const sel = e.target.closest("[data-lay-start]");
   if (sel && LAY) LAY.start[sel.dataset.layStart] = sel.value;
+  const col = e.target.closest("[data-lay-color]");
+  if (col && LAY) { LAY.colors[col.dataset.layColor] = col.value.toLowerCase(); drawLayout(); }   // shows "Alapszín"
 });
+/* while picking: only the sample changes (a redraw would close the colour picker) */
+document.addEventListener("input", (e) => {
+  const col = e.target.closest("[data-lay-color]");
+  if (!col || !LAY) return;
+  LAY.colors[col.dataset.layColor] = col.value.toLowerCase();
+  const sw = $(`#layout [data-swatch="${col.dataset.layColor}"]`);
+  if (sw) sw.style.cssText = swatchStyle(col.value);
+});
+document.addEventListener("click", (e) => {
+  const r = e.target.closest("[data-lay-color-reset]");
+  if (!r || !LAY) return;
+  delete LAY.colors[r.dataset.layColorReset];
+  drawLayout();
+});
+
+/* the band and accent the colour gives in the theme on screen */
+function swatchStyle(hex) {
+  const root = document.documentElement.dataset.theme;
+  const theme = root === "grey" || root === "dark" ? root : !root && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  const tk = moduleTokens(hex)[theme];
+  return `background:${tk.band};box-shadow:inset 0 -4px 0 ${tk.accent}`;
+}
 
 registerView("modules", renderModules);

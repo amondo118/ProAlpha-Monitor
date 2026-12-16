@@ -6,7 +6,9 @@
   <title>ProAlpha Monitor</title>
   <script>
     /* Apply the saved theme before the page draws (no flash). No saved choice = follow the OS. */
-    try { var th = localStorage.getItem("theme"); if (th === "light" || th === "grey" || th === "dark") document.documentElement.dataset.theme = th; var md = localStorage.getItem("module"); if (/^(finance|sales|control)$/.test(md || "")) document.documentElement.dataset.module = md; } catch (e) {}
+    try { var th = localStorage.getItem("theme"); if (th === "light" || th === "grey" || th === "dark") document.documentElement.dataset.theme = th; var md = localStorage.getItem("module"); if (/^(finance|sales|control)$/.test(md || "")) document.documentElement.dataset.module = md;
+      /* module colours chosen on Control › Modulok (core/color.js) */
+      var mc = localStorage.getItem("modcss"); if (mc) { var st = document.createElement("style"); st.id = "mod-colors"; st.textContent = mc; document.head.appendChild(st); } } catch (e) {}
   </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -63,6 +65,7 @@
   <script src="js/core/search.js"></script>
   <script src="js/core/data.js"></script>
   <script src="js/core/session.js"></script>
+  <script src="js/core/color.js"></script>
   <script src="js/core/router.js"></script>
   <script src="js/ui/chrome.js"></script>
   <script src="js/ui/components.js"></script>

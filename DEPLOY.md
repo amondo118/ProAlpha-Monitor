@@ -292,6 +292,9 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v4.20 (modulszínek):** a Control › Modulok lapon a modulok színe állítható (modulonként
+  egy szín; a világosságot a téma adja, így minden témában olvasható). Nincs teendő, csak
+  `up -d --build`.
 - **v4.19 (Control modul):** a Beállítások admin részei a **Control** modulba kerültek
   (Felhasználók, Szerepkörök, Levélsablonok, Levelezés, Adatbetöltés = a ⚠ lap, Bejelentések,
   Modulok). A lapok jogosultsághoz kötöttek: a vezető a Felhasználókat és a Levélsablonokat

@@ -156,9 +156,12 @@ class AuthTest(unittest.TestCase):
 
     def test_layout(self):
         lead, _ = self.register(self.invite(self.admin, "lead2@example.com", "vezeto"), "Lead")
-        empty = {"modules": [], "pages": {}, "start": {}}
+        empty = {"modules": [], "pages": {}, "start": {}, "colors": {}}
         self.assertEqual(lead.call("GET", "/auth/api/me")[1]["layout"], empty)
-        lay = {"modules": ["sales", "finance"], "pages": {"finance": ["nav", "receivables"]}, "start": {"vezeto": "finance"}}
+        lay = {"modules": ["sales", "finance"], "pages": {"finance": ["nav", "receivables"]}, "start": {"vezeto": "finance"},
+               "colors": {"sales": "#824c11"}}
+        self.assertEqual(self.admin.call("POST", "/auth/api/layout", {**lay, "colors": {"sales": "red"}})[0], 400)
+        self.assertEqual(self.admin.call("POST", "/auth/api/layout", {**lay, "colors": {"sales": "#FFF;}"}})[0], 400)
         self.assertEqual(lead.call("POST", "/auth/api/layout", lay)[0], 403)
         self.assertEqual(self.admin.call("POST", "/auth/api/layout", {**lay, "start": {"nobody": "x"}})[0], 400)
         self.assertEqual(self.admin.call("POST", "/auth/api/layout", {**lay, "modules": ["a", "a"]})[0], 400)

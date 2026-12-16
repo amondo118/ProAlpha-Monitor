@@ -10,7 +10,7 @@ későbbi ötletek: `TODO.md`.
 - **Nyelv:** a felhasználónak magyarul válaszolj. A kód, a kommentek és a commitüzenetek angolul.
 - **Verzió:** minden változás verzióemeléssel megy. Ennek a háromnak mindig egyeznie kell:
   `VERSION`, `CONFIG.version` a `web/public/js/core/base.js`-ben, `VERSION` az
-  `importer/importer.py`-ban. Hibajavítás: patch (4.19.0 → 4.19.1), új funkció: minor.
+  `importer/importer.py`-ban. Hibajavítás: patch (4.20.0 → 4.20.1), új funkció: minor.
   Új funkciónál egy sor a `DEPLOY.md` verziós megjegyzései közé (a legfrissebb felül).
 - **Git:** közvetlenül a `main` ágra, push után jelezd. Nincs PR, nincs külön ág, ha nem kérik.
 - **Valódi adat soha nem kerülhet a repóba.** Valódi CSV-mintát csak a scratchpadben tarts;
@@ -76,7 +76,7 @@ Egy lap nem függhet másik laptól: közös kód csak a `core/`-ba vagy `ui/`-b
   `--good`/`--warning`/`--critical`, pillek `--pill-bad`/`-warn`/`-ok`. Új színt ne írj be
   közvetlenül, hanem tokent.
 - **Témák:** világos, szürke, sötét (`data-theme`), plusz automatikus (rendszer szerint).
-  **Kiemelőszín:** a modulé (`data-module`), minden témára külön értékkel. Minden változtatást mind a három témában nézz meg.
+  **Kiemelőszín:** a modulé (`data-module`), minden témára külön értékkel (az admin a Control › Modulok lapon átállíthatja). Minden változtatást mind a három témában nézz meg.
 - **Építőelemek** (`ui/components.js`): `filteredView()` (szűrősor + tartalom), `drawTable()`
   (rendezés, oszlopválasztás, CSV), csempék, pillek, `refLink()`; kártyák `section.card` +
   `.card-head` (h2 + `.head-right`); ablak: `ui/modal.js`. Új lap ezekből épüljön.
@@ -84,7 +84,7 @@ Egy lap nem függhet másik laptól: közös kód csak a `core/`-ba vagy `ui/`-b
   dátum, szám `format.js`-sel; 390 px szélességen nincs vízszintes görgetés; billentyűzettel
   is használható (fókusz, `aria-*`); `prefers-reduced-motion` tiszteletben tartva.
 
-## Modulszerkezet (részben megvalósítva, v4.19)
+## Modulszerkezet (részben megvalósítva, v4.20)
 
 Első terv: https://claude.ai/artifact/MVdHVjkj95aH1GhHtPLjcW. A választott kinézet (C2,
 „Modulszalag”) tervvászna és pontos tervleírása (tokenek, méretek, viselkedés):
@@ -98,6 +98,10 @@ fejléc alatt (modulnév + váltó, időszak, Nettó/Bruttó, fülek), modulszí
 `S.user.layout` (auth `settings` tábla, `POST /auth/api/layout`); a Control mindig utolsó; a
 ki-be kapcsolás maradt a `funkciok.toml`-ban (a Modulok lap csak mutatja). A váltó leírása a
 látható lapok neve.
+**Kész (v4.20):** modulszínek a Modulok lapon (`layout.colors`, modulonként egy hex);
+`core/color.js` a színárnyalatból és (max. 0,11) telítettségből témánként rögzített OKLCH-
+világossággal készíti a tokeneket, `html:root[...]` szabályokkal felülírja a CSS-beli alapot;
+a kész CSS a `localStorage` `modcss` kulcsán is megvan, az `index.html` rajzolás előtt beteszi.
 A címek még a régiek (`#receivables`); `#modul/lap` még nincs. **Még nincs:**
 Raktár/Gyártás/Beszerzés, laponként eltérő szalagvezérlők, a C2 lapelemek (összesítő sáv stb.).
 Ötletek a folytatáshoz: `TODO.md` › Modulok.

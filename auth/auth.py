@@ -409,24 +409,28 @@ ID = re.compile(r"[a-z][a-z0-9_]{0,30}")
 def clean_layout(body, role_keys):
     """The module layout from what the page sent; ValueError if malformed.
     modules: module ids in menu order; pages: {module: [page, ...]} tab order;
-    start: {role: module} the module a role opens first (before one is remembered).
+    start: {role: module} the module a role opens first (before one is remembered);
+    colors: {module: "#rrggbb"} the colour picked for a module (the page makes the theme tokens).
     The ids are the page's own (router.js MODULES); unknown ones are ignored there."""
     if not isinstance(body, dict):
         raise ValueError
     ids = lambda v: isinstance(v, list) and len(v) <= 40 and all(isinstance(x, str) and ID.fullmatch(x) for x in v) and len(set(v)) == len(v)
-    mods, pages, start = body.get("modules", []), body.get("pages", {}), body.get("start", {})
+    mods, pages, start, colors = body.get("modules", []), body.get("pages", {}), body.get("start", {}), body.get("colors", {})
+    if not isinstance(colors, dict) or len(colors) > 40 or any(
+            not ID.fullmatch(k) or not isinstance(v, str) or not re.fullmatch(r"#[0-9a-f]{6}", v) for k, v in colors.items()):
+        raise ValueError
     if not ids(mods) or not isinstance(pages, dict) or not isinstance(start, dict) or len(pages) > 40:
         raise ValueError
     if any(not ID.fullmatch(k) or not ids(v) for k, v in pages.items()):
         raise ValueError
     if any(k not in role_keys or not isinstance(v, str) or not ID.fullmatch(v) for k, v in start.items()):
         raise ValueError
-    return {"modules": mods, "pages": pages, "start": start}
+    return {"modules": mods, "pages": pages, "start": start, "colors": colors}
 
 
 def get_layout(con):
     row = con.execute("SELECT value FROM settings WHERE key='layout'").fetchone()
-    return json.loads(row["value"]) if row else {"modules": [], "pages": {}, "start": {}}
+    return {"modules": [], "pages": {}, "start": {}, "colors": {}, **(json.loads(row["value"]) if row else {})}
 
 
 # ---------- API ----------

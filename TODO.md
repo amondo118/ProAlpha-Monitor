@@ -14,7 +14,10 @@
 - **Apró hibák, amiket útközben láttam:** a `settings.js` minden megnyitáskor új kattintás-figyelőt
   tesz a `#view`-ra (halmozódik; ártalmatlan, de javítandó); a táblákban lévő lenyílók
   (Felhasználók: szerepkör) natív kinézetűek; a mintaadat-sáv még „SAP”-ot ír.
-- **Új modul felvétele** (Raktár stb.): `MODULES` + szín (`:root[data-module=…]` mindhárom
+- **Modulszínek:** most bármely színárnyalat választható; ha kell, javasolt paletta (a terv
+  Raktár/Gyártás/Beszerzés színei) gyors választóként, és figyelmeztetés, ha két modul túl
+  hasonló árnyalatú.
+- **Új modul felvétele** (Raktár stb.): `MODULES` + alapszín a `core/color.js` `MOD_DEFAULT_COLOR`-ban + szín (`:root[data-module=…]` mindhárom
   témára, OKLCH-ban a többivel azonos világosság) + `.mod-dot` + `index.html` előrajzoló regex.
 
 ## Számlatételek (számlasorok): cikkenkénti forgalom

@@ -238,7 +238,10 @@ theme, with the same OKLCH lightness and chroma for every module (only the hue d
 | Control › Levélsablonok | Dunning letter templates (permission `dunning`) |
 | Control › Levelezés | Outgoing mail settings, queue, test mail (admin) |
 | Control › Bejelentések | Every problem report (admin); others open their own from the flag icon, in the module they are in |
-| Control › Modulok | (admin) the order of the modules (Control stays last) and of the tabs in each, and each role's start module; saved by the auth service (`POST auth/api/layout`, table `settings`), sent with `auth/api/me`, others see it at their next page load. Switching pages on and off stays in `config/funkciok.toml` (shown here as “Kikapcsolva”) |
+| Control › Modulok | (admin) the order of the modules (Control stays last) and of the tabs in each, each role's start module, and the **module colours** (one colour picked per module; only its
+hue and chroma, capped, are kept, and `core/color.js` makes the tokens for each theme at the
+built-in OKLCH lightness, so every choice stays readable; kept in the browser too, so it applies
+before the page draws); saved by the auth service (`POST auth/api/layout`, table `settings`), sent with `auth/api/me`, others see it at their next page load. Switching pages on and off stays in `config/funkciok.toml` (shown here as “Kikapcsolva”) |
 | ⚠ (top bar) = Control › Adatbetöltés | Import status (permission `status`): the file time of every export (customers, invoices, open items, payment terms; an export older than 30 hours, weekends not counted, is marked and turns the icon red), warnings from the last import (searchable), stale-data alert, data sources with row counts, skipped blocked customers. The icon is grey when all is well, amber with a count when there are warnings, red when the export is overdue |
 
 **Search** (top bar and every list's search box) forgives the spelling: accents

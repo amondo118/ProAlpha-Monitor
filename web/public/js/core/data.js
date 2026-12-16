@@ -19,7 +19,7 @@ async function fetchJson(url) {
 
 async function load() {
   try {
-    if (!S.userChecked) { await loadUser(); S.userChecked = true; renderUserMenu(); }
+    if (!S.userChecked) { await loadUser(); S.userChecked = true; renderUserMenu(); applyModuleColors(); }
     await loadDunningLog();   // "utoljára felszólítva" (ui/dunning.js)
     const [meta, data] = await Promise.all([fetchJson("data/meta.json"), fetchJson("data/data.json")]);
     S.meta = meta;
