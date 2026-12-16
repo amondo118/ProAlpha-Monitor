@@ -10,7 +10,7 @@ későbbi ötletek: `TODO.md`.
 - **Nyelv:** a felhasználónak magyarul válaszolj. A kód, a kommentek és a commitüzenetek angolul.
 - **Verzió:** minden változás verzióemeléssel megy. Ennek a háromnak mindig egyeznie kell:
   `VERSION`, `CONFIG.version` a `web/public/js/core/base.js`-ben, `VERSION` az
-  `importer/importer.py`-ban. Hibajavítás: patch (4.17.3 → 4.17.4), új funkció: minor.
+  `importer/importer.py`-ban. Hibajavítás: patch (4.18.0 → 4.18.1), új funkció: minor.
   Új funkciónál egy sor a `DEPLOY.md` verziós megjegyzései közé (a legfrissebb felül).
 - **Git:** közvetlenül a `main` ágra, push után jelezd. Nincs PR, nincs külön ág, ha nem kérik.
 - **Valódi adat soha nem kerülhet a repóba.** Valódi CSV-mintát csak a scratchpadben tarts;
@@ -96,8 +96,24 @@ fejléc alatt (modulnév + váltó, időszak, Nettó/Bruttó, fülek), modulszí
 A címek még a régiek (`#receivables`); `#modul/lap` még nincs. **Még nincs:** Control modul,
 Raktár/Gyártás/Beszerzés, laponként eltérő szalagvezérlők, a C2 lapelemek (összesítő sáv stb.).
 
-**Döntések:** az Értékesítés külön modul; a saját színválasztás megszűnt; a Control csak adminé;
-a modulnevek egyelőre a lenti listáéi.
+**Döntések:** az Értékesítés külön modul; a saját színválasztás megszűnt; a modulnevek egyelőre
+a lenti listáéi. A Control adminisztrációs modul (nem csak adminé): lapjai jogosultsághoz kötöttek,
+és csak az látja a modult, akinek legalább egy lapjához joga van.
+
+**Control terv (még nincs megvalósítva):**
+
+| Lap | Ki látja |
+|---|---|
+| Felhasználók | `invite` (vezető: meghívás a megengedett szerepkörökbe, saját meghívók; admin: teljes kezelés) |
+| Levélsablonok | `dunning` |
+| Adatbetöltés (a mai ⚠ lap) | `status` |
+| Szerepkörök, Levelezés, Hibajelentések | csak admin |
+| Modulok | csak admin: modulok sorrendje, lapok sorrendje modulon belül, lapok ki-be (a `funkciok.toml` helyett vagy mellett, de ne két helyen), alapmodul szerepkörönként (első belépés; utána az utoljára használt) |
+
+Új jogosultság nem kell, a meglévők (`invite`, `dunning`, `status`) a szerveren is így ellenőriznek.
+A Modulok beállítás az auth adatbázisába kerül, belépéskor a felhasználóval érkezik; ha üres,
+a kódbeli sorrend marad. **Nem lesz:** lap áthelyezése másik modulba, modul átnevezése,
+felhasználónkénti elrendezés. A Beállításokban csak a személyes rész marad.
 
 Az eredeti terv lényege:
 
@@ -108,9 +124,7 @@ Az eredeti terv lényege:
   a piros/sárga/zöld jelentése mindenhol azonos.
 - Modulonként saját fülsor és saját felső vezérlők (időszak, Nettó/Bruttó csak ahol kell).
   Közös: kereső, vevő- és cikklap, Eszközök, fiók. Cím: `#modul/lap`. Belépéskor az utoljára használt modul.
-- Control (admin): felhasználók, szerepkörök (modulok + modulonként lapok, alapmodul),
-  levelezés, Adatbetöltés (a mai ⚠ lap), modulok/funkciók, hibajelentések.
-  A Beállítások csak személyes marad.
+- Control: lásd fent a Control tervet.
 - Javasolt elosztás: Értékesítés = Áttekintés, Értékesítés, Vevők, Cikkek, Ügyintézők;
   Pénzügy = Kintlévőségek, Nem véglegesített, NAV.
 - **Nyitott kérdés:** végleges modulnevek.
