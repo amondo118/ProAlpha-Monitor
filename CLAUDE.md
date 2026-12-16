@@ -10,7 +10,7 @@ későbbi ötletek: `TODO.md`.
 - **Nyelv:** a felhasználónak magyarul válaszolj. A kód, a kommentek és a commitüzenetek angolul.
 - **Verzió:** minden változás verzióemeléssel megy. Ennek a háromnak mindig egyeznie kell:
   `VERSION`, `CONFIG.version` a `web/public/js/core/base.js`-ben, `VERSION` az
-  `importer/importer.py`-ban. Hibajavítás: patch (5.0.0 → 5.0.1), új funkció: minor (új modul is),
+  `importer/importer.py`-ban. Hibajavítás: patch (5.1.0 → 5.1.1), új funkció: minor (új modul is),
   major csak nagy, törő változásnál (pl. címrendszer, ahogy a v5-ben).
   Új funkciónál egy sor a `DEPLOY.md` verziós megjegyzései közé (a legfrissebb felül).
 - **Git:** közvetlenül a `main` ágra, push után jelezd. Nincs PR, nincs külön ág, ha nem kérik.

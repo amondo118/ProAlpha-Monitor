@@ -354,6 +354,13 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { padding: 8px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); }
 th { background: var(--surface-2); position: sticky; top: 0; font-family: var(--font-mono); font-weight: 500; font-size: 11px;
   text-transform: uppercase; letter-spacing: .07em; color: var(--text-2); z-index: 1; }
+/* a narrowed column's header may take two lines (never mid-word) */
+table.fixed th { white-space: normal; vertical-align: bottom; line-height: 1.35; }
+/* a tight table (too many columns for the box): less padding instead of sideways scrolling */
+table.tight th, table.tight td { padding-left: 6px; padding-right: 6px; }
+table.tight th { letter-spacing: .04em; }
+table.tight td, table.tight td .mono { font-size: 12px; }
+table.tight td.num { white-space: normal; }   /* only the unit moves down: digit groups use no-break spaces */
 th.sortable { cursor: pointer; user-select: none; }
 /* column resize handle (right edge of each header) and drag-to-reorder marks */
 .col-resize { position: absolute; top: 0; right: 0; width: 8px; height: 100%; cursor: col-resize; z-index: 2; touch-action: none; }
@@ -431,7 +438,13 @@ td.cell-wrap { white-space: normal; min-width: 200px; }
 
 /* sales chart and period list side by side, same height */
 .sales-pair .card { display: flex; flex-direction: column; }
+/* chart and period table side by side only while the table has room for its amounts */
+.grid-2.sales-pair { grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr)); }
 .table-wrap.periods { max-height: 300px; overflow: auto; }
+/* a half-width card: headers and amounts' units may break (digit groups never do), less padding */
+.periods th, .periods td { white-space: normal; }
+.periods th, .periods td { padding-left: 8px; padding-right: 8px; }
+.periods th { vertical-align: bottom; }
 .chart .gridline { stroke: var(--grid); stroke-width: 1; stroke-dasharray: 3 3; }
 .chart .baseline { stroke: var(--text-3); stroke-width: 1; }
 .chart .axis-label { fill: var(--text-3); font-family: var(--font-mono); font-size: 11px; }

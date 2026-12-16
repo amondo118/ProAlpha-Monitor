@@ -292,6 +292,9 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v5.1 (táblázatok):** a táblázatok kiférnek a lapra: a hosszú szövegek és a fejlécek két
+  sorba törnek, szűk helyen kisebb margó és betű; oszlop nem rejtőzik el. Az ügyintéző lapján a
+  vevőlista teljes szélességű, az Értékesítés grafikonja és időszaktáblája szűk ablakban egymás alá kerül.
 - **v5.0:** címek `#modul/lap` formában (a régi `#lap` könyvjelzők is működnek);
   szerepkör-szerkesztő modulonként csoportosítva; a Modulok lap változása a 10 perces
   ellenőrzéskor mindenkinél frissül; pasztell színpaletta és figyelmeztetés a túl hasonló

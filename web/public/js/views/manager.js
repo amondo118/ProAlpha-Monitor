@@ -72,11 +72,6 @@ function renderManager(main) {
           <div id="mgr-chart"></div><div class="card-foot">${esc(t("mgr.chartFoot"))}</div>
         </section>` : ""}
         ${S.hasOffers ? safeCard("offers", () => offersCard(m)) : ""}
-        <section class="card">
-          <div class="card-head"><h2>${esc(t("d.customersOf"))} (${esc(F.num(m.count))})</h2>${S.hasInvoices && P.prevFrom
-            ? `<span class="sub">${esc(t("mgr.prevNote", { p: P.short, from: F.date(P.prevFrom), to: F.date(P.prevTo) }))}</span>` : ""}<a class="sub" href="#sales?by=customer&pm=${encodeURIComponent(key)}">${S.hasInvoices ? esc(t("mgr.toSales")) : ""}</a></div>
-          <div id="mgr-customers"></div>
-        </section>
       </div>
       <div class="stack">
         ${S.hasInvoices ? `<section class="card"><div class="card-head"><h2>${esc(t("ov.byCurrency", { p: P.short }))}</h2></div>
@@ -88,7 +83,12 @@ function renderManager(main) {
         <section class="card"><div class="card-head"><h2>${esc(t("chart.latest"))}</h2></div>
           <dl class="rows">${latest.map((c) => `<div><dt>${custLink(c)}</dt><dd class="none">${newBadge(c)}</dd></div>`).join("") || `<div><dt>${esc(t("t.empty"))}</dt><dd></dd></div>`}</dl></section>
       </div>
-    </div>`;
+    </div>
+    <section class="card">
+      <div class="card-head"><h2>${esc(t("d.customersOf"))} (${esc(F.num(m.count))})</h2>${S.hasInvoices && P.prevFrom
+        ? `<span class="sub">${esc(t("mgr.prevNote", { p: P.short, from: F.date(P.prevFrom), to: F.date(P.prevTo) }))}</span>` : ""}<a class="sub" href="#sales?by=customer&pm=${encodeURIComponent(key)}">${S.hasInvoices ? esc(t("mgr.toSales")) : ""}</a></div>
+      <div id="mgr-customers"></div>
+    </section>`;
 
   if (S.hasInvoices) {
     drawInvoicePeriods($("#mgr-chart"), m.invoices, "HUF", { pm: key }, true);

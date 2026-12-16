@@ -266,6 +266,12 @@ drag a header's right edge to resize it (double-click the edge: automatic widths
 Automatic widths are worked out once per table from **all** its rows (the longest values,
 measured with the cells' fonts; `autoWidths()` in `ui/components.js`), so the columns don't
 jump when paging, sorting or filtering; they only grow if a later draw has more rows.
+Tables fit their box, no sideways scrolling: each column has an ideal width (its widest value
+on one line) and a minimum (text breaks between words and after hyphens, headers may take
+two lines; numbers, dates and codes stay whole). Narrower boxes shrink the text columns first;
+if that is not enough the table goes **tight** (6px cell padding, 12px text, an amount's unit
+may move under the number). No column is hidden; only a phone, below every minimum, scrolls.
+Re-fitted live when the window is resized (`fitTable()`). Widths dragged by hand win.
 The layout is saved per table in the browser; "Oszlopok alaphelyzetbe" resets it.
 Every table (`drawTable()`, more than 10 rows) has a **Sor/oldal** slider at the top right:
 10, 25, 50, 100 or 200 rows a page, saved per table in the browser (`rows:<id>`); the page

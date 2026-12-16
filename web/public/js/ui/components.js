@@ -100,20 +100,34 @@ function textWidth(text, font) {
 function cellLines(html) {
   return html.split(/<br\s*\/?>|(?=<span class="cell-sub)|(?=<div)/).map((part) => ({
     text: part.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim(),
-    bold: /<(b|strong)\b/.test(part), extra: (part.match(/class="pill|class="ref/g) || []).length * 18 + (part.match(/<button/g) || []).length * 30,
+    bold: /<(b|strong)\b/.test(part), mono: /class="[^"]*\bmono\b/.test(part), extra: (part.match(/class="pill|class="ref/g) || []).length * 18 + (part.match(/<button/g) || []).length * 30,
   }));
 }
+/* Two widths per column: w (the widest content on one line) and min (what it can shrink to:
+   text breaks between words, the header too; numbers, dates and codes never break).
+   fitTable() uses them so a table fits its box without sideways scrolling. */
+const NO_BREAK = /^[\d\s.,:/+\-−%()]*$/;   // numbers, dates, amounts: keep on one line
+const SHRINK_TO = 110, SHRINK_TO_TIGHT = 64;   // a text column keeps at least this much (or its longest word)
+const ARROW = 16;                              // the sort arrow after a header
+const TIGHT_PAD = 12 + 2;                      // cell padding in a tight table (6px a side) + a little room
 function autoWidths(id, columns, rows) {
   const prev = AUTO_WIDTHS[id];
   // once per table: again only when it has more rows than last time (e.g. a filter cleared)
-  if (prev && rows.length <= prev.rows && columns.every((c) => prev.w[c.key])) return prev.w;
+  if (prev && rows.length <= prev.rows && columns.every((c) => prev.w[c.key])) return prev;
   const css = getComputedStyle(document.documentElement);
   const sans = css.getPropertyValue("--font").trim() || "sans-serif", mono = css.getPropertyValue("--font-mono").trim() || "monospace";
-  const out = {};
+  const head = (s, sp = 0.77) => textWidth(s, `500 11px ${mono}`) + s.length * sp;   // mono 11px capitals, letter spacing
+  const out = {}, min = {}, tight = {}, brk = {}, sorted = {}, sortedT = {};
   for (const c of columns) {
-    // header: mono 11px capitals with letter spacing, plus the sort arrow
+    // header: on one line, plus the sort arrow; at the least its longest word
     const label = String(c.label || "").toUpperCase();
-    let w = textWidth(label, `500 11px ${mono}`) + label.length * 0.77 + 18;
+    let w = head(label) + 18;
+    // the narrowest header: its longest word, the sort arrow only after the last one
+    // (the arrow is only on the sorted column: fitTable() adds room for it there)
+    const ws = label.split(/\s+|(?<=[-/])/);
+    const lastWord = (sp) => head(ws[ws.length - 1], sp) + ARROW;
+    const headMin = Math.max(...ws.map((x) => head(x, 0.77))), headTight = Math.max(...ws.map((x) => head(x, 0.44)));
+    sorted[c.key] = Math.ceil(Math.max(lastWord(0.77) + COL_PAD, 0)); sortedT[c.key] = Math.ceil(lastWord(0.44) + TIGHT_PAD);
     // the rows with the longest values (cheap), a few empty ones (the cell may show a note instead)
     // and the first rows: only these cells are built and measured
     const top = [], empty = [];
@@ -126,17 +140,57 @@ function autoWidths(id, columns, rows) {
       for (let i = 1; i < 8; i++) if (top[i][0] < top[k][0]) k = i;
       if (n > top[k][0]) top[k] = [n, r];
     }
+    let word = 0, content = 0, text = false;
     for (const r of [...top.map((x) => x[1]), ...empty, ...rows.slice(0, 30)]) {
       let html;
       try { html = c.html ? String(c.html(r) ?? "") : esc(c.value(r) ?? ""); } catch { continue; }
-      for (const ln of cellLines(html)) if (ln.text) w = Math.max(w, textWidth(ln.text, `${ln.bold ? 600 : 400} 13px ${sans}`) * 1.04 + ln.extra);
+      for (const ln of cellLines(html)) {
+        if (!ln.text) continue;
+        const font = `${ln.bold ? 600 : 400} 13px ${ln.mono ? mono : sans}`;
+        const lw = textWidth(ln.text, font) * 1.04 + ln.extra;
+        w = Math.max(w, lw);
+        content = Math.max(content, lw);
+        if (!NO_BREAK.test(ln.text)) text = true;
+        // a line may break at ordinary spaces (numbers group with no-break spaces), after a hyphen or slash
+        for (const part of ln.text.split(/ +|(?<=[-/])/)) word = Math.max(word, textWidth(part, font) * 1.04 + ln.extra);
+      }
     }
     w = Math.ceil(w + COL_PAD);
     if (c.wrap) w = Math.min(w, WRAP_MAX);
     out[c.key] = Math.max(MIN_COL, w, prev?.w[c.key] || 0);
+    // text columns break between words; numbers, dates and codes keep their widest value whole
+    const breaks = text && !c.num && !c.nowrap;
+    min[c.key] = Math.min(out[c.key], Math.ceil(Math.max(MIN_COL, headMin + COL_PAD,
+      breaks ? Math.max(word + COL_PAD, Math.min(out[c.key], SHRINK_TO)) : content + COL_PAD)));
+    // tight: smaller padding, text down to its longest word, an amount's unit (Ft, nap) under the number
+    // (12px text instead of 13px)
+    const k = 12 / 13;
+    tight[c.key] = Math.min(min[c.key], Math.ceil(Math.max(40, headTight + TIGHT_PAD,
+      breaks ? Math.max(word * k + TIGHT_PAD, Math.min(out[c.key], SHRINK_TO_TIGHT)) : (c.num ? word : content) * k + TIGHT_PAD)));
+    brk[c.key] = breaks || !!c.wrap;
   }
-  AUTO_WIDTHS[id] = { rows: rows.length, w: out };
-  return out;
+  return (AUTO_WIDTHS[id] = { rows: rows.length, w: out, min, tight, brk, sorted, sortedT });
+}
+/* Fit a table into its box, in steps: wide enough, every column gets its own width (the browser
+   spreads the rest); narrower, text columns break into more lines, giving way in proportion to
+   what they can spare; narrower still, the table goes tight (less padding, text down to its
+   longest word). No column is ever hidden: only below every minimum (a phone) does it scroll. */
+function fitTable(wrapEl, columns, auto, sortKey) {
+  const table = wrapEl.querySelector("table"), cols = table?.querySelectorAll("col");
+  if (!cols?.length || !wrapEl.clientWidth) return;
+  const avail = wrapEl.clientWidth;
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const ideal = columns.map((c) => auto.w[c.key] || NEW_COL);
+  const normal = columns.map((c, i) => Math.min(ideal[i], Math.max(auto.min[c.key] || ideal[i], c.key === sortKey ? auto.sorted[c.key] : 0)));
+  const isTight = sum(normal) > avail;
+  // tight: the same widths less the padding saved, and the lower minimums
+  const top = isTight ? ideal.map((x) => x - (COL_PAD - TIGHT_PAD)) : ideal;
+  const low = isTight ? columns.map((c, i) => Math.min(top[i], Math.max(auto.tight[c.key] || top[i], c.key === sortKey ? auto.sortedT[c.key] : 0))) : normal;
+  const need = sum(top) - avail, spare = sum(top) - sum(low);
+  const w = need <= 0 ? top : top.map((x, i) => (spare > 0 ? x - (x - low[i]) * Math.min(1, need / spare) : x));
+  table.classList.toggle("tight", isTight);
+  cols.forEach((col, i) => { col.style.width = `${Math.floor(w[i])}px`; });
+  table.style.width = need <= 0 ? "100%" : `${Math.max(avail, Math.ceil(sum(w.map(Math.floor))))}px`;
 }
 
 /* ---------- rows per page (per table, saved in this browser) ----------
@@ -195,19 +249,19 @@ function drawTable(host, opts) {
   const page = Math.min(tablePage[id] || 0, pages - 1);
   const slice = sorted.slice(page * pageSize, (page + 1) * pageSize);
   const custom = fixed || (layout.order || []).length > 0;
-  const widthOf = (c) => widths[c.key] || auto[c.key] || NEW_COL;
+  const widthOf = (c) => widths[c.key] || auto.w[c.key] || NEW_COL;
   const tableWidth = columns.reduce((s, c) => s + widthOf(c), 0);
 
   host.innerHTML = `
     <div class="table-meta"><span>${esc(t("t.count", { shown: F.num(rows.length), total: F.num(total) }))}${custom
-      ? ` · <button type="button" class="link-btn" data-layout-reset>${esc(t("t.layoutReset"))}</button>` : ""}</span><span class="meta-right"><span class="totals">${totals}</span>${
+      ? ` · <button type="button" class="link-btn" data-layout-reset>${esc(t("t.layoutReset"))}</button>` : ""}}</span><span class="meta-right"><span class="totals">${totals}</span>${
       rows.length > PAGE_SIZES[0] ? pageSizePicker(id, pageSize) : ""}</span></div>
     <div class="table-wrap"><table class="fixed" style="width:${fixed ? `${tableWidth}px` : `max(100%, ${tableWidth}px)`}">
       <colgroup>${columns.map((c) => `<col data-key="${c.key}" style="width:${widthOf(c)}px">`).join("")}</colgroup>
       <thead><tr>${columns.map((c) => `<th class="sortable${c.num ? " num" : ""}" data-key="${c.key}" draggable="true" title="${esc(t("t.colHint"))}"
         aria-sort="${c === col ? (desc ? "descending" : "ascending") : "none"}">${esc(c.label)}<span class="col-resize" data-key="${c.key}" aria-hidden="true"></span></th>`).join("")}</tr></thead>
       <tbody>${slice.length ? slice.map((r) => `<tr${opts.rowClass?.(r) ? ` class="${opts.rowClass(r)}"` : ""}>${columns.map((c) =>
-        `<td class="${c.num ? "num" : ""}${c.wrap ? " cell-wrap" : ""}">${c.html ? c.html(r) : esc(c.value(r))}</td>`).join("")}</tr>`).join("")
+        `<td class="${c.num ? "num" : ""}${auto.brk[c.key] ? " cell-wrap" : ""}">${c.html ? c.html(r) : esc(c.value(r))}</td>`).join("")}</tr>`).join("")
         : `<tr class="empty-row"><td colspan="${columns.length}">${esc(t("t.empty"))}</td></tr>`}</tbody>
     </table></div>
     ${pages > 1 ? `<div class="pager"><button type="button" class="secondary" data-page="-1"${page === 0 ? " disabled" : ""}>${esc(t("t.prev"))}</button>
@@ -215,6 +269,21 @@ function drawTable(host, opts) {
       <button type="button" class="secondary" data-page="1"${page >= pages - 1 ? " disabled" : ""}>${esc(t("t.next"))}</button></div>` : ""}`;
 
   const redraw = () => drawTable(host, opts);
+
+  // fit the columns into the box, now and whenever the box changes width (hand-set widths stay)
+  host._fit?.disconnect();
+  if (!fixed) {
+    const wrapEl = $(".table-wrap", host);
+    let lastW = 0;
+    const fit = () => {
+      if (wrapEl.clientWidth === lastW || !wrapEl.isConnected) return;
+      lastW = wrapEl.clientWidth;
+      fitTable(wrapEl, columns, auto, col.key);
+    };
+    host._fit = new ResizeObserver(fit);
+    fit();
+    host._fit.observe(wrapEl);
+  }
 
   // rows per page: the number follows the slider, the table redraws when it is let go;
   // the page that holds the first row shown so far stays open
