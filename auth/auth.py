@@ -4,7 +4,7 @@ nginx asks GET /check before serving anything (the page and /data/ alike); 200 =
 in, 401 = not. Everything else is under /auth/: the login and registration pages and a
 small JSON API used by the page. Standard library only (http.server, sqlite3, scrypt).
 
-Roles (access.py): stored in the database, edited by an admin (Settings › Szerepkörök):
+Roles (access.py): stored in the database, edited by an admin (Control › Szerepkörök):
 which tabs a role sees, all customers or only the user's own, inviting, dunning, CSV
 export, the ⚠ page. admin is fixed (everything). The page's data (data.json, meta.json)
 is served from here, cut to the user's role, so a hidden tab really has no data.
@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS ticket_notes (
   user_email TEXT NOT NULL, user_name TEXT NOT NULL, text TEXT NOT NULL DEFAULT '',
   status_from TEXT, status_to TEXT, internal INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS ticket_notes_ticket ON ticket_notes(ticket_id);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 LANGS = ("hu", "en", "de")          # dunning letter languages (config/felszolitas.toml)
 MAIL_LANGS = ("hu", "en")           # languages of the system mails (mailer.TEXTS)
@@ -400,6 +401,34 @@ def ticket_api(con, method, path, body, user, ip):
     return None
 
 
+# ---------- module layout (Control › Modulok) ----------
+
+ID = re.compile(r"[a-z][a-z0-9_]{0,30}")
+
+
+def clean_layout(body, role_keys):
+    """The module layout from what the page sent; ValueError if malformed.
+    modules: module ids in menu order; pages: {module: [page, ...]} tab order;
+    start: {role: module} the module a role opens first (before one is remembered).
+    The ids are the page's own (router.js MODULES); unknown ones are ignored there."""
+    if not isinstance(body, dict):
+        raise ValueError
+    ids = lambda v: isinstance(v, list) and len(v) <= 40 and all(isinstance(x, str) and ID.fullmatch(x) for x in v) and len(set(v)) == len(v)
+    mods, pages, start = body.get("modules", []), body.get("pages", {}), body.get("start", {})
+    if not ids(mods) or not isinstance(pages, dict) or not isinstance(start, dict) or len(pages) > 40:
+        raise ValueError
+    if any(not ID.fullmatch(k) or not ids(v) for k, v in pages.items()):
+        raise ValueError
+    if any(k not in role_keys or not isinstance(v, str) or not ID.fullmatch(v) for k, v in start.items()):
+        raise ValueError
+    return {"modules": mods, "pages": pages, "start": start}
+
+
+def get_layout(con):
+    row = con.execute("SELECT value FROM settings WHERE key='layout'").fetchone()
+    return json.loads(row["value"]) if row else {"modules": [], "pages": {}, "start": {}}
+
+
 # ---------- API ----------
 
 def require(user, *roles):
@@ -419,7 +448,7 @@ def api(con, method, path, body, user, ip):
         p = perms(con, u)
         return 200, {**public_user(u), "mail_client": u["mail_client"], "can_invite": p["invite"], "perms": p,
                      "roles": access.roles(con), "default_templates": json.loads(u["default_templates"] or "{}"),
-                     "mail": mailer.ENABLED, "tickets_new": new_tickets}, None
+                     "mail": mailer.ENABLED, "tickets_new": new_tickets, "layout": get_layout(con)}, None
 
     if method == "GET" and path == "/auth/api/config":   # public: what the sign-in page may offer
         return 200, {"forgot": mailer.ENABLED, "invite_hours": round(INVITE_TTL / 3600)}, None
@@ -736,6 +765,17 @@ def api(con, method, path, body, user, ip):
             changes.append("jogok")
         log(con, who, "role_changed", f"{key}: {', '.join(changes)}", ip)
         return 200, {"ok": True}, None
+
+    # ---- module layout (admin; everyone gets it with /me) ----
+    if method == "POST" and path == "/auth/api/layout":
+        require(user, "admin")
+        try:
+            lay = clean_layout(body, {r["key"] for r in con.execute("SELECT key FROM roles")})
+        except ValueError:
+            raise ApiError(400, "bad_layout")
+        con.execute("INSERT INTO settings(key,value) VALUES('layout',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(lay),))
+        log(con, who, "layout_changed", None, ip)
+        return 200, lay, None
 
     # ---- outgoing mail: settings, queue, test (admin) ----
     if method == "GET" and path == "/auth/api/mail":

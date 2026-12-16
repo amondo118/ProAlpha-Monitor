@@ -154,6 +154,18 @@ class AuthTest(unittest.TestCase):
         me = self.admin.call("GET", "/auth/api/me")[1]
         self.assertEqual(self.admin.call("POST", f"/auth/api/users/{me['id']}", {"role": "ugyintezo"})[0], 400)
 
+    def test_layout(self):
+        lead, _ = self.register(self.invite(self.admin, "lead2@example.com", "vezeto"), "Lead")
+        empty = {"modules": [], "pages": {}, "start": {}}
+        self.assertEqual(lead.call("GET", "/auth/api/me")[1]["layout"], empty)
+        lay = {"modules": ["sales", "finance"], "pages": {"finance": ["nav", "receivables"]}, "start": {"vezeto": "finance"}}
+        self.assertEqual(lead.call("POST", "/auth/api/layout", lay)[0], 403)
+        self.assertEqual(self.admin.call("POST", "/auth/api/layout", {**lay, "start": {"nobody": "x"}})[0], 400)
+        self.assertEqual(self.admin.call("POST", "/auth/api/layout", {**lay, "modules": ["a", "a"]})[0], 400)
+        self.assertEqual(self.admin.call("POST", "/auth/api/layout", {**lay, "modules": ["<b>"]})[0], 400)
+        self.assertEqual(self.admin.call("POST", "/auth/api/layout", lay)[0], 200)
+        self.assertEqual(lead.call("GET", "/auth/api/me")[1]["layout"], lay)
+
     def test_login_lockout_and_logout(self):
         self.register(self.invite(self.admin, "lock@example.com", "ugyintezo"), password="right-pass")
         c = Client(self.base)

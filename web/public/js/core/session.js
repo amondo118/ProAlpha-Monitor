@@ -9,10 +9,10 @@ S.user = null;   // {id, email, name, role, perms, roles, mail_client, can_invit
 /* What the user's role allows (perms from the auth service, roles edited by an admin):
      page:<tab>  the tabs: overview, sales, customers, managers, receivables, drafts, articles, nav
      invite, dunning, export, status    from the role
-     users, roles, tickets              admin only (accounts, roles, all reports, mail settings)
+     users, roles, tickets, mail, modules   admin only (accounts, roles, all reports, mail, module layout)
    The server cuts the data to the role and checks every action again: hiding a button
    is tidiness, not the protection. Without a sign-in service everything is allowed. */
-const ADMIN_ONLY = ["users", "roles", "tickets"];
+const ADMIN_ONLY = ["users", "roles", "tickets", "mail", "modules"];
 const role = () => S.user?.role || "admin";
 function can(what) {
   if (!S.user || role() === "admin") return true;

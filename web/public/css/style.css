@@ -110,6 +110,13 @@
 }
 :root[data-module="sales"][data-theme="dark"] { --accent: #97c1f7; --accent-hover: #aed4ff; --accent-soft: #1e2c3f; --bar: #97c1f7; --band: #1f3654; }
 :root[data-module="sales"][data-theme="grey"] { --accent: #a5cafb; --accent-hover: #b9daff; --accent-soft: #46576c; --bar: #a5cafb; --band: #2d496d; }
+/* Control: the sales lightness and hue, about a third of its chroma (a quiet slate) */
+:root[data-module="control"] { --accent: #4f5c6d; --accent-hover: #404b5a; --accent-soft: #ebeff4; --bar: #4f5c6d; --band: #4f5c6d; }
+@media (prefers-color-scheme: dark) {
+  :root[data-module="control"]:not([data-theme="light"]):not([data-theme="grey"]) { --accent: #b2bfd1; --accent-hover: #c6d1e0; --accent-soft: #272c32; --bar: #b2bfd1; --band: #2f363f; }
+}
+:root[data-module="control"][data-theme="dark"] { --accent: #b2bfd1; --accent-hover: #c6d1e0; --accent-soft: #272c32; --bar: #b2bfd1; --band: #2f363f; }
+:root[data-module="control"][data-theme="grey"] { --accent: #bdc8d8; --accent-hover: #ced7e4; --accent-soft: #51565d; --bar: #bdc8d8; --band: #404954; }
 
 /* ---------- base ---------- */
 * { box-sizing: border-box; }
@@ -246,12 +253,19 @@ svg .band.link:hover { fill: var(--accent); fill-opacity: .07; }
 .mod-dot { width: 10px; height: 10px; border-radius: 50%; }
 .mod-dot[data-dot="finance"] { background: #006c62; }
 .mod-dot[data-dot="sales"] { background: #315c92; }
+.mod-dot[data-dot="control"] { background: #4f5c6d; }
+:root[data-theme="dark"] .mod-dot[data-dot="control"], :root[data-theme="grey"] .mod-dot[data-dot="control"] { background: #b2bfd1; }
 :root[data-theme="dark"] .mod-dot[data-dot="finance"], :root[data-theme="grey"] .mod-dot[data-dot="finance"] { background: #75d1c5; }
 :root[data-theme="dark"] .mod-dot[data-dot="sales"], :root[data-theme="grey"] .mod-dot[data-dot="sales"] { background: #97c1f7; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .mod-dot[data-dot="finance"] { background: #75d1c5; }
   :root:not([data-theme]) .mod-dot[data-dot="sales"] { background: #97c1f7; }
+  :root:not([data-theme]) .mod-dot[data-dot="control"] { background: #b2bfd1; }
 }
+/* Control: at the bottom of the menu, set apart; no period or net/gross on its band */
+.mod-menu a[data-mod="control"]:not(:first-child) { margin-top: 7px; position: relative; }
+.mod-menu a[data-mod="control"]:not(:first-child)::before { content: ""; position: absolute; left: 6px; right: 6px; top: -4px; border-top: 1px solid var(--border); }
+:root[data-module="control"] .mb-ctl { display: none; }
 .mb-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* the period picker and net/gross on the band: white outlines */
 .modband .pp-arrow, .modband .pp-btn { height: 32px; background: transparent; color: var(--band-text); border-color: rgb(255 255 255 / .4); }
@@ -663,6 +677,21 @@ dialog.tpl-modal { width: min(1100px, calc(100vw - 24px)); }
 .tk-change { display: inline-flex; gap: 4px; align-items: center; }
 
 /* ---------- roles (Settings › Szerepkörök) ---------- */
+/* ---------- Control › Modulok: order of modules and tabs ---------- */
+.lay-list, .lay-pages { list-style: none; margin: 0; padding: 0; }
+.lay-mod { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.lay-mod + .lay-mod { margin-top: 8px; }
+.lay-head { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.lay-head b { flex: 1; }
+.lay-fixed { font-size: 12px; }
+.lay-pages { margin: 4px 0 0 20px; }
+.lay-pages li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; border-top: 1px solid var(--border); }
+.lay-move { display: inline-flex; gap: 2px; flex: none; }
+.icon-btn.sm { width: 30px; height: 30px; border: 0; background: none; font: inherit; cursor: pointer; }
+.icon-btn.sm:disabled { opacity: .3; cursor: default; background: none; }
+.icon-btn.sm:hover:not(:disabled) { background: var(--surface-2); }
+.lay-actions { align-items: center; margin-top: 16px; }
+.lay-sel { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--surface); color: var(--text); max-width: 100%; }
 .rl-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .rl-list li + li { border-top: 1px solid var(--border); }
 .rl-item { display: grid; grid-template-columns: minmax(130px, 200px) 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: left;
@@ -727,13 +756,3 @@ dialog.tpl-modal { width: min(1100px, calc(100vw - 24px)); }
 .al-ok { font-size: 12px; color: var(--pill-ok); }
 .al-bad { font-size: 12px; color: var(--pill-bad); }
 
-/* ---------- settings: the big cards open and close by their title ---------- */
-.fold-btn { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit;
-  font: inherit; font-weight: inherit; cursor: pointer; text-align: left; }
-.fold-btn:hover { background: none; color: var(--accent); }
-.fold-chev { width: 8px; height: 8px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
-  transform: rotate(45deg) translate(-2px, -2px); transition: transform .15s; }
-.card.folded .fold-chev { transform: rotate(-45deg); }
-.card.folded > .card-head { margin-bottom: 0; }
-.card.folded > :not(.card-head) { display: none; }
-@media (prefers-reduced-motion: reduce) { .fold-chev { transition: none; } }

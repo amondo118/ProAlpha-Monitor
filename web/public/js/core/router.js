@@ -2,24 +2,40 @@
 
 /* ---------- routing & URL state ---------- */
 
-const VIEWS = ["overview", "sales", "managers", "receivables", "customers", "customer", "manager", "articles", "article", "nav", "drafts", "status", "help", "settings", "tickets", "tools"];
+const VIEWS = ["overview", "sales", "managers", "receivables", "customers", "customer", "manager", "articles", "article", "nav", "drafts", "status", "help", "settings", "tickets", "tools",
+  "users", "templates", "roles", "mail", "modules"];
 const TABS = ["overview", "sales", "customers", "articles", "managers", "receivables", "drafts", "nav"];
 /* Modules: each one a work area with its own tab bar and colour (data-module on <html>,
-   css/style.css). The shared pages (customer, article, help, settings…) open in the current one. */
+   css/style.css). The shared pages (customer, article, help, settings…) open in the current one.
+   Control is the administration: its tabs follow a permission each (CONTROL_CAN), so a role
+   sees the module only if it may open one of them. The order of the modules and of the tabs,
+   and the module a role starts in, are set on Control › Modulok (S.user.layout; auth service). */
 const MODULES = [
   { id: "finance", pages: ["receivables", "drafts", "nav"] },
   { id: "sales", pages: ["overview", "sales", "customers", "articles", "managers"] },
+  { id: "control", pages: ["users", "roles", "templates", "mail", "status", "tickets", "modules"] },
 ];
+const CONTROL_CAN = { users: "invite", roles: "roles", templates: "dunning", mail: "mail", status: "status", tickets: "tickets", modules: "modules" };
 const DETAIL_OF = { customer: "customers", manager: "managers", article: "articles" };
 const moduleOfView = (v) => MODULES.find((m) => m.pages.includes(DETAIL_OF[v] || v))?.id || null;
 /* a tab the role may see and that has data */
-const tabVisible = (v) => viewOn(v) && can("page:" + v) && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles)
-  && (v !== "nav" || S.hasNav) && (v !== "drafts" || S.hasDrafts);
-const modulePages = (id) => (MODULES.find((m) => m.id === id)?.pages || []).filter(tabVisible);
-const visibleModules = () => MODULES.filter((m) => modulePages(m.id).length).map((m) => m.id);
+const tabVisible = (v) => viewOn(v) && (CONTROL_CAN[v] ? (!!S.user || v === "status") && can(CONTROL_CAN[v]) : can("page:" + v))
+  && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles) && (v !== "nav" || S.hasNav) && (v !== "drafts" || S.hasDrafts);
+/* the saved order first, then the rest in the code's order (unknown ids are ignored) */
+const layout = () => S.user?.layout || {};
+const byOrder = (list, order = []) => [...list].sort((a, b) => ((order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999)) || list.indexOf(a) - list.indexOf(b));
+const moduleIds = () => [...byOrder(MODULES.map((m) => m.id).filter((m) => m !== "control"), layout().modules), "control"];   // Control always last
+const allModulePages = (id) => byOrder(MODULES.find((m) => m.id === id)?.pages || [], layout().pages?.[id]);
+const modulePages = (id) => allModulePages(id).filter(tabVisible);
+const visibleModules = () => moduleIds().filter((m) => modulePages(m).length);
 const remembered = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* not remembered */ } };
-let currentModule = remembered("module") || "sales";
+let currentModule = remembered("module");
+/* the module to be in when none is remembered (or it can't be opened): the role's start module, else the first one */
+function homeModule() {
+  const mods = visibleModules(), start = layout().start?.[S.user?.role];
+  return mods.includes(currentModule) ? currentModule : mods.includes(start) ? start : mods[0];
+}
 /* The page a module opens on: the one last used there, else its first tab */
 function moduleStart(id) {
   const pages = modulePages(id), last = remembered("modpage." + id);
@@ -53,7 +69,7 @@ function setParams(updates) {
    that throws while drawing, only breaks its own page: the menu and the other
    pages keep working, and the error is listed on the ⚠ page. */
 const VIEW_RENDER = {}, VIEW_FEATURE = {};
-const VIEW_CAN = { status: "status" };   // pages only some roles open (core/session.js)
+const VIEW_CAN = { status: "status", users: "invite", roles: "roles", templates: "dunning", mail: "mail", modules: "modules" };   // pages only some roles open (core/session.js)
 function registerView(name, render, feature = null) {
   VIEW_RENDER[name] = render;
   if (feature) VIEW_FEATURE[name] = feature;
@@ -78,18 +94,17 @@ function route() {
   if (!S.meta) return;
   // no address yet: the module and page used last
   if (!location.hash.slice(1)) {
-    const mods = visibleModules(), mod = mods.includes(currentModule) ? currentModule : mods[0];
-    const start = mod && moduleStart(mod);
+    const mod = homeModule(), start = mod && moduleStart(mod);
     if (start) { location.replace(`#${start}`); return; }
   }
   current = parseHash();
   // a tab switches to its module; a customer, article or other shared page stays in the current one
+  // (so does a Control page the role doesn't have as a tab, e.g. one's own reports)
   const mod = DETAIL_OF[current.view] ? null : moduleOfView(current.view);
-  if (mod) {
+  if (mod && modulePages(mod).includes(current.view)) {
     setModule(mod);
     remember("modpage." + mod, current.view);
-  } else if (!visibleModules().includes(currentModule) && visibleModules().length) setModule(visibleModules()[0]);
-  else setModule(currentModule);
+  } else setModule(homeModule() || currentModule || "sales");
   renderTabs();
   // Browser tab title: the open part of the site (customer and Ügyintéző pages set their own name)
   document.title = current.view === "overview" ? t("app.title") : `${t("nav." + current.view)} – ${t("app.title")}`;

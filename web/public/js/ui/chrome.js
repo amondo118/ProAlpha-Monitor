@@ -112,7 +112,7 @@ function renderModulePick() {
   box.innerHTML = `<button type="button" class="mod-btn" aria-haspopup="true" aria-expanded="${open}">${name}${CHEVRON}</button>
     <div class="mod-menu" role="menu"${open ? "" : " hidden"}>${mods.map((m) =>
       `<a href="#${moduleStart(m)}" role="menuitem" data-mod="${m}"${m === currentModule ? ' aria-current="true"' : ""}>
-        <span class="mod-dot" data-dot="${m}"></span><span><b>${esc(t("mod." + m))}</b><small>${esc(t("mod." + m + ".desc"))}</small></span></a>`).join("")}</div>`;
+        <span class="mod-dot" data-dot="${m}"></span><span><b>${esc(t("mod." + m))}</b><small>${esc(modulePages(m).map((v) => t("nav." + v)).join(", "))}</small></span></a>`).join("")}</div>`;
 }
 function closeModuleMenu() {
   const box = $("#mod-pick");

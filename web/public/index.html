@@ -6,7 +6,7 @@
   <title>ProAlpha Monitor</title>
   <script>
     /* Apply the saved theme before the page draws (no flash). No saved choice = follow the OS. */
-    try { var th = localStorage.getItem("theme"); if (th === "light" || th === "grey" || th === "dark") document.documentElement.dataset.theme = th; var md = localStorage.getItem("module"); if (/^(finance|sales)$/.test(md || "")) document.documentElement.dataset.module = md; } catch (e) {}
+    try { var th = localStorage.getItem("theme"); if (th === "light" || th === "grey" || th === "dark") document.documentElement.dataset.theme = th; var md = localStorage.getItem("module"); if (/^(finance|sales|control)$/.test(md || "")) document.documentElement.dataset.module = md; } catch (e) {}
   </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -85,6 +85,8 @@
   <script src="js/views/tools.js"></script>
   <script src="js/views/status.js"></script>
   <script src="js/views/settings.js"></script>
+  <script src="js/views/control.js"></script>
+  <script src="js/views/modules.js"></script>
   <script src="js/views/tickets.js"></script>
   <script src="js/views/help.js"></script>
   <script src="js/main.js"></script>

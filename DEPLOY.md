@@ -292,6 +292,11 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v4.19 (Control modul):** a Beállítások admin részei a **Control** modulba kerültek
+  (Felhasználók, Szerepkörök, Levélsablonok, Levelezés, Adatbetöltés = a ⚠ lap, Bejelentések,
+  Modulok). A lapok jogosultsághoz kötöttek: a vezető a Felhasználókat és a Levélsablonokat
+  látja. Új **Modulok** lap (admin): modulok és fülek sorrendje, alapmodul szerepkörönként; az
+  auth adatbázisába ment (új `settings` tábla, magától létrejön). Nincs teendő, csak `up -d --build`.
 - **v4.18 (modulok):** a fülek két modulba kerültek: **Pénzügy** (Kintlévőségek, Nem
   véglegesített, NAV) és **Értékesítés** (Áttekintés, Értékesítés, Vevők, Cikkek, Ügyintézők).
   A fejléc alatt a modul színében sáv: modulnév (lenyíló váltó), időszak, Nettó/Bruttó, fülek.

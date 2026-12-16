@@ -1,5 +1,22 @@
 # Teendők (később)
 
+## Modulok (ötletek a Control után, v4.19)
+
+- **Szerepkör-szerkesztő modulonként:** a lapok jelölőnégyzetei modulok szerint csoportosítva
+  (Pénzügy, Értékesítés), és a Control-jogok (meghívás, felszólítás, ⚠) „Control” csoportban.
+- **`#modul/lap` címek** (pl. `#finance/receivables`); a régiek átirányítással maradjanak.
+- **Laponként eltérő szalagvezérlők:** most csak a Control rejti el az időszakot és a
+  Nettó/Bruttót; pl. a Cikkek és a NAV lapon sem kellenek.
+- **Elrendezés élőben:** a Modulok lap változását a többiek csak újratöltéskor látják; a
+  10 perces adatfrissítés-ellenőrzés a `/me`-t is újraolvashatná.
+- **Ki-be kapcsolás a felületen:** ma csak a `funkciok.toml`; ha kell, a Modulok lapon is,
+  de akkor egy helyen (pl. a felület felülírja, a fájl csak alapérték).
+- **Apró hibák, amiket útközben láttam:** a `settings.js` minden megnyitáskor új kattintás-figyelőt
+  tesz a `#view`-ra (halmozódik; ártalmatlan, de javítandó); a táblákban lévő lenyílók
+  (Felhasználók: szerepkör) natív kinézetűek; a mintaadat-sáv még „SAP”-ot ír.
+- **Új modul felvétele** (Raktár stb.): `MODULES` + szín (`:root[data-module=…]` mindhárom
+  témára, OKLCH-ban a többivel azonos világosság) + `.mod-dot` + `index.html` előrajzoló regex.
+
 ## Számlatételek (számlasorok): cikkenkénti forgalom
 
 A Cikkek fül most a cikktörzset mutatja (v4.8–4.10). A cikkenkénti forgalomhoz a számlák

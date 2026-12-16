@@ -10,7 +10,7 @@ későbbi ötletek: `TODO.md`.
 - **Nyelv:** a felhasználónak magyarul válaszolj. A kód, a kommentek és a commitüzenetek angolul.
 - **Verzió:** minden változás verzióemeléssel megy. Ennek a háromnak mindig egyeznie kell:
   `VERSION`, `CONFIG.version` a `web/public/js/core/base.js`-ben, `VERSION` az
-  `importer/importer.py`-ban. Hibajavítás: patch (4.18.0 → 4.18.1), új funkció: minor.
+  `importer/importer.py`-ban. Hibajavítás: patch (4.19.0 → 4.19.1), új funkció: minor.
   Új funkciónál egy sor a `DEPLOY.md` verziós megjegyzései közé (a legfrissebb felül).
 - **Git:** közvetlenül a `main` ágra, push után jelezd. Nincs PR, nincs külön ág, ha nem kérik.
 - **Valódi adat soha nem kerülhet a repóba.** Valódi CSV-mintát csak a scratchpadben tarts;
@@ -84,7 +84,7 @@ Egy lap nem függhet másik laptól: közös kód csak a `core/`-ba vagy `ui/`-b
   dátum, szám `format.js`-sel; 390 px szélességen nincs vízszintes görgetés; billentyűzettel
   is használható (fókusz, `aria-*`); `prefers-reduced-motion` tiszteletben tartva.
 
-## Modulszerkezet (részben megvalósítva, v4.18)
+## Modulszerkezet (részben megvalósítva, v4.19)
 
 Első terv: https://claude.ai/artifact/MVdHVjkj95aH1GhHtPLjcW. A választott kinézet (C2,
 „Modulszalag”) tervvászna és pontos tervleírása (tokenek, méretek, viselkedés):
@@ -93,14 +93,20 @@ https://claude.ai/artifact/9GJgKpgC6p5hSZkGnzjZkd. Mindkettő az Artifact eszkö
 **Kész (v4.18):** Pénzügy és Értékesítés modul (`MODULES` a `router.js`-ben), modulszalag a
 fejléc alatt (modulnév + váltó, időszak, Nettó/Bruttó, fülek), modulszínek
 (`:root[data-module=…]`, témánként), a saját színválasztás megszűnt, a Beállítások a fiókmenüben.
-A címek még a régiek (`#receivables`); `#modul/lap` még nincs. **Még nincs:** Control modul,
+**Kész (v4.19):** Control modul (`views/control.js`, `views/modules.js`), lapjai a
+`CONTROL_CAN` szerint (`router.js`); a Control sávján nincs időszak és Nettó/Bruttó. Modulok lap:
+`S.user.layout` (auth `settings` tábla, `POST /auth/api/layout`); a Control mindig utolsó; a
+ki-be kapcsolás maradt a `funkciok.toml`-ban (a Modulok lap csak mutatja). A váltó leírása a
+látható lapok neve.
+A címek még a régiek (`#receivables`); `#modul/lap` még nincs. **Még nincs:**
 Raktár/Gyártás/Beszerzés, laponként eltérő szalagvezérlők, a C2 lapelemek (összesítő sáv stb.).
+Ötletek a folytatáshoz: `TODO.md` › Modulok.
 
 **Döntések:** az Értékesítés külön modul; a saját színválasztás megszűnt; a modulnevek egyelőre
 a lenti listáéi. A Control adminisztrációs modul (nem csak adminé): lapjai jogosultsághoz kötöttek,
 és csak az látja a modult, akinek legalább egy lapjához joga van.
 
-**Control terv (még nincs megvalósítva):**
+**Control (v4.19):**
 
 | Lap | Ki látja |
 |---|---|
@@ -108,7 +114,7 @@ a lenti listáéi. A Control adminisztrációs modul (nem csak adminé): lapjai 
 | Levélsablonok | `dunning` |
 | Adatbetöltés (a mai ⚠ lap) | `status` |
 | Szerepkörök, Levelezés, Hibajelentések | csak admin |
-| Modulok | csak admin: modulok sorrendje, lapok sorrendje modulon belül, lapok ki-be (a `funkciok.toml` helyett vagy mellett, de ne két helyen), alapmodul szerepkörönként (első belépés; utána az utoljára használt) |
+| Modulok | csak admin: modulok sorrendje, lapok sorrendje modulon belül, a ki-be kapcsolás csak mutatva (marad a `funkciok.toml`-ban), alapmodul szerepkörönként (első belépés; utána az utoljára használt) |
 
 Új jogosultság nem kell, a meglévők (`invite`, `dunning`, `status`) a szerveren is így ellenőriznek.
 A Modulok beállítás az auth adatbázisába kerül, belépéskor a felhasználóval érkezik; ha üres,
@@ -132,7 +138,8 @@ Az eredeti terv lényege:
 ## Új lap felvétele (ellenőrzőlista)
 
 1. `web/public/js/views/<lap>.js` + `<script>` az `index.html`-ben.
-2. `router.js`: `VIEWS` (és ha fül, `TABS`); `chrome.js`, ha a fül adattól függ.
+2. `router.js`: `VIEWS`, és a modulja a `MODULES`-ban (ha fül: `TABS`; Control-lapnál
+   `CONTROL_CAN` + `VIEW_CAN`); `chrome.js`, ha a fül adattól függ.
 3. `auth/access.py`: `PAGES`, alap szerepkörök, `cut_data()`, és `NEW_PAGES`, hogy a
    meglévő szerepkörök is megkapják; `settings.js`: `ROLE_PAGES`.
 4. `config/funkciok.toml` kapcsoló; `i18n.js` szövegek hu+en, súgószakasz hu+en.

@@ -8,7 +8,7 @@
    the built-in text below is used when that file is missing. Only leads and admins may dun (core/session.js).
    Clicking "Felszólítás" opens a popup: which overdue items go in (by default the
    dunnable ones; from one row of the Kintlévőségek table only that item), the language
-   and the template (the system one or a saved one: Beállítások › Levélsablonok, one
+   and the template (the system one or a saved one: Control › Levélsablonok, one
    language each, own or shared; a default per language per user), a small preview.
    Opening the letter is logged (who, when, which customer and items): "utoljára
    felszólítva" on the items and the customer page. */
@@ -229,7 +229,7 @@ async function openDunning(c, onlyItem = null) {
 const LANGS_DUN = ["hu", "en", "de"];
 const fromSystem = (lang) => { const x = systemText(lang); return { subject: x.targy, line: x.tetel_sor, body: x.szoveg }; };
 
-/* ---------- the template editor (Beállítások › Levélsablonok, and from the dunning popup) ---------- */
+/* ---------- the template editor (Control › Levélsablonok, and from the dunning popup) ---------- */
 function openTemplateEditor(tpl, onSaved = null) {
   const isNew = !tpl.id;
   const canDelete = !isNew && (tpl.mine || role() === "admin");

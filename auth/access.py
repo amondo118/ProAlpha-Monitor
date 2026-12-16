@@ -1,6 +1,6 @@
 """Roles and what they may see, for ProAlpha Monitor.
 
-Roles live in the database (table `roles`); only an admin edits them (Settings › Szerepkörök).
+Roles live in the database (table `roles`); only an admin edits them (Control › Szerepkörök).
 The `admin` role is fixed: it may do everything and can't be changed or deleted.
 
 A role's permissions (`perms`, JSON):
