@@ -292,6 +292,8 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v4.21.1:** a táblázatok oszlopszélessége nem ugrál lapozáskor, rendezéskor, szűréskor
+  (egyszer, az összes sorból számolva). Nincs teendő.
 - **v4.21 (sor/oldal):** minden táblázat jobb felső sarkában csúszka: 10, 25, 50, 100 vagy
   200 sor egy oldalon, táblázatonként a böngészőben megjegyezve. Nincs teendő, csak `up -d --build`.
 - **v4.20 (modulszínek):** a Control › Modulok lapon a modulok színe állítható (modulonként

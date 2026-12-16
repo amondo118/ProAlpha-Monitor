@@ -82,6 +82,63 @@ function layoutColumns(id, columns) {
   return [...columns].sort((a, b) => pos(a) - pos(b));
 }
 
+/* ---------- automatic column widths: worked out once from every row ----------
+   With the browser's own (auto) layout the columns took the width of the rows on screen,
+   so they jumped when paging, sorting or filtering. Here each column's width comes from its
+   widest content among all the table's rows (the longest few strings, measured with the
+   cells' fonts), once per table while the page is open; a later draw only lets a column grow
+   (e.g. a filter cleared). Widths dragged by hand still win (column layout above). */
+const AUTO_WIDTHS = {};   // table id -> {rows: how many it was worked out from, w: {key: px}}
+const WRAP_MAX = 300, COL_PAD = 24 + 6;   // cell padding + a little room
+let measureCtx = null;
+function textWidth(text, font) {
+  measureCtx ??= document.createElement("canvas").getContext("2d");
+  measureCtx.font = font;
+  return measureCtx.measureText(text).width;
+}
+/* the lines a cell shows (a sub-line is its own line) and what they hold */
+function cellLines(html) {
+  return html.split(/<br\s*\/?>|(?=<span class="cell-sub)|(?=<div)/).map((part) => ({
+    text: part.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim(),
+    bold: /<(b|strong)\b/.test(part), extra: (part.match(/class="pill|class="ref/g) || []).length * 18 + (part.match(/<button/g) || []).length * 30,
+  }));
+}
+function autoWidths(id, columns, rows) {
+  const prev = AUTO_WIDTHS[id];
+  // once per table: again only when it has more rows than last time (e.g. a filter cleared)
+  if (prev && rows.length <= prev.rows && columns.every((c) => prev.w[c.key])) return prev.w;
+  const css = getComputedStyle(document.documentElement);
+  const sans = css.getPropertyValue("--font").trim() || "sans-serif", mono = css.getPropertyValue("--font-mono").trim() || "monospace";
+  const out = {};
+  for (const c of columns) {
+    // header: mono 11px capitals with letter spacing, plus the sort arrow
+    const label = String(c.label || "").toUpperCase();
+    let w = textWidth(label, `500 11px ${mono}`) + label.length * 0.77 + 18;
+    // the rows with the longest values (cheap), a few empty ones (the cell may show a note instead)
+    // and the first rows: only these cells are built and measured
+    const top = [], empty = [];
+    for (const r of rows) {
+      let n;
+      try { n = String(c.value(r) ?? "").length; } catch { continue; }
+      if (!n && empty.length < 3) empty.push(r);
+      if (top.length < 8) { top.push([n, r]); continue; }
+      let k = 0;
+      for (let i = 1; i < 8; i++) if (top[i][0] < top[k][0]) k = i;
+      if (n > top[k][0]) top[k] = [n, r];
+    }
+    for (const r of [...top.map((x) => x[1]), ...empty, ...rows.slice(0, 30)]) {
+      let html;
+      try { html = c.html ? String(c.html(r) ?? "") : esc(c.value(r) ?? ""); } catch { continue; }
+      for (const ln of cellLines(html)) if (ln.text) w = Math.max(w, textWidth(ln.text, `${ln.bold ? 600 : 400} 13px ${sans}`) * 1.04 + ln.extra);
+    }
+    w = Math.ceil(w + COL_PAD);
+    if (c.wrap) w = Math.min(w, WRAP_MAX);
+    out[c.key] = Math.max(MIN_COL, w, prev?.w[c.key] || 0);
+  }
+  AUTO_WIDTHS[id] = { rows: rows.length, w: out };
+  return out;
+}
+
 /* ---------- rows per page (per table, saved in this browser) ----------
    The slider at the top right of every table: 10, 25, 50, 100 or 200 rows a page. */
 const PAGE_SIZES = [10, 25, 50, 100, 200];
@@ -112,7 +169,8 @@ function drawTable(host, opts) {
   const layout = loadLayout(id);
   const columns = layoutColumns(id, opts.columns.filter((c) => !c.csvOnly));   // csvOnly: only in the CSV export
   const widths = layout.widths || {};
-  const fixed = Object.keys(widths).length > 0;
+  const fixed = Object.keys(widths).length > 0;   // dragged by hand
+  const auto = autoWidths(id, columns, rows);
   const sp = current.params.get(sortParam) || defaultSort;
   const desc = sp.startsWith("-");
   const col = columns.find((c) => c.key === sp.replace(/^-/, "")) || columns[0];
@@ -137,14 +195,15 @@ function drawTable(host, opts) {
   const page = Math.min(tablePage[id] || 0, pages - 1);
   const slice = sorted.slice(page * pageSize, (page + 1) * pageSize);
   const custom = fixed || (layout.order || []).length > 0;
-  const widthOf = (c) => widths[c.key] || NEW_COL;
+  const widthOf = (c) => widths[c.key] || auto[c.key] || NEW_COL;
+  const tableWidth = columns.reduce((s, c) => s + widthOf(c), 0);
 
   host.innerHTML = `
     <div class="table-meta"><span>${esc(t("t.count", { shown: F.num(rows.length), total: F.num(total) }))}${custom
       ? ` · <button type="button" class="link-btn" data-layout-reset>${esc(t("t.layoutReset"))}</button>` : ""}</span><span class="meta-right"><span class="totals">${totals}</span>${
       rows.length > PAGE_SIZES[0] ? pageSizePicker(id, pageSize) : ""}</span></div>
-    <div class="table-wrap"><table${fixed ? ` class="fixed" style="width:${columns.reduce((s, c) => s + widthOf(c), 0)}px"` : ""}>
-      ${fixed ? `<colgroup>${columns.map((c) => `<col data-key="${c.key}" style="width:${widthOf(c)}px">`).join("")}</colgroup>` : ""}
+    <div class="table-wrap"><table class="fixed" style="width:${fixed ? `${tableWidth}px` : `max(100%, ${tableWidth}px)`}">
+      <colgroup>${columns.map((c) => `<col data-key="${c.key}" style="width:${widthOf(c)}px">`).join("")}</colgroup>
       <thead><tr>${columns.map((c) => `<th class="sortable${c.num ? " num" : ""}" data-key="${c.key}" draggable="true" title="${esc(t("t.colHint"))}"
         aria-sort="${c === col ? (desc ? "descending" : "ascending") : "none"}">${esc(c.label)}<span class="col-resize" data-key="${c.key}" aria-hidden="true"></span></th>`).join("")}</tr></thead>
       <tbody>${slice.length ? slice.map((r) => `<tr${opts.rowClass?.(r) ? ` class="${opts.rowClass(r)}"` : ""}>${columns.map((c) =>

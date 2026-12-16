@@ -256,6 +256,9 @@ Filters, sorting and the open customer are in the URL: links can be shared and b
 
 Tables (Vevők, Ügyintézők): click a header to sort, drag a header to move the column,
 drag a header's right edge to resize it (double-click the edge: automatic widths).
+Automatic widths are worked out once per table from **all** its rows (the longest values,
+measured with the cells' fonts; `autoWidths()` in `ui/components.js`), so the columns don't
+jump when paging, sorting or filtering; they only grow if a later draw has more rows.
 The layout is saved per table in the browser; "Oszlopok alaphelyzetbe" resets it.
 Every table (`drawTable()`, more than 10 rows) has a **Sor/oldal** slider at the top right:
 10, 25, 50, 100 or 200 rows a page, saved per table in the browser (`rows:<id>`); the page
