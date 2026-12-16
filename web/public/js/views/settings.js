@@ -3,6 +3,7 @@
 /* ---------- settings: personal only (stored in this browser, and the account) ----------
    The administration (users, letter templates, roles, mail) is in the Control module: views/control.js */
 
+let settingsClick = null;
 function renderSettings(main) {
   const row = (label, control, hint = "") => `<div class="set-row"><div><div class="set-label">${esc(label)}</div>${hint ? `<div class="muted set-hint">${esc(hint)}</div>` : ""}</div><div>${control}</div></div>`;
   main.innerHTML = `
@@ -58,7 +59,11 @@ function renderSettings(main) {
     saveJson("customPeriods", CUSTOM_PERIODS);
     applyPeriod(`c:${id}`); // use it right away
   });
-  main.addEventListener("click", (e) => {
+  // one handler on the shared page element: the one from an earlier visit is taken off first,
+  // and it only acts while this page is open
+  if (settingsClick) main.removeEventListener("click", settingsClick);
+  settingsClick = (e) => {
+    if (current.view !== "settings") return;
     const use = e.target.closest("[data-use]"), del = e.target.closest("[data-del]");
     if (use) { applyPeriod(`c:${use.dataset.use}`); return; }
     if (del) {
@@ -79,7 +84,8 @@ function renderSettings(main) {
       }
     } catch { /* storage blocked */ }
     if (act) msg("#set-msg", t("set.done"));
-  });
+  };
+  main.addEventListener("click", settingsClick);
   $("#new-days").addEventListener("change", (e) => {
     const n = Math.round(+e.target.value);
     if (!(n >= 1 && n <= 365)) { e.target.value = CONFIG.newDays; return; }

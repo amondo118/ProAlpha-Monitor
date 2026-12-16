@@ -110,6 +110,13 @@
 }
 :root[data-module="sales"][data-theme="dark"] { --accent: #97c1f7; --accent-hover: #aed4ff; --accent-soft: #1e2c3f; --bar: #97c1f7; --band: #1f3654; }
 :root[data-module="sales"][data-theme="grey"] { --accent: #a5cafb; --accent-hover: #b9daff; --accent-soft: #46576c; --bar: #a5cafb; --band: #2d496d; }
+/* Eszközök: an olive at the same lightness (hue 118) */
+:root[data-module="tools"] { --accent: #57612d; --accent-hover: #474f22; --accent-soft: #edf1e3; --bar: #57612d; --band: #57612d; }
+@media (prefers-color-scheme: dark) {
+  :root[data-module="tools"]:not([data-theme="light"]):not([data-theme="grey"]) { --accent: #b9c593; --accent-hover: #ccd6ad; --accent-soft: #2a2e1c; --bar: #b9c593; --band: #33381c; }
+}
+:root[data-module="tools"][data-theme="dark"] { --accent: #b9c593; --accent-hover: #ccd6ad; --accent-soft: #2a2e1c; --bar: #b9c593; --band: #33381c; }
+:root[data-module="tools"][data-theme="grey"] { --accent: #c3cda1; --accent-hover: #d3dbb9; --accent-soft: #545845; --bar: #c3cda1; --band: #454c2a; }
 /* Control: the sales lightness and hue, about a third of its chroma (a quiet slate) */
 :root[data-module="control"] { --accent: #4f5c6d; --accent-hover: #404b5a; --accent-soft: #ebeff4; --bar: #4f5c6d; --band: #4f5c6d; }
 @media (prefers-color-scheme: dark) {
@@ -254,6 +261,8 @@ svg .band.link:hover { fill: var(--accent); fill-opacity: .07; }
 .mod-dot[data-dot="finance"] { background: #006c62; }
 .mod-dot[data-dot="sales"] { background: #315c92; }
 .mod-dot[data-dot="control"] { background: #4f5c6d; }
+.mod-dot[data-dot="tools"] { background: #57612d; }
+:root[data-theme="dark"] .mod-dot[data-dot="tools"], :root[data-theme="grey"] .mod-dot[data-dot="tools"] { background: #b9c593; }
 :root[data-theme="dark"] .mod-dot[data-dot="control"], :root[data-theme="grey"] .mod-dot[data-dot="control"] { background: #b2bfd1; }
 :root[data-theme="dark"] .mod-dot[data-dot="finance"], :root[data-theme="grey"] .mod-dot[data-dot="finance"] { background: #75d1c5; }
 :root[data-theme="dark"] .mod-dot[data-dot="sales"], :root[data-theme="grey"] .mod-dot[data-dot="sales"] { background: #97c1f7; }
@@ -261,11 +270,13 @@ svg .band.link:hover { fill: var(--accent); fill-opacity: .07; }
   :root:not([data-theme]) .mod-dot[data-dot="finance"] { background: #75d1c5; }
   :root:not([data-theme]) .mod-dot[data-dot="sales"] { background: #97c1f7; }
   :root:not([data-theme]) .mod-dot[data-dot="control"] { background: #b2bfd1; }
+  :root:not([data-theme]) .mod-dot[data-dot="tools"] { background: #b9c593; }
 }
-/* Control: at the bottom of the menu, set apart; no period or net/gross on its band */
-.mod-menu a[data-mod="control"]:not(:first-child) { margin-top: 7px; position: relative; }
-.mod-menu a[data-mod="control"]:not(:first-child)::before { content: ""; position: absolute; left: 6px; right: 6px; top: -4px; border-top: 1px solid var(--border); }
-:root[data-module="control"] .mb-ctl { display: none; }
+/* Eszközök and Control: at the bottom of the menu, set apart; no period or net/gross on their band */
+.mod-menu a[data-mod="tools"]:not(:first-child), .mod-menu a[data-mod="control"]:not(:first-child):not([data-mod="tools"] + a) { margin-top: 7px; position: relative; }
+.mod-menu a[data-mod="tools"]:not(:first-child)::before, .mod-menu a[data-mod="control"]:not(:first-child):not([data-mod="tools"] + a)::before {
+  content: ""; position: absolute; left: 6px; right: 6px; top: -4px; border-top: 1px solid var(--border); }
+:root[data-module="tools"] .mb-ctl, :root[data-module="control"] .mb-ctl { display: none; }
 .mb-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* the period picker and net/gross on the band: white outlines */
 .modband .pp-arrow, .modband .pp-btn { height: 32px; background: transparent; color: var(--band-text); border-color: rgb(255 255 255 / .4); }
@@ -562,9 +573,6 @@ a.ref:hover { border-color: var(--accent); text-decoration: none; }
 .rv-note { font-size: 12.5px; }
 
 /* ---------- account menu (top bar) ---------- */
-.tools-btn { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 8px; color: var(--text-2); }
-.tools-btn[hidden] { display: none; }
-.tools-btn:hover, .tools-btn[aria-current] { background: var(--bg); color: var(--text); text-decoration: none; }
 .user-menu { position: relative; flex: none; }
 .user-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; background: var(--surface-2); color: var(--text); border: 0; font-weight: 400; }
 .user-btn svg:first-child { color: var(--text-2); }

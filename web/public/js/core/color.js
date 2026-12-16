@@ -9,7 +9,7 @@
 
 const MOD_CHROMA_MAX = 0.11;
 /* the built-in colours (light theme), as in css/style.css */
-const MOD_DEFAULT_COLOR = { finance: "#006c62", sales: "#315c92", control: "#4f5c6d" };
+const MOD_DEFAULT_COLOR = { finance: "#006c62", sales: "#315c92", tools: "#57612d", control: "#4f5c6d" };
 /* [token, lightness, share of the chosen chroma, chroma cap] per theme (from the sales colours) */
 const MOD_TOKENS = {
   light: [["accent", 0.471, 1], ["accent-hover", 0.41, 0.9], ["accent-soft", 0.951, 0.24, 0.024], ["band", 0.471, 1]],

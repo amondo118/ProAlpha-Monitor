@@ -189,9 +189,12 @@ importer/
   datasets.py     field types and the config-driven CSV parser
   sap_parse.py    numbers, dates, encodings, delimiters
 web/public/js/    plain scripts in load order (no build step), see index.html
-  core/           base helpers, money (net/gross, HUF conversion), period, formatting, data, session (user, roles), router
+  core/           base helpers, money (net/gross, HUF conversion), period, formatting, data, session (user, roles),
+                  module colours (color.js), router (modules, tabs)
   ui/             page chrome, table/filters/components, charts, mail (opens an e-mail in the user's program)
-  views/          one file per page: overview, sales, managers, manager, customers, customer, status, settings, help
+  views/          one file per page: overview, sales, managers, manager, customers, customer, articles, nav, drafts,
+                  receivables, status, tickets, settings (personal), control (users, roles, templates, mail),
+                  modules (Control › Modulok), tools, help
   main.js         search, top bar, global events, start
 ```
 
@@ -212,7 +215,8 @@ web/public/js/    plain scripts in load order (no build step), see index.html
 The page is split into **modules**, each with its own tab bar and colour, shown in a coloured
 band under the top bar: **Pénzügy** (Finance: Kintlévőségek, Nem véglegesített, NAV, teal) and
 **Értékesítés** (Sales: Áttekintés, Értékesítés, Vevők, Cikkek, Ügyintézők, blue), and at the
-bottom of the menu, set apart, **Control** (the administration, slate). Clicking the
+bottom of the menu, set apart, **Eszközök** (Tools: the table aligner, for everyone, olive) and
+**Control** (the administration, slate); these two always stay at the bottom, in that order. Clicking the
 module name opens a menu of the modules the role may see (only tabs the role may open count;
 with one module it is a plain title). A tab switches to its module; customer, article and
 Ügyintéző pages, help and settings open in the current one. The browser remembers
@@ -222,7 +226,7 @@ theme, with the same OKLCH lightness and chroma for every module (only the hue d
 
 | View | Content |
 |---|---|
-| Top bar | Search by customer number or name (suggestions; Enter opens the customer); data date and MINTA tag; ⚠ import status, report, help, tools; account menu (account, settings, sign out) |
+| Top bar | Search by customer number or name (suggestions; Enter opens the customer); data date and MINTA tag; ⚠ import status, report, help; account menu (account, settings, sign out) |
 | Module band | Module name (menu); **period picker**; **Nettó / Bruttó** switch (every amount on every page follows it; the ⚠ control totals stay net); the module's tabs |
 | Áttekintés | Sales in the period and last month (vs the previous period / month), active customers, offers, new customers; sales chart vs the previous period (bars clickable); **table by period and currency** (HUF, EUR, EUR in HUF, other currencies in HUF, total, previous period, change; rows clickable); top customers; sales by Ügyintéző, offers by Ügyintéző, by industry and region; sales per currency (own currency + HUF); biggest changes per customer; lapsed customers. Every total is in HUF with **all currencies converted** at each invoice's own exchange rate (`Valutaárf.`, exact, checked to the fillér on the ⚠ tab); hovering shows the split by currency. Without invoices: the customer statistics |
 | Vevők | All customers with filters and CSV export; sales as **Forgalom (HUF)**, **Forgalom (EUR)** (hover: its HUF value) and **Összesen (Ft)** (every currency in HUF, hover: split) |
@@ -230,7 +234,7 @@ theme, with the same OKLCH lightness and chroma for every module (only the hue d
 | Kintlévőségek | What customers owe today (open items exports): see the section below |
 | Ügyintéző page | Sales (all currencies in HUF) and last month vs the previous period / month, active and new customers, sales chart (year/half/quarter/month), **offers by partner** (count, latest, value) or one by one (with the PA offer number), their customers with HUF / EUR / total, **previous period, growth (Ft) and change**, sales per currency and industry |
 | Customer page | Header with address and contact, KPI tiles, sales by year, open invoices with due-date status, terms, identifiers, same corporate group, data sources |
-| Értékesítés (Sales) | The period from the top bar (or custom dates); time breakdown day / week / month / quarter / half year / year, compared with the period right before; one currency at a time, or **SUM** (every currency converted to HUF, hover: the split), with the large buttons above the filters. Chart and period table (clickable), breakdown by customer, Ügyintéző, region, industry, country or invoice issuer, and the period's **invoice list** (sortable, CSV); filters for all of these |
+| Értékesítés (Sales) | The period from the top bar (or custom dates); time breakdown day / week / month / quarter / half year / year, compared with the period right before; one currency at a time, or **SUM** (every currency converted to HUF, hover: the split), with the large buttons above the filters. Chart and period table (clickable), and at the bottom a **Breakdown / Invoices switch** (`?list=inv`): the breakdown by customer, Ügyintéző, region, industry, country or invoice issuer, or the period's **invoice list** (sortable, CSV); filters for all of these |
 | ⚙ Settings (account menu) | Personal only: account (name, password, mail program); fiscal year start (read from `config/idoszakok.toml`); per browser: custom periods (name + dates, shown in the period picker), the “new customer” window (days), theme (automatic, light, grey, dark; the colour comes from the module), language, reset column layouts / welcome / everything |
 | ? (top bar) | Help: a short guide to the whole site (search, tabs, sales controls, sorting/moving/resizing columns, filters and links, export, data and figures, settings). On the first visit a welcome message in the corner points to it (closes with ✕ or by itself) |
 | Control › Felhasználók | Users and invitations (permission `invite`: a lead invites to the roles allowed and withdraws their own invitations; admin: role, Ügyintéző link, disabling, reset links, sign-in log) |
@@ -315,7 +319,7 @@ with the OSZLA data (date = OSZLA creation date).
 
 ## Eszközök (tools)
 
-The wrench in the top bar opens the tools: for everyone who can sign in, no data loaded,
+The **Eszközök** (Tools) module, above Control in the module menu, holds the tools: for everyone who can sign in, no data loaded,
 everything stays in the browser (`funkciok.toml`: `eszkozok`).
 
 - **ProAlpha táblázat-igazító**: an Excel range (Ctrl+C) becomes text aligned with spaces for
@@ -448,7 +452,7 @@ Other columns used (see `[szamlak.oszlopok]`):
 
 ## The viewed period
 
-Chart bars are clickable: a sales bar (dashboard, Sales tab, customer and Ügyintéző pages) opens the Sales tab on that date range with the same filters (customer, Ügyintéző, currency) and a finer breakdown, with the period's invoices listed at the bottom (sortable, CSV export); a bar of the new-customers chart opens the customers created that month. Rows of the Sales period table link the same way.
+Chart bars are clickable: a sales bar (dashboard, Sales tab, customer and Ügyintéző pages) opens the Sales tab on that date range with the same filters (customer, Ügyintéző, currency) and a finer breakdown, with the invoice list switched on (sortable, CSV export); a bar of the new-customers chart opens the customers created that month. Rows of the Sales period table link the same way.
 
 The period picker in the top bar sets the period for every "this period" figure on
 the site: sales, active and new customers, offers, the Ügyintéző and customer pages,

@@ -11,8 +11,7 @@
   10 perces adatfrissítés-ellenőrzés a `/me`-t is újraolvashatná.
 - **Ki-be kapcsolás a felületen:** ma csak a `funkciok.toml`; ha kell, a Modulok lapon is,
   de akkor egy helyen (pl. a felület felülírja, a fájl csak alapérték).
-- **Apró hibák, amiket útközben láttam:** a `settings.js` minden megnyitáskor új kattintás-figyelőt
-  tesz a `#view`-ra (halmozódik; ártalmatlan, de javítandó); a táblákban lévő lenyílók
+- **Apró hibák, amiket útközben láttam:** a táblákban lévő lenyílók
   (Felhasználók: szerepkör) natív kinézetűek; a mintaadat-sáv még „SAP”-ot ír.
 - **Modulszínek:** most bármely színárnyalat választható; ha kell, javasolt paletta (a terv
   Raktár/Gyártás/Beszerzés színei) gyors választóként, és figyelmeztetés, ha két modul túl

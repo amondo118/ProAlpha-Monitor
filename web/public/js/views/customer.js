@@ -138,7 +138,7 @@ function latestInvoicesHtml(c) {
     <tbody>${shown.map((i) => `<tr><td class="mono">${esc(i.id)}</td><td>${esc(F.date(i.date))}</td>
       <td class="num">${fxInv(i)}</td><td class="fit">${i.credit ? `<span class="pill warn">${esc(t("cust.credit"))}</span>` : ""}${i.origin && i.origin !== "R" ? ` <span class="pill ok">${esc(i.origin)}</span>` : ""}</td></tr>`).join("")}</tbody>
   </table></div>
-  <div class="card-foot"><a href="#sales?from=${esc(c.st.firstDate || TODAY)}&to=${TODAY}&cur=${encodeURIComponent(c.st.cur)}&cust=${encodeURIComponent(c.id)}">${esc(t("cust.allSales", { n: F.num(c.invoices.length) }))}</a></div>`;
+  <div class="card-foot"><a href="#sales?from=${esc(c.st.firstDate || TODAY)}&to=${TODAY}&cur=${encodeURIComponent(c.st.cur)}&cust=${encodeURIComponent(c.id)}&list=inv">${esc(t("cust.allSales", { n: F.num(c.invoices.length) }))}</a></div>`;
 }
 
 function drawCustomerPeriods(host, c) { drawInvoicePeriods(host, c.invoices, c.st.cur, { cust: c.id }); }

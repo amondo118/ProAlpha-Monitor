@@ -3,8 +3,8 @@
 /* Bar chart over periods.
    mode "highlight": one series, the last (current) period in the accent colour;
    mode "compare":   previous year (muted) next to this period (accent). */
-/* Link to the invoices behind one chart period: the Sales tab on that date range
-   (cut to `clip`, never past today), with its own finer breakdown and the filters in `extra`. */
+/* Link to the invoices behind one chart period: the Sales tab's invoice list on that date
+   range (cut to `clip`, never past today), with its own finer breakdown and the filters in `extra`. */
 function bucketHref(key, g, extra = {}, clip = null) {
   let from = periodStart(key, g), to = addDays(nextPeriodStart(key, g), -1);
   if (clip) { if (from < clip.from) from = clip.from; if (to > clip.to) to = clip.to; }
@@ -13,6 +13,7 @@ function bucketHref(key, g, extra = {}, clip = null) {
   for (const [k, v] of Object.entries(extra)) if (v && !["from", "to", "g", "isort"].includes(k)) q.set(k, v);
   q.set("from", from);
   q.set("to", to);
+  q.set("list", "inv");
   return `#sales?${q}`;
 }
 function drawPeriodChart(host, { keys, g, values, prev = null, prevKeys = null, cur, mode = "highlight", label = "", height = 270, href = null, tipExtra = null }) {

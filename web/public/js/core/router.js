@@ -7,24 +7,28 @@ const VIEWS = ["overview", "sales", "managers", "receivables", "customers", "cus
 const TABS = ["overview", "sales", "customers", "articles", "managers", "receivables", "drafts", "nav"];
 /* Modules: each one a work area with its own tab bar and colour (data-module on <html>,
    css/style.css). The shared pages (customer, article, help, settings…) open in the current one.
-   Control is the administration: its tabs follow a permission each (CONTROL_CAN), so a role
+   Eszközök (tools) and Control sit at the bottom of the menu, in that order, for everyone
+   who may open one of their pages (tools need no permission). Control is the administration: its tabs follow a permission each (CONTROL_CAN), so a role
    sees the module only if it may open one of them. The order of the modules and of the tabs,
    and the module a role starts in, are set on Control › Modulok (S.user.layout; auth service). */
 const MODULES = [
   { id: "finance", pages: ["receivables", "drafts", "nav"] },
   { id: "sales", pages: ["overview", "sales", "customers", "articles", "managers"] },
+  { id: "tools", pages: ["tools"] },
   { id: "control", pages: ["users", "roles", "templates", "mail", "status", "tickets", "modules"] },
 ];
 const CONTROL_CAN = { users: "invite", roles: "roles", templates: "dunning", mail: "mail", status: "status", tickets: "tickets", modules: "modules" };
 const DETAIL_OF = { customer: "customers", manager: "managers", article: "articles" };
 const moduleOfView = (v) => MODULES.find((m) => m.pages.includes(DETAIL_OF[v] || v))?.id || null;
 /* a tab the role may see and that has data */
-const tabVisible = (v) => viewOn(v) && (CONTROL_CAN[v] ? (!!S.user || v === "status") && can(CONTROL_CAN[v]) : can("page:" + v))
+const FREE_PAGES = ["tools"];   // no data, no permission needed
+const tabVisible = (v) => viewOn(v) && (FREE_PAGES.includes(v) || (CONTROL_CAN[v] ? (!!S.user || v === "status") && can(CONTROL_CAN[v]) : can("page:" + v)))
   && (v !== "receivables" || S.hasReceivables) && (v !== "articles" || S.hasArticles) && (v !== "nav" || S.hasNav) && (v !== "drafts" || S.hasDrafts);
 /* the saved order first, then the rest in the code's order (unknown ids are ignored) */
 const layout = () => S.user?.layout || {};
 const byOrder = (list, order = []) => [...list].sort((a, b) => ((order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999)) || list.indexOf(a) - list.indexOf(b));
-const moduleIds = () => [...byOrder(MODULES.map((m) => m.id).filter((m) => m !== "control"), layout().modules), "control"];   // Control always last
+const FIXED_MODULES = ["tools", "control"];   // always at the bottom, in this order
+const moduleIds = () => [...byOrder(MODULES.map((m) => m.id).filter((m) => !FIXED_MODULES.includes(m)), layout().modules), ...FIXED_MODULES];
 const allModulePages = (id) => byOrder(MODULES.find((m) => m.id === id)?.pages || [], layout().pages?.[id]);
 const modulePages = (id) => allModulePages(id).filter(tabVisible);
 const visibleModules = () => moduleIds().filter((m) => modulePages(m).length);
@@ -98,6 +102,7 @@ function route() {
     if (start) { location.replace(`#${start}`); return; }
   }
   current = parseHash();
+  closeModuleMenu();   // e.g. the back button while it is open (ui/chrome.js)
   // a tab switches to its module; a customer, article or other shared page stays in the current one
   // (so does a Control page the role doesn't have as a tab, e.g. one's own reports)
   const mod = DETAIL_OF[current.view] ? null : moduleOfView(current.view);

@@ -94,7 +94,7 @@ function renderSales(main) {
     const btn = e.target.closest(".seg[data-param] button, .cur-switch[data-param] button");
     if (btn) {
       const group = btn.closest("[data-param]"), param = group.dataset.param, value = btn.dataset.value;
-      set({ [param]: value });
+      set({ [param]: param === "list" && value === "by" ? "" : value });   // the breakdown is the default: no ?list=by
       group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b === btn));
       return;
     }
@@ -143,6 +143,8 @@ function drawSales(host, currencies) {
   const sum = cur === SUM, unit = sum ? "HUF" : cur, curLabel = sum ? t("sales.sumLabel") : cur;
   const amt = isGross() ? "gross" : "net";
   const by = BREAKDOWNS.includes(p.get("by")) ? p.get("by") : "customer";
+  // one card: the breakdown or the invoice list, switched in its head (?list=inv)
+  const shown = p.get("list") === "inv" ? "inv" : "by";
   const amount = sum ? hufVal : val;
   const words = searchWords(p.get("q") || "");
   const customerOk = (c) => (!p.get("cust") || c.id === p.get("cust")) &&
@@ -237,22 +239,19 @@ function drawSales(host, currencies) {
         </table></div>
       </section>
     </div>
-    <section class="card">
-      <div class="card-head"><h2>${esc(t("sales.breakdown"))}</h2>${pills("by", BREAKDOWNS.map((b) => [b, t("byShort." + b)]), by)}</div>
-      <div id="sales-by"></div>
-    </section>
-    <section class="card" id="sales-inv-card">
-      <div class="card-head"><h2>${esc(t("sales.invoices"))}</h2>
-        <span class="sub">${esc(`${rangeText} · ${curLabel}, ${amtWord().toLowerCase()}`)}</span>
-        ${can("export") ? `<button type="button" class="secondary small" data-act="export-inv">${esc(t("f.export"))}</button>` : ""}</div>
-      <div id="sales-inv"></div>
+    <section class="card" id="${shown === "inv" ? "sales-inv-card" : "sales-by-card"}">
+      <div class="card-head">${pills("list", [["by", t("sales.breakdown")], ["inv", t("sales.invoices")]], shown, "list-switch")}
+        ${shown === "inv" ? `<span class="sub">${esc(`${rangeText} · ${curLabel}, ${amtWord().toLowerCase()}`)}</span>
+        ${can("export") ? `<button type="button" class="secondary small" data-act="export-inv">${esc(t("f.export"))}</button>` : ""}`
+        : pills("by", BREAKDOWNS.map((b) => [b, t("byShort." + b)]), by)}</div>
+      <div id="${shown === "inv" ? "sales-inv" : "sales-by"}"></div>
     </section>`;
 
   drawPeriodChart($("#sales-chart", host), { keys, g, values: periods.map((r) => r.v / 100), prev: pFrom ? periods.map((r) => r.prev / 100) : null,
     prevKeys, cur: unit, mode: "compare", label: t("sales.chart"), height: 240,
     tipExtra: (i) => (sum ? (mixTip(periods[i].mix) ? mixLines(periods[i].mix) : []) : cur === "HUF" ? [] : [`${rangeText}: ≈ ${F.money(periods[i].h / 100, "HUF")}`]), href: (k) => bucketHref(k, g, keep, range) });
   const rows = [...groups.values()].filter((r) => r.v || r.prev);
-  drawTable($("#sales-by", host), {
+  if (shown === "by") drawTable($("#sales-by", host), {
     id: "sales-by", defaultSort: "-amount", rows, total: rows.length,
     columns: [
       { key: "name", label: t("by." + by), value: (r) => r.label, html: (r) => (r.href ? `<a href="${r.href}">${esc(r.label)}</a>` : esc(r.label)), wrap: true },
@@ -276,7 +275,7 @@ function drawSales(host, currencies) {
     { key: "manager", label: t("col.manager"), value: (i) => pmName(pmKey(i.c)), html: (i) => pmLink(pmKey(i.c)) },
     { key: "clerk", label: t("byShort.clerk"), value: (i) => i.clerk || "" },
   ];
-  const invRows = drawTable($("#sales-inv", host), { id: "sales-invoices", sortParam: "isort", defaultSort: "-date", rows: list, pageSize: 25,
+  const invRows = shown !== "inv" ? list : drawTable($("#sales-inv", host), { id: "sales-invoices", sortParam: "isort", defaultSort: "-date", rows: list, pageSize: 25,
     columns: invColumns, totals: esc(`${t("sales.invTotal")}: ${F.money(total / 100, unit)}`) });
   return { g, cur, curLabel, sum, periods, range, invColumns, invRows };
 }

@@ -10,7 +10,6 @@ function applyStaticText() {
 
 function renderChrome() {
   applyStaticText();
-  renderToolsButton();
   renderUserMenu();
   renderFreshness();
   renderBanner();
@@ -24,28 +23,9 @@ const HELP_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="
   stroke="currentColor" stroke-width="2"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.9 2.4c-.8.4-1.3 1-1.3 1.9v.6" fill="none" stroke="currentColor"
   stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.2" fill="currentColor"/></svg>`;
 
-const GEAR_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor"
-  stroke-width="2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5"
-  stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="6.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
-
 const USER_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.8" fill="none"
   stroke="currentColor" stroke-width="2"/><path d="M4.5 20.2c.9-3.6 3.9-5.6 7.5-5.6s6.6 2 7.5 5.6" fill="none" stroke="currentColor"
   stroke-width="2" stroke-linecap="round"/></svg>`;
-
-/* the Feather "tool" icon (MIT) */
-const WRENCH_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77
-  a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" fill="none" stroke="currentColor"
-  stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
-/* Top bar: the wrench opens the tools (for everyone, no data needed) */
-function renderToolsButton() {
-  const a = $("#tools-btn");
-  if (!a) return;
-  a.hidden = !viewOn("tools");
-  a.innerHTML = WRENCH_ICON;
-  a.title = t("nav.tools");
-  a.setAttribute("aria-label", t("nav.tools"));
-}
 
 /* Top bar, right end: who is signed in, account settings, sign out */
 function renderUserMenu() {
@@ -86,8 +66,6 @@ const CHEVRON = `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="tr
    period and net/gross controls, and the module's own tabs. Top bar icons on the right. */
 function renderTabs() {
   const active = DETAIL_OF[current.view] || current.view;
-  const tb = $("#tools-btn");
-  if (tb) { if (active === "tools") tb.setAttribute("aria-current", "page"); else tb.removeAttribute("aria-current"); }
   renderModulePick();
   $("#tabs").innerHTML = modulePages(currentModule).map((v) =>
     `<a href="#${v}"${v === active ? ' aria-current="page"' : ""}>${esc(t("nav." + v))}</a>`).join("");
@@ -144,7 +122,7 @@ document.addEventListener("keydown", (e) => {
 
 /* Self-check: the page recomputes the importer's control totals in several
    independent ways (from the invoices, from the customers, from the Ügyintézők,
-   period by period). Any mismatch shows on the status tab and turns it red. */
+   period by period). Any mismatch shows on the ⚠ page (Control › Adatbetöltés) and turns its icon red. */
 function computeChecks() {
   const m = S.meta, checks = [];
   if (!m) return checks;
@@ -263,8 +241,8 @@ function weekendDaysBetween(from, to) {
   return n;
 }
 
-/* Only the sample-data notice is shown on top. Warnings and stale data live in
-   the status tab (the "!" icon at the right end of the tab bar). */
+/* Only the sample-data notice is shown on top. Warnings and stale data live on
+   the ⚠ page (the ⚠ icon in the top bar; Control › Adatbetöltés). */
 function renderBanner() {
   const m = S.meta;
   if (!m) return;

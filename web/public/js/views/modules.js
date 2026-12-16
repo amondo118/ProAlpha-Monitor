@@ -3,7 +3,7 @@
 /* ---------- Control › Modulok (admin): the order of the modules and of their tabs, the
    module each role starts in, and the modules' colours (core/color.js) ----------
    Saved by the auth service (POST auth/api/layout) and sent to everyone with auth/api/me;
-   core/router.js applies it. Control stays the last module. Switching pages on and off is
+   core/router.js applies it. Eszközök and Control stay at the bottom. Switching pages on and off is
    not here: that is config/funkciok.toml on the server (one place for it). */
 
 let LAY = null, LAY_ROLES = null;
@@ -11,7 +11,7 @@ let LAY = null, LAY_ROLES = null;
 function renderModules(main) {
   const lay = layout();
   LAY = {
-    modules: moduleIds().filter((m) => m !== "control"),
+    modules: moduleIds().filter((m) => !FIXED_MODULES.includes(m)),
     pages: Object.fromEntries(MODULES.map((m) => [m.id, allModulePages(m.id)])),
     start: { ...(lay.start || {}) },
     colors: { ...(lay.colors || {}) },
@@ -40,7 +40,7 @@ function drawLayout() {
   const pages = (m) => `<ol class="lay-pages">${LAY.pages[m].map((v, i, a) => `<li><span>${esc(t("nav." + v))}${
     viewOn(v) ? "" : ` <span class="pill" title="${esc(t("lay.offHint"))}">${esc(t("lay.off"))}</span>`}</span>${move("page:" + m, v, i, a.length)}</li>`).join("")}</ol>`;
   const mod = (m, i, a) => `<li class="lay-mod"><div class="lay-head"><span class="mod-dot" data-dot="${m}"></span><b>${esc(t("mod." + m))}</b>${
-    m === "control" ? `<span class="muted lay-fixed">${esc(t("lay.last"))}</span>` : move("mod", m, i, a.length)}</div>${pages(m)}</li>`;
+    FIXED_MODULES.includes(m) ? `<span class="muted lay-fixed">${esc(t("lay.last"))}</span>` : move("mod", m, i, a.length)}</div>${pages(m)}</li>`;
   const roles = LAY_ROLES;
   const startCard = !roles ? `<p class="muted">…</p>` : roles instanceof Error ? `<div class="notice bad">${esc(authError(roles))}</div>`
     : `<div class="table-wrap plain"><table><thead><tr><th>${esc(t("lay.role"))}</th><th>${esc(t("lay.module"))}</th></tr></thead><tbody>${
@@ -59,7 +59,7 @@ function drawLayout() {
   box.innerHTML = `<div class="grid-2">
       <section class="card">
         <div class="card-head"><h2>${esc(t("lay.order"))}</h2><span class="sub">${esc(t("lay.orderSub"))}</span></div>
-        <ol class="lay-list">${[...LAY.modules, "control"].map(mod).join("")}</ol>
+        <ol class="lay-list">${[...LAY.modules, ...FIXED_MODULES].map(mod).join("")}</ol>
         <div class="card-foot">${esc(t("lay.foot"))}</div>
       </section>
       <div class="stack">
@@ -69,7 +69,7 @@ function drawLayout() {
         </section>
         <section class="card">
           <div class="card-head"><h2>${esc(t("lay.colors"))}</h2></div>
-          <ul class="lay-colors">${[...LAY.modules, "control"].map(colorRow).join("")}</ul>
+          <ul class="lay-colors">${[...LAY.modules, ...FIXED_MODULES].map(colorRow).join("")}</ul>
           <div class="card-foot">${esc(t("lay.colorsFoot"))}</div>
         </section>
       </div>

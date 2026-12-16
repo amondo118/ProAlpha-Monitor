@@ -10,7 +10,7 @@ későbbi ötletek: `TODO.md`.
 - **Nyelv:** a felhasználónak magyarul válaszolj. A kód, a kommentek és a commitüzenetek angolul.
 - **Verzió:** minden változás verzióemeléssel megy. Ennek a háromnak mindig egyeznie kell:
   `VERSION`, `CONFIG.version` a `web/public/js/core/base.js`-ben, `VERSION` az
-  `importer/importer.py`-ban. Hibajavítás: patch (4.21.1 → 4.21.2), új funkció: minor.
+  `importer/importer.py`-ban. Hibajavítás: patch (4.22.0 → 4.22.1), új funkció: minor.
   Új funkciónál egy sor a `DEPLOY.md` verziós megjegyzései közé (a legfrissebb felül).
 - **Git:** közvetlenül a `main` ágra, push után jelezd. Nincs PR, nincs külön ág, ha nem kérik.
 - **Valódi adat soha nem kerülhet a repóba.** Valódi CSV-mintát csak a scratchpadben tarts;
@@ -102,6 +102,9 @@ látható lapok neve.
 `core/color.js` a színárnyalatból és (max. 0,11) telítettségből témánként rögzített OKLCH-
 világossággal készíti a tokeneket, `html:root[...]` szabályokkal felülírja a CSS-beli alapot;
 a kész CSS a `localStorage` `modcss` kulcsán is megvan, az `index.html` rajzolás előtt beteszi.
+**Kész (v4.22):** Eszközök modul (`tools`, olívazöld `#57612d`) a Control fölött; a `FIXED_MODULES`
+(Eszközök, Control) mindig alul, a Modulok lapon nem rendezhető; az Eszközök lapjai (`FREE_PAGES`)
+mindenkinek látszanak. A fejléc csavarkulcsa megszűnt (az eredeti tervben az Eszközök még közös volt).
 A címek még a régiek (`#receivables`); `#modul/lap` még nincs. **Még nincs:**
 Raktár/Gyártás/Beszerzés, laponként eltérő szalagvezérlők, a C2 lapelemek (összesítő sáv stb.).
 Ötletek a folytatáshoz: `TODO.md` › Modulok.
@@ -145,7 +148,7 @@ Az eredeti terv lényege:
 2. `router.js`: `VIEWS`, és a modulja a `MODULES`-ban (ha fül: `TABS`; Control-lapnál
    `CONTROL_CAN` + `VIEW_CAN`); `chrome.js`, ha a fül adattól függ.
 3. `auth/access.py`: `PAGES`, alap szerepkörök, `cut_data()`, és `NEW_PAGES`, hogy a
-   meglévő szerepkörök is megkapják; `settings.js`: `ROLE_PAGES`.
+   meglévő szerepkörök is megkapják; `views/control.js`: `ROLE_PAGES`.
 4. `config/funkciok.toml` kapcsoló; `i18n.js` szövegek hu+en, súgószakasz hu+en.
 5. Ha új export kell: importer-modul, `datasets.FIELDS`, `oszlopok.toml` szakasz,
    kitalált adat a `fake_data.py`-ban, megjelenítés a ⚠ (status) lapon, teszt.

@@ -422,7 +422,7 @@ function refLink(r) {
       r.why ? `Valutaárf.: ${r.rate ?? "–"}` : "", r.note || ""].filter(Boolean).join("\n");
     if (!c) return `<span class="ref none" data-tip="${esc(tip)}">${esc(r.id)}</span>`;
     if (!r.d) return `<a class="ref" href="${customerHref(c.id)}" data-tip="${esc(tip)}">${esc(r.id)}</a>`;   // no date: its customer
-    const q = new URLSearchParams({ cust: c.id, from: r.d, to: r.d, ...(r.cur ? { cur: r.cur } : {}) });
+    const q = new URLSearchParams({ cust: c.id, from: r.d, to: r.d, ...(r.cur ? { cur: r.cur } : {}), list: "inv" });
     return `<a class="ref" href="#sales?${q}" data-tip="${esc(tip)}">${esc(r.id)}</a>`;
   }
   return "";

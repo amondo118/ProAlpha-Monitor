@@ -164,7 +164,7 @@ sudo docker compose exec auth python auth.py create-admin te@ceg.hu
 Kiír egy linket (`http://<a szerver címe>/auth/register?t=…`). A `<a szerver címe>` helyére
 írd azt a címet, amin az oldalt a böngészőben eléred (pl. `http://192.168.1.20`; ha az
 Apache mögött alcímen fut, azzal együtt: `http://192.168.1.20/proalpha`), nyisd meg, add meg a neved és egy jelszót (legalább 8 karakter). A link 48 óráig érvényes és
-egyszer használható. Utána a többieket a **Beállítások › Felhasználók** részből hívod meg.
+egyszer használható. Utána a többieket a **Control › Felhasználók** lapon hívod meg.
 
 Az első exportig az oldal ezt írja: „Még nincs importált adat”. Amint egy CSV megjelenik
 az `EXPORTS_DIR`-ben, kb. 1–2 percen belül beolvassa (megvárja, hogy a fájl 60 másodpercig
@@ -292,6 +292,10 @@ kapcsolóval: **mindkét konténert újra kell építeni**). Amire figyelni kell
   `kodlistak.toml`-ban (0, 1, 2, 3, 5, 6; ha új kód jelenik meg, ide kell beírni). Az OSZLA
   exportot az exports mappába kell tenni; a számlaexport is kell hozzá. Ha az oszlopcím nem
   pontosan `OSZLA St`, az `oszlopok.toml`-ban kell átírni (a ⚠ oldal jelzi, ha nem ismeri fel).
+- **v4.22:** **Eszközök modul** a Control fölött (Táblázat-igazító, mindenkinek; a fejléc
+  csavarkulcsa megszűnt); az Értékesítés lap alján **Bontás / Számlák kapcsoló**; egységesítés
+  (proALPHA feliratok, Control-hivatkozások, a Beállítások kattintás-hibája). Nincs teendő, csak
+  `up -d --build`.
 - **v4.21.1:** a táblázatok oszlopszélessége nem ugrál lapozáskor, rendezéskor, szűréskor
   (egyszer, az összes sorból számolva). Nincs teendő.
 - **v4.21 (sor/oldal):** minden táblázat jobb felső sarkában csúszka: 10, 25, 50, 100 vagy
@@ -348,7 +352,7 @@ A v4-től az oldal és az adatok **csak belépés után** érhetők el. A szoká
 1. Frissítés után az oldal a belépő képernyőt mutatja, és **senki nem tud belépni**,
    amíg nincs admin. Rögtön utána hozd létre az elsőt (lásd 4. pont, „Az első admin
    létrehozása”).
-2. A többieket a Beállítások › Felhasználók részben hívd meg (vezető vagy admin):
+2. A többieket a Control › Felhasználók lapon hívd meg (vezető vagy admin):
    a gomb megnyit egy kész levelet a saját leveleződben a linkkel.
 3. **Ellenőrzés:** belépés nélkül a `http://<szerver>/data/data.json` címre 401-et kell
    kapni (`curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:100/data/data.json`).
@@ -436,7 +440,7 @@ Hibás config esetén az importer a naplóba írja a hibát, és a legutóbbi j�
 
 ## 7b. Felhasználók és belépés
 
-- **Szerepkörök:** Beállítások › Szerepkörök (csak admin). Szerepkörönként: mely lapokat
+- **Szerepkörök:** Control › Szerepkörök (csak admin). Szerepkörönként: mely lapokat
   látja, minden vevőt vagy csak a sajátjait, kiket hívhat meg, felszólíthat-e, exportálhat-e
   CSV-t, látja-e a ⚠ oldalt. Új szerepkör egy meglévő másolataként jön létre; törléskor a
   felhasználói másik szerepkörbe kerülnek. A felhasználók, szerepkörök, bejelentések és az
@@ -489,7 +493,7 @@ Hibás config esetén az importer a naplóba írja a hibát, és a legutóbbi j�
   connector” javasolt. A feladó domainjén legyen SPF/DKIM, különben a levelek spambe
   kerülhetnek. A szervernek ki kell jutnia a levelezőszerver portjára (587/465/25).
   Módosítás után: `sudo docker compose -f compose.yaml -f compose.prod.yaml up -d auth`.
-  Ellenőrzés: Beállítások › **E-mail küldés** › „Próbalevél”; a kimenő levelek
+  Ellenőrzés: Control › **Levelezés** › „Próbalevél”; a kimenő levelek
   állapota (elküldve / sorban / sikertelen, a hibaüzenettel) ugyanott látszik.
 - **Hibabejelentések:** a felső sáv zászló ikonja; minden admin e-mailt kap róla. Az
   adminok a Bejelentések oldalon állítják az állapotot.
